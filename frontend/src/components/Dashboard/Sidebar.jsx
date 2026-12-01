@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { Home, GraduationCap, Trophy, LogOut, BrainCircuit, Compass, Moon, Sun, X, FileText, HelpCircle, Menu, Users2, Radio, Gift, Crown } from 'lucide-react';
+import { Home, GraduationCap, Trophy, LogOut, BrainCircuit, Compass, Moon, Sun, X, FileText, HelpCircle, Menu, Users2, Radio, Gift, Crown, FileCheck2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { useSocialMessageStore } from '../../store/socialMessageStore';
@@ -53,6 +53,7 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
             items: [
                 { name: 'My Learnings', shortName: 'Learnings', icon: <GraduationCap size={20} />, path: '/dashboard/library' },
                 { name: 'Quiz', icon: <BrainCircuit size={20} />, path: '/dashboard/quiz' },
+                { name: 'MHT-CET Exams', shortName: 'Exams', icon: <FileCheck2 size={20} />, path: '/exam' },
                 { name: 'Ask My Notes', shortName: 'Notes', icon: <FileText size={20} />, path: '/dashboard/ask-my-notes' },
                 { name: 'Certificates', icon: <Trophy size={20} />, path: '/dashboard/certificates' },
             ]
@@ -152,7 +153,7 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                                         <NavLink
                                             key={item.name}
                                             to={item.path}
-                                            end
+                                            end={item.path === '/dashboard'}
                                             title={!isExpanded ? item.name : undefined}
                                             onClick={() => onClose && onClose()}
                                              className={({ isActive }) =>

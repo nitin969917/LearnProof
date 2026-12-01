@@ -64,8 +64,12 @@ export const preprocessMath = (text) => {
     processed += '\n```\n';
   }
 
-  // 2. Protect fenced code blocks (```...```) and inline code (`...`)
+  // 2. Protect markdown images, fenced code blocks (```...```) and inline code (`...`)
   const codeBlocks = [];
+  processed = processed.replace(/!\[[^\]]*\]\([^)]+\)/g, (match) => {
+    codeBlocks.push(match);
+    return `__CODE_BLOCK_${codeBlocks.length - 1}__`;
+  });
   processed = processed.replace(/(```[\s\S]*?```|`[^`\n]+`)/g, (match) => {
     // Ensure the code block itself has no leading spaces before the closing fence
     const cleanMatch = match.replace(/^[ \t]+(```)/gm, '$1');
@@ -231,6 +235,8 @@ export const formatQuizMath = (text) => {
     return `___QUIZ_CODE_${codeBlocks.length - 1}___`;
   };
 
+  // Protect markdown images from math tokenization
+  processed = processed.replace(/!\[[^\]]*\]\([^)]+\)/g, protectCode);
   processed = processed.replace(/```[\s\S]*?```/g, protectCode);
   processed = processed.replace(/`[^`\n]+`/g, protectCode);
 
@@ -268,7 +274,21 @@ export const formatQuizMath = (text) => {
     .replace(/σ/g, '\\sigma ')
     .replace(/ω/g, '\\omega ')
     .replace(/Δ/g, '\\Delta ')
-    .replace(/ε/g, '\\epsilon ')
+    .replace(/ε/g, '\\epsilon ');
+
+  // Normalize negative unicode superscripts BEFORE single character superscript replacements (e.g. 10⁻³, 10⁻², 10⁻⁵)
+  processed = processed.replace(/([0-9a-zA-Z_})\]]+)⁻([¹²³⁴⁵⁶⁷⁸⁹⁰ⁿ]+|[0-9]+)/g, (m, b, exp) => {
+    const map = { '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁰': '0', 'ⁿ': 'n' };
+    const cleanExp = exp.split('').map(c => map[c] || c).join('');
+    return `${b}^{-${cleanExp}}`;
+  });
+  processed = processed.replace(/⁻([¹²³⁴⁵⁶⁷⁸⁹⁰ⁿ]+|[0-9]+)/g, (m, exp) => {
+    const map = { '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁰': '0', 'ⁿ': 'n' };
+    const cleanExp = exp.split('').map(c => map[c] || c).join('');
+    return `^{-${cleanExp}}`;
+  });
+
+  processed = processed
     .replace(/²/g, '^2')
     .replace(/³/g, '^3')
     .replace(/⁴/g, '^4')
@@ -329,6 +349,10 @@ export const formatQuizMath = (text) => {
   // 3. Normalize Unicode Greek and Summation/Product operators
   processed = processed.replace(/(?:\\Sigma|Σ)(?=\s*[_^])/g, '\\sum');
   processed = processed.replace(/(?:\\Pi|Π)(?=\s*[_^])/g, '\\prod');
+  processed = processed.replace(/(?<![a-zA-Z\\])Φ_([0-9a-zA-Z{}]+)/g, '\\Phi_{$1}');
+  processed = processed.replace(/(?<![a-zA-Z\\])Φ(?=[0-9\s,\-\+\*\/\)]|$)/g, '\\Phi ');
+  processed = processed.replace(/([0-9a-zA-Z])\s*Ω(?![a-zA-Z0-9])/g, '$1\\,\\Omega ');
+  processed = processed.replace(/(?<![a-zA-Z\\])Ω(?![a-zA-Z0-9])/g, '\\,\\Omega ');
 
   // 4. Normalize LaTeX bracket delimiters \[...\] -> $$ and \(...\) -> $
   // while preserving \left[ and \right] (WebKit-safe skip-and-replace)
@@ -345,21 +369,26 @@ export const formatQuizMath = (text) => {
   // Protect any pre-existing $...$ or $$...$$
   processed = processed.replace(/(\$\$[\s\S]*?\$\$|\$(?!\$)[^$\n]+?\$)/g, (match) => protect(match));
 
-  // Helper to replace ASCII fractions like a/b, |x|/(2n+2), x^{2n}/(2n)! with \frac{...}{...}
-  const fractionRegex = /([a-zA-Z0-9|]+(?:\^[a-zA-Z0-9{}]+)?)\s*\/\s*(\([^)]+\)!?|[a-zA-Z0-9+!-]+)/g;
+  // Helper to replace ASCII fractions like R_1/R_2, a/b, (n(Φ_1 - Φ_2))/3Rt with \frac{...}{...}
+  const fracTerm = '(?:[a-zA-Z0-9|]+(?:_[0-9a-zA-Z{}]+)?(?:\\^[0-9a-zA-Z+\\-{}\\.]+)?|\\((?:[^()]|\\([^()]*\\))*\\))';
+  const fractionRegex = new RegExp('(' + fracTerm + ')\\s*\\/\\s*(' + fracTerm + '|[0-9]+[a-zA-Z]+|[a-zA-Z0-9+-]+)', 'g');
   const replaceFraction = (s) => s.replace(fractionRegex, (f, num, den) => {
+    let cleanNum = num.trim();
     let cleanDen = den.trim();
+    if (cleanNum.startsWith('(') && cleanNum.endsWith(')') && !cleanNum.slice(1, -1).includes(')(')) {
+      cleanNum = cleanNum.slice(1, -1).trim();
+    }
     if (cleanDen.startsWith('(') && cleanDen.endsWith(')') && !cleanDen.endsWith(')!')) {
       cleanDen = cleanDen.slice(1, -1).trim();
     }
-    return `\\frac{${num}}{${cleanDen}}`;
+    return `\\frac{${cleanNum}}{${cleanDen}}`;
   });
 
   // 5. Test for natural language words (to distinguish pure math from sentences/explanations)
   const mathFuncs = new Set([
     'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'log', 'ln', 'exp', 'det', 'lim', 'max', 'min', 
     'deg', 'dim', 'to', 'in', 'mod', 'frac', 'sum', 'prod', 'int', 'infty', 'dots', 
-    'alpha', 'beta', 'gamma', 'delta', 'theta', 'lambda', 'sigma', 'omega', 'pi',
+    'alpha', 'beta', 'gamma', 'delta', 'theta', 'lambda', 'sigma', 'omega', 'pi', 'phi',
     'dx', 'dy', 'dz', 'dt', 'dr', 'du', 'dv', 'dw', 'dtheta', 'dphi',
     'nx', 'mx', 'kx', 'ax', 'bx', 'cx', 'an', 'bn', 'cn', 'xn', 'yn', 'zn', 'a0', 'b0', 'c0',
     'true', 'false', 'none'
@@ -370,13 +399,15 @@ export const formatQuizMath = (text) => {
   const hasNaturalLanguage = normalEnglishWords.length >= 2;
 
   const hasMathIndicators = 
-    /\\[a-zA-Z]+/.test(processed) || // has LaTeX command like \sum, \frac, \int, \infty, \pi, \cos
-    /[a-zA-Z0-9_()]+\^[a-zA-Z0-9_{}()]+/.test(processed) || // powers like e^x, x^2
-    /[a-zA-Z0-9_()]+\_[a-zA-Z0-9_{}()]+/.test(processed) || // subscripts like a_n
+    /\\[a-zA-Z]+/.test(processed) || // has LaTeX command like \sum, \frac, \int, \infty, \pi, \cos, \Phi
+    /[a-zA-Z0-9_()]+\^[a-zA-Z0-9_{}()+-]+/.test(processed) || // powers like e^x, x^2, 10^-3, 10^{-3}
+    /[a-zA-Z0-9_()]+\_[a-zA-Z0-9_{}()]+/.test(processed) || // subscripts like a_n, R_1
     /^[a-zA-Z]\([a-zA-Z]\)\s*=/.test(processed) || // f(x)=
     /^[a-zA-Z]\^[a-zA-Z0-9]\s*=/.test(processed) || // e^x =
     (/=/.test(processed) && /[+\-*/^]/.test(processed)) || // equations
-    /\\int|\\sum|\\frac|\\prod|\\sqrt/.test(processed);
+    /\b[0-9]+\^[-+]?[0-9{}-]+\b/.test(processed) || // 10^-3, 10^2, 10^{-3}
+    /\//.test(processed) || // fractions
+    /\\int|\\sum|\\frac|\\prod|\\sqrt|\\Phi|\\Omega/.test(processed);
 
   // If it is predominantly a pure math formula or equation (like pure math options without English words):
   if (hasMathIndicators && !hasNaturalLanguage) {
@@ -386,6 +417,7 @@ export const formatQuizMath = (text) => {
     formula = formula.replace(/\.\.\./g, '\\dots');
     formula = formula.replace(/\((f\^\{[^}]+\}\([^)]+\))\/([a-zA-Z0-9{}!]+)\)/g, '\\frac{$1}{$2}');
     formula = replaceFraction(formula);
+    formula = formula.replace(/\b([0-9a-zA-Z]+)\^(-?[0-9a-zA-Z]+)\b/g, '$1^{$2}');
     
     const needsDisplayStyle = /\\[(sum|int|lim|prod|frac)]/.test(formula);
     const wrapped = needsDisplayStyle ? `$\\displaystyle ${formula}$` : `$${formula}$`;
@@ -412,17 +444,42 @@ export const formatQuizMath = (text) => {
     return protect(`$\\displaystyle ${m}$`);
   });
 
-  // Rule 3: Functions and derivatives
+  // Rule 3: Powers (including negative powers: 10^-3, 10^{-3}, x^2, e^x)
+  sentence = sentence.replace(/\b([a-zA-Z0-9]+)\^(\{?-?[0-9a-zA-Z]+\}?)/g, (m, g1, g2) => {
+    const exp = g2.replace(/[{}]/g, '');
+    return protect(`$${g1}^{${exp}}$`);
+  });
+
+  // Single-quoted variables like ' n ' turns, time 't' second
+  sentence = sentence.replace(/'\s*([a-zA-Z])\s*'/g, (m, v) => protect(`$${v}$`));
+
+  // Simple numeric / identifier fractions like R/2, R/4, L/2
+  sentence = sentence.replace(/\b([A-Za-z])\/([0-9]+)\b/g, (m, num, den) => protect(`$\\frac{${num}}{${den}}$`));
+
+  // Functions and derivatives
   sentence = sentence.replace(/(f\^\{[^}]+\}\([^)]+\))/g, (m, g1) => protect(`$${g1}$`));
   sentence = sentence.replace(/\(([a-zA-Z0-9]+-[a-zA-Z0-9]+)\)\^([a-zA-Z0-9{}]+)/g, (m, g1, g2) => protect(`$(${g1})^${g2}$`));
-  sentence = sentence.replace(/\b([a-zA-Z0-9]+)\^([a-zA-Z0-9{}]+)\b/g, (m, g1, g2) => protect(`$${g1}^${g2}$`));
-  // Subscripts: ONLY for short mathematical identifiers (e.g. a_n, x_i, v_0, T_1), NEVER snake_case words
+
+  // Subscripts: ONLY for short mathematical identifiers (e.g. a_n, x_i, v_0, T_1, R_1, R_2, B_1, B_2)
   sentence = sentence.replace(/\b([a-zA-Z]{1,2})\_([0-9a-zA-Z{}]+)\b/g, (m, g1, g2) => protect(`$${g1}_${g2}$`));
   sentence = sentence.replace(/\b([fg]\([a-zA-Z]\))/g, (m, g1) => protect(`$${g1}$`));
   sentence = sentence.replace(/\b([fg]'\([a-zA-Z]\))/g, (m, g1) => protect(`$${g1}$`));
   sentence = sentence.replace(/(?:\\)?\b(sin|cos|tan|cot|sec|csc|log|ln)(?:\(([a-zA-Z0-9.]+)\)|\s+([a-zA-Z0-9]+))/g, (m, g1, g2, g3) => protect(`$\\${g1}(${g2 || g3})$`));
   sentence = sentence.replace(/\b([a-zA-Z])\s*=\s*([0-9]+)\b/g, (m, g1, g2) => protect(`$${g1} = ${g2}$`));
   sentence = sentence.replace(/\(([a-zA-Z0-9]+\s*-\s*[a-zA-Z0-9]+)\)/g, (m, g1) => protect(`$(${g1})$`));
+
+  // Greek Phi symbols with subscripts or standalone
+  sentence = sentence.replace(/\\Phi(?:_\{?[0-9a-zA-Z]+\}?)?/g, (m) => protect(`$${m}$`));
+
+  // Resistance with Omega: e.g. R\,\Omega or 50\,\Omega
+  sentence = sentence.replace(/\b([a-zA-Z0-9]+)\s*\\,\\Omega/g, (m, v) => protect(`$${v}\\,\\Omega$`));
+
+  // Inequalities between adjacent math blocks: e.g. $R_1$ > $R_2$ -> $R_1 > R_2$
+  sentence = sentence.replace(/___MATH_BLOCK_(\d+)___\s*([><=]|\\ge|\\le|\\gg|\\ll)\s*___MATH_BLOCK_(\d+)___/g, (m, id1, op, id2) => {
+    const m1 = mathBlocks[parseInt(id1, 10)].replace(/^\$|\$$/g, '');
+    const m2 = mathBlocks[parseInt(id2, 10)].replace(/^\$|\$$/g, '');
+    return protect(`$${m1} ${op} ${m2}$`);
+  });
 
   // Rule 4: Parenthesized arithmetic/inequality expressions: e.g. (4 \le 2 * 2) or (x >= 5) or (a + b = c)
   sentence = sentence.replace(/\(([0-9a-zA-Z\s+\-*/^.]+?)\s*(\\le|\\ge|\\neq|\\to|\\iff|\\implies|[<>=])\s*([0-9a-zA-Z\s+\-*/^.]+?)\)/g, (m, left, op, right) => {

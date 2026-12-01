@@ -15,6 +15,7 @@ import { updateAppBadge } from './utils/fcm';
 import ParticipantMeetingEndedModal from './components/Dashboard/LanguagePractice/ParticipantMeetingEndedModal';
 import toast from 'react-hot-toast';
 import { resolvePostAuthRedirect, clearAuthRedirect, showAuthSuccessToast } from './utils/authRedirect';
+import ExamHostRedirect from './exam/ExamHostRedirect';
 
 // Direct static imports for core dashboard shell and primary mobile tabs
 // Guarantees 0ms instant mobile tab switching, zero network chunk requests, and zero Suspense fallbacks
@@ -66,6 +67,13 @@ const RoadmapDetail = lazyWithRetry(() => import('./components/Dashboard/Roadmap
 const LanguageRoom = lazyWithRetry(() => import('./components/Dashboard/LanguagePractice/LanguageRoom'));
 const DailyGoalsPage = lazyWithRetry(() => import('./components/Dashboard/DailyGoalsPage'));
 const LoginPage = lazyWithRetry(() => import('./components/Common/LoginPage'));
+const ExamHome = lazyWithRetry(() => import('./exam/ExamHome'));
+const ExamSubjectChapters = lazyWithRetry(() => import('./exam/ExamSubjectChapters'));
+const ExamRunner = lazyWithRetry(() => import('./exam/ExamRunner'));
+const ExamResult = lazyWithRetry(() => import('./exam/ExamResult'));
+const ExamProgress = lazyWithRetry(() => import('./exam/ExamProgress'));
+const ExamMistakes = lazyWithRetry(() => import('./exam/ExamMistakes'));
+const ExamAdminApp = lazyWithRetry(() => import('./exam/ExamAdminApp'));
 
 const AdminLayout = lazyWithRetry(() => import('./components/Admin/AdminLayout'));
 const AdminDashboardHome = lazyWithRetry(() => import('./components/Admin/pages/AdminDashboardHome'));
@@ -623,6 +631,7 @@ const App = () => {
                     <GlobalLiveRoomManager>
                         <ColdStartGuard />
                         <OAuthRedirectHandler />
+                        <ExamHostRedirect />
                         <Suspense fallback={<PageLoader />}>
                             <Routes>
                                 <Route path='/' element={<RootRoute />} />
@@ -710,6 +719,35 @@ const App = () => {
                                         </ProtectedRoute>
                                     }
                                 />
+
+                                {/* Exam Routes with Standard Main App Shell (Sidebar on desktop, TopBar, BottomNav on mobile) */}
+                                <Route
+                                    path='/exam'
+                                    element={
+                                        <ProtectedRoute>
+                                            <DashboardLayout />
+                                        </ProtectedRoute>
+                                    }
+                                >
+                                    <Route index element={<ExamHome />} />
+                                    <Route path="subject/:subjectId" element={<ExamSubjectChapters />} />
+                                    <Route path="result/:attemptId" element={<ExamResult />} />
+                                    <Route path="progress" element={<ExamProgress />} />
+                                    <Route path="mistakes" element={<ExamMistakes />} />
+                                    <Route path="*" element={<Navigate to="/exam" replace />} />
+                                </Route>
+
+                                {/* Exam Attempt Runner (Dedicated distraction-free full-screen test environment without sidebar or bottom bar) */}
+                                <Route
+                                    path='/exam/attempt/:attemptId'
+                                    element={
+                                        <ProtectedRoute>
+                                            <ExamRunner />
+                                        </ProtectedRoute>
+                                    }
+                                />
+
+                                <Route path='/exam-admin/*' element={<ExamAdminApp />} />
 
                                 {/* Admin Routes */}
                                 <Route

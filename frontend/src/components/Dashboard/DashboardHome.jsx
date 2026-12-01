@@ -17,7 +17,8 @@ import {
     ChevronRight,
     FileText,
     Radio,
-    Sparkles
+    Sparkles,
+    FileCheck2
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useRef } from "react";
@@ -254,8 +255,8 @@ const DashboardHome = () => {
             <div className="flex-1 min-w-0 space-y-4">
                 {/* 1. HERO SEARCH BANNER */}
                 <DashboardHeroBanner user={user} />
-                {/* 2. SERVICES/FEATURES GRID - DESKTOP VIEW ONLY (3 Cards Side-by-Side as in Image 2) */}
-                <div className="hidden lg:grid grid-cols-3 gap-4">
+                {/* 2. SERVICES/FEATURES GRID - DESKTOP VIEW ONLY */}
+                <div className="hidden lg:grid grid-cols-2 xl:grid-cols-4 gap-4">
                     {/* Learning Hub Card */}
                     <div
                         role="button"
@@ -282,6 +283,36 @@ const DashboardHome = () => {
                         <div className="flex items-center justify-between mt-4 pt-2">
                             <span className="text-xs font-bold text-orange-600 dark:text-orange-400 bg-orange-100/70 dark:bg-orange-950/50 px-3 py-1 rounded-full">
                                 {playlists.length + videos.length > 0 ? `${playlists.length + videos.length} Courses` : "17 Courses"}
+                            </span>
+                            <div className="w-8 h-8 rounded-full bg-[#F97316] text-white flex items-center justify-center shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform shrink-0">
+                                <ArrowRight className="w-4 h-4 text-white" strokeWidth={2.5} />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* MHT-CET Exam Portal Card */}
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => navigate('/exam')}
+                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[170px]"
+                    >
+                        <div>
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-full bg-orange-100/80 dark:bg-orange-950/50 text-orange-600 flex items-center justify-center shrink-0">
+                                    <FileCheck2 className="w-5 h-5 text-orange-600" strokeWidth={2.2} />
+                                </div>
+                                <h3 className="text-base font-bold text-gray-900 dark:text-white leading-tight">
+                                    MHT-CET Exams
+                                </h3>
+                            </div>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mt-3 leading-relaxed line-clamp-2">
+                                Official shift question papers &amp; chapter PYQs with real 3-hr timer.
+                            </p>
+                        </div>
+                        <div className="flex items-center justify-between mt-4 pt-2">
+                            <span className="text-xs font-bold text-orange-600 dark:text-orange-400 bg-orange-100/70 dark:bg-orange-950/50 px-3 py-1 rounded-full">
+                                PCM &amp; PCB
                             </span>
                             <div className="w-8 h-8 rounded-full bg-[#F97316] text-white flex items-center justify-center shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform shrink-0">
                                 <ArrowRight className="w-4 h-4 text-white" strokeWidth={2.5} />
@@ -362,7 +393,7 @@ const DashboardHome = () => {
                         <div className="flex items-center gap-2 sm:gap-2.5">
                             <BookOpen className="w-5 h-5 sm:w-6 sm:h-6 text-[#F97316]" strokeWidth={2.3} />
                             <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white tracking-tight">
-                                Continue learning
+                                Quick Access
                             </h2>
                         </div>
                         <button
@@ -374,7 +405,7 @@ const DashboardHome = () => {
                         </button>
                     </div>
 
-                    {/* 2-Column Grid Side-by-Side */}
+                    {/* 2-Column Grid Side-by-Side (4 cards) */}
                     <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
                         {/* Learning Hub Card */}
                         <div
@@ -391,8 +422,33 @@ const DashboardHome = () => {
                                     <h3 className="text-[13.5px] sm:text-[14px] font-bold text-gray-900 dark:text-white leading-tight">
                                         Learning Hub
                                     </h3>
-                                    <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium leading-snug mt-0.5 line-clamp-2">
-                                        Courses, notes &amp; roadmaps
+                                    <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium leading-snug mt-0.5 line-clamp-1">
+                                        Courses &amp; notes
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="w-7 h-7 rounded-full bg-[#F97316] text-white flex items-center justify-center shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform shrink-0 ml-1.5">
+                                <ArrowRight className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
+                            </div>
+                        </div>
+
+                        {/* MHT-CET Exams Card */}
+                        <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => navigate('/exam')}
+                            className="bg-[#FFF9F5] dark:bg-gray-800/90 border border-[#FED7AA] dark:border-gray-700/80 rounded-2xl p-2.5 sm:p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all cursor-pointer group select-none min-h-[72px] sm:min-h-[78px]"
+                        >
+                            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+                                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-orange-100 dark:bg-orange-950/40 flex items-center justify-center shrink-0">
+                                    <FileCheck2 className="w-5 h-5 text-orange-600" strokeWidth={2.2} />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <h3 className="text-[13.5px] sm:text-[14px] font-bold text-gray-900 dark:text-white leading-tight">
+                                        MHT-CET
+                                    </h3>
+                                    <p className="text-[11px] sm:text-xs text-orange-600 dark:text-orange-400 font-semibold leading-snug mt-0.5 line-clamp-1">
+                                        Mock papers &amp; PYQs
                                     </p>
                                 </div>
                             </div>
@@ -422,12 +478,37 @@ const DashboardHome = () => {
                                     <h3 className="text-[13.5px] sm:text-[14px] font-bold text-gray-900 dark:text-white leading-tight">
                                         Live Rooms
                                     </h3>
-                                    <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium leading-snug mt-0.5 line-clamp-2">
-                                        Study together live
+                                    <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium leading-snug mt-0.5 line-clamp-1">
+                                        Audio &amp; video study
                                     </p>
                                 </div>
                             </div>
                             <div className="w-7 h-7 rounded-full bg-[#2563EB] text-white flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform shrink-0 ml-1.5">
+                                <ArrowRight className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
+                            </div>
+                        </div>
+
+                        {/* Social Hub Card */}
+                        <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => navigate('/dashboard/social')}
+                            className="bg-[#F0FDF4] dark:bg-gray-800/90 border border-[#DCFCE7] dark:border-gray-700/80 rounded-2xl p-2.5 sm:p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all cursor-pointer group select-none min-h-[72px] sm:min-h-[78px]"
+                        >
+                            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+                                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/40 flex items-center justify-center shrink-0">
+                                    <Users2 className="w-5 h-5 text-emerald-600" strokeWidth={2.2} />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <h3 className="text-[13.5px] sm:text-[14px] font-bold text-gray-900 dark:text-white leading-tight">
+                                        Social Hub
+                                    </h3>
+                                    <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium leading-snug mt-0.5 line-clamp-1">
+                                        Connect with peers
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="w-7 h-7 rounded-full bg-[#059669] text-white flex items-center justify-center shadow-md shadow-emerald-500/20 group-hover:scale-105 transition-transform shrink-0 ml-1.5">
                                 <ArrowRight className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
                             </div>
                         </div>

@@ -242,4 +242,8 @@ router.post('/livekit/translate', datingAuth, livekitController.translateText);
 const compilerRoutes = require('./compiler.routes');
 router.use('/compiler', compilerRoutes);
 
+// Exam portal. Own path so quiz, checkpoint, and admin handlers stay unchanged.
+const examRoutes = require('../exam/exam.routes');
+router.use('/exam', examRoutes);
+
 module.exports = router;

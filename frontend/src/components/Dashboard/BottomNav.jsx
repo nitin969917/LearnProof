@@ -14,10 +14,11 @@ const BottomNav = () => {
     const totalSocialCount = totalUnreadCount + pendingFriendCount;
     const socialUser = useSocialFeedStore((state) => state.socialUser);
 
-    // Hide BottomNav inside the Ask My Notes chat canvas or active Social Chat conversation (WhatsApp style full-screen)
+    // Hide BottomNav inside the Ask My Notes chat canvas, active Social Chat conversation, or active Exam Runner attempt
     const isAskMyNotesSubject = location.pathname.match(/\/dashboard\/ask-my-notes(?:-dev)?\/[^/]+/);
     const isSocialChatConversation = location.pathname.match(/\/dashboard\/social\/chats\/(?:direct|group)\/[^/]+/) || location.search.includes('chatId=');
-    if (isAskMyNotesSubject || isSocialChatConversation) {
+    const isExamRunner = location.pathname.startsWith('/exam/attempt');
+    if (isAskMyNotesSubject || isSocialChatConversation || isExamRunner) {
         return null;
     }
 
@@ -44,7 +45,8 @@ const BottomNav = () => {
                 currentPath.startsWith('/dashboard/ask-my-notes') ||
                 currentPath.startsWith('/dashboard/playlist') ||
                 currentPath.startsWith('/dashboard/roadmap') ||
-                currentPath.startsWith('/dashboard/certificates')
+                currentPath.startsWith('/dashboard/certificates') ||
+                currentPath.startsWith('/exam')
             );
         }
         if (path === '/dashboard/social/profile' || path === '/dashboard/social?tab=profile') {

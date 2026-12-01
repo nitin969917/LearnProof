@@ -51,6 +51,11 @@ model UserProfile {
   referralCodes     ReferralCode[]        @relation("ReferrerCodes")
   referralAttribution ReferralAttribution? @relation("ReferredUser")
   dailyGoals        UserDailyGoal[]
+
+  examAttempts ExamAttempt[]
+  examMistakes ExamMistake[]
+  examStaff    ExamStaff?
+  examProfile  ExamProfile?
 }
 
 model InboxMessage {
@@ -836,4 +841,236 @@ model UserDailyGoal {
 
   @@index([userId, date])
   @@index([userId, is_completed])
+}
+
+// Exam portal tables. They reference UserProfile and cascade when an account is deleted.
+// No columns are added to playlists, videos, or the existing Quiz table.
+
+model ExamBoard {
+  id        Int            @id @default(autoincrement())
+  code      String         @unique
+  name      String
+  skin      String
+  languages String         @default("en")
+  subjects  ExamSubject[]
+  papers    ExamPaper[]
+  questions ExamQuestion[]
+  attempts  ExamAttempt[]
+
+  @@map("exam_boards")
+}
+
+model ExamSubject {
+  id        Int            @id @default(autoincrement())
+  board     ExamBoard      @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  boardId   Int
+  code      String
+  name      String
+  sortOrder Int            @default(0)
+  chapters  ExamChapter[]
+  questions ExamQuestion[]
+
+  @@unique([boardId, code])
+  @@map("exam_subjects")
+}
+
+model ExamChapter {
+  id        Int            @id @default(autoincrement())
+  subject   ExamSubject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subjectId Int
+  name      String
+  sortOrder Int            @default(0)
+  questions ExamQuestion[]
+
+  @@unique([subjectId, name])
+  @@map("exam_chapters")
+}
+
+model ExamQuestion {
+  id               Int                  @id @default(autoincrement())
+  sourceKey        String?              @unique
+  board            ExamBoard            @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  boardId          Int
+  subject          ExamSubject          @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subjectId        Int
+  chapter          ExamChapter?         @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  chapterId        Int?
+  correctOptionKey String
+  year             Int?
+  locales          ExamQuestionLocale[]
+  paperItems       ExamPaperItem[]
+  attemptItems     ExamAttemptItem[]
+  responses        ExamResponse[]
+  mistakes         ExamMistake[]
+
+  @@index([boardId, subjectId, chapterId])
+  @@map("exam_questions")
+}
+
+model ExamQuestionLocale {
+  id         Int          @id @default(autoincrement())
+  question   ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId Int
+  lang       String
+  stem       String       @db.Text
+  options    String       @db.Text
+  solution   String?      @db.Text
+
+  @@unique([questionId, lang])
+  @@map("exam_question_locales")
+}
+
+model ExamPaper {
+  id              Int             @id @default(autoincrement())
+  board           ExamBoard       @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  boardId         Int
+  title           String
+  kind            String          @default("FULL_MOCK")
+  status          String          @default("PUBLISHED")
+  durationSeconds Int
+  sectionLock     String          @default("NONE")
+  practiceNote    String?         @db.Text
+  publishedAt     DateTime?
+  sections        ExamSection[]
+  items           ExamPaperItem[]
+  attempts        ExamAttempt[]
+
+  @@unique([boardId, title])
+  @@map("exam_papers")
+}
+
+model ExamSection {
+  id                   Int             @id @default(autoincrement())
+  paper                ExamPaper       @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  paperId              Int
+  name                 String
+  subjectId            Int?
+  sortOrder            Int             @default(0)
+  marksPerCorrect      Float           @default(4)
+  negativePerWrong     Float           @default(0)
+  groupKey             String?
+  groupOrder           Int             @default(0)
+  groupDurationSeconds Int?
+  items                ExamPaperItem[]
+
+  @@map("exam_sections")
+}
+
+model ExamPaperItem {
+  id         Int          @id @default(autoincrement())
+  paper      ExamPaper    @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  paperId    Int
+  section    ExamSection  @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  sectionId  Int
+  question   ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId Int
+  sortOrder  Int
+
+  @@unique([paperId, questionId])
+  @@map("exam_paper_items")
+}
+
+model ExamAttempt {
+  id               Int               @id @default(autoincrement())
+  user             UserProfile       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId           Int
+  board            ExamBoard         @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  boardId          Int
+  paper            ExamPaper?        @relation(fields: [paperId], references: [id], onDelete: SetNull)
+  paperId          Int?
+  mode             String
+  title            String
+  status           String            @default("IN_PROGRESS")
+  language         String            @default("en")
+  sectionLock      String            @default("NONE")
+  practiceNote     String?           @db.Text
+  durationSeconds  Int
+  startedAt        DateTime          @default(now())
+  expiresAt        DateTime
+  submittedAt      DateTime?
+  activeGroupKey   String?
+  activeGroupOrder Int               @default(0)
+  groupExpiresAt   DateTime?
+  score            Float?
+  maxScore         Float?
+  correctCount     Int               @default(0)
+  wrongCount       Int               @default(0)
+  unansweredCount  Int               @default(0)
+  negativeLost     Float             @default(0)
+  tabSwitches      Int               @default(0)
+  items            ExamAttemptItem[]
+  responses        ExamResponse[]
+
+  @@index([userId, startedAt])
+  @@index([status])
+  @@map("exam_attempts")
+}
+
+model ExamAttemptItem {
+  id                   Int          @id @default(autoincrement())
+  attempt              ExamAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  attemptId            Int
+  question             ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId           Int
+  sortOrder            Int
+  sectionName          String
+  sectionOrder         Int          @default(0)
+  groupKey             String?
+  groupOrder           Int          @default(0)
+  groupDurationSeconds Int?
+  marksPerCorrect      Float
+  negativePerWrong     Float        @default(0)
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId, sortOrder])
+  @@map("exam_attempt_items")
+}
+
+model ExamResponse {
+  id              Int          @id @default(autoincrement())
+  attempt         ExamAttempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  attemptId       Int
+  question        ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId      Int
+  selectedKey     String?
+  markedForReview Boolean      @default(false)
+  visited         Boolean      @default(false)
+  saved           Boolean      @default(false)
+
+  @@unique([attemptId, questionId])
+  @@map("exam_responses")
+}
+
+model ExamMistake {
+  id          Int          @id @default(autoincrement())
+  user        UserProfile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      Int
+  question    ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId  Int
+  lastWrongAt DateTime     @default(now())
+  resolved    Boolean      @default(false)
+
+  @@unique([userId, questionId])
+  @@index([userId, resolved])
+  @@map("exam_mistakes")
+}
+
+model ExamStaff {
+  id     Int         @id @default(autoincrement())
+  user   UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int         @unique
+  role   String
+
+  @@map("exam_staff")
+}
+
+model ExamProfile {
+  id              Int         @id @default(autoincrement())
+  user            UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId          Int         @unique
+  targetBoardCode String?
+  targetYear      Int?
+  dreamColleges   String?     @db.Text
+
+  @@map("exam_profiles")
 }
