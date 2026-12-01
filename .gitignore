@@ -28,6 +28,14 @@ prisma/migrations/
 *.log
 logs/
 
+# Exam Portal (local only - hidden until ready to push to VM)
+imported_exam_data/
+frontend/src/exam/
+frontend/public/media/exam_images/
+nodejs/src/exam/
+nodejs/media/exam_images/
+nodejs/prisma/migrations/20261128140000_exam_portal/
+
 # IDE files
 .vscode/
 .idea/
