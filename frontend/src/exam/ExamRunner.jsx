@@ -45,6 +45,7 @@ export default function ExamRunner() {
     const [notice, setNotice] = useState('');
     const [error, setError] = useState('');
     const [confirm, setConfirm] = useState(false);
+    const [previewTab, setPreviewTab] = useState('marked'); // 'marked' | 'unattempted'
     const [leaveConfirm, setLeaveConfirm] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [paletteOpen, setPaletteOpen] = useState(false);
@@ -128,6 +129,15 @@ export default function ExamRunner() {
         setPaletteOpen(false);
     }
 
+    function openSubmitPreview(sourceState = state) {
+        const openList = (sourceState?.questions || []).filter((q) => !q.hidden);
+        const hasMarked = openList.some(
+            (q) => q.response?.status === 'marked' || q.response?.status === 'answered_marked'
+        );
+        setPreviewTab(hasMarked ? 'marked' : 'unattempted');
+        setConfirm(true);
+    }
+
     async function send(action) {
         if (!current) return;
         setError('');
@@ -143,8 +153,12 @@ export default function ExamRunner() {
                 const open = next.questions.filter((question) => !question.hidden);
                 const index = open.findIndex((question) => question.id === current.id);
                 const following = open[index + 1];
-                if (following) setCurrentId(following.id);
-                else setNotice('This is the last question in the open section.');
+                if (following) {
+                    setCurrentId(following.id);
+                } else {
+                    // On the last question, Save & Next / Mark & Next opens the Submit Preview modal
+                    openSubmitPreview(next);
+                }
             }
             if (action === 'clear') setDraftKey(null);
         } catch (err) {
@@ -186,8 +200,15 @@ export default function ExamRunner() {
     const content = current.locales?.en || null;
     const currentIndex = current ? visible.findIndex((question) => question.id === current.id) : 0;
     const prevQuestion = currentIndex > 0 ? visible[currentIndex - 1] : null;
+    const isLastVisible = visible.length > 0 && currentIndex === visible.length - 1;
     const sections = [...new Map(visible.map((question) => [question.sectionName, question])).values()];
     const answeredCount = state.counts?.answered + state.counts?.answeredMarked;
+    const markedQuestions = visible.filter(
+        (q) => q.response?.status === 'marked' || q.response?.status === 'answered_marked'
+    );
+    const unattemptedQuestions = visible.filter((q) => !q.response?.saved);
+    const hasLockedFuture = (state.questions || []).some((q) => q.hidden && q.groupState === 'future');
+    const previewList = previewTab === 'marked' ? markedQuestions : unattemptedQuestions;
     const isUnder15Min = remaining > 0 && remaining < 15 * 60 * 1000;
 
     const getStatusStyle = (status) => {
@@ -539,7 +560,7 @@ export default function ExamRunner() {
 
                     <button
                         type="button"
-                        onClick={() => setConfirm(true)}
+                        onClick={() => openSubmitPreview()}
                         className="h-10 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 inline-flex items-center justify-center whitespace-nowrap transition-colors cursor-pointer active:scale-95 outline-none focus:outline-none sm:shrink-0"
                     >
                         <span className="sm:hidden">Submit</span>
@@ -551,38 +572,120 @@ export default function ExamRunner() {
                         onClick={() => send('save_next')}
                         className="h-10 px-3 sm:px-5 rounded-xl text-xs sm:text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 shadow-sm inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98] outline-none focus:outline-none sm:shrink-0"
                     >
-                        <span>Save &amp; Next</span>
+                        <span>{isLastVisible ? 'Save & Submit' : 'Save & Next'}</span>
                         <ArrowRight size={14} />
                     </button>
                 </div>
             </footer>
 
-            {/* Submission Confirmation Modal (Main App Style) */}
+            {/* Interactive Submission Preview Modal (Jump to Marked or Unattempted Questions) */}
             <ExamConfirmModal
                 isOpen={confirm}
                 type="info"
                 iconKey="submit"
                 title="Submit Examination?"
-                message="Please review your attempt summary before final submission."
-                confirmText={submitting ? 'Submitting...' : 'Submit Now'}
+                message="Review your attempt summary or tap any marked / unattempted question to jump back before final submission."
+                confirmText="Submit Now"
+                busyText="Submitting..."
                 cancelText="Back to Test"
+                maxWidthClass="max-w-sm sm:max-w-md"
                 busy={submitting}
                 onConfirm={submit}
                 onCancel={() => setConfirm(false)}
             >
-                <div className="p-3 bg-gray-50 dark:bg-gray-800/70 rounded-2xl border border-gray-100 dark:border-gray-700/60 space-y-2 text-xs">
-                    <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 font-bold">
-                        <span>Answered</span>
-                        <span>{state.counts.answered + state.counts.answeredMarked}</span>
+                <div className="space-y-3">
+                    {/* Interactive Summary Selector Tiles */}
+                    <div className="grid grid-cols-3 gap-2 text-center">
+                        <div className="p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-900/50">
+                            <span className="text-sm sm:text-base font-black text-emerald-700 dark:text-emerald-300 tabular-nums block leading-tight">
+                                {answeredCount}
+                            </span>
+                            <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 block">
+                                Answered
+                            </span>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => setPreviewTab('unattempted')}
+                            className={`p-2.5 rounded-2xl border text-center transition-all cursor-pointer outline-none focus:outline-none ${
+                                previewTab === 'unattempted'
+                                    ? 'bg-orange-50 dark:bg-orange-950/50 border-orange-500 ring-1 ring-orange-500'
+                                    : 'bg-gray-50 dark:bg-gray-800/70 border-gray-200/80 dark:border-gray-700 hover:border-orange-300'
+                            }`}
+                        >
+                            <span className="text-sm sm:text-base font-black text-orange-600 dark:text-orange-400 tabular-nums block leading-tight">
+                                {unattemptedQuestions.length}
+                            </span>
+                            <span className="text-[10px] font-bold text-gray-600 dark:text-gray-300 mt-0.5 block">
+                                Unattempted
+                            </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setPreviewTab('marked')}
+                            className={`p-2.5 rounded-2xl border text-center transition-all cursor-pointer outline-none focus:outline-none ${
+                                previewTab === 'marked'
+                                    ? 'bg-purple-50 dark:bg-purple-950/50 border-purple-500 ring-1 ring-purple-500'
+                                    : 'bg-gray-50 dark:bg-gray-800/70 border-gray-200/80 dark:border-gray-700 hover:border-purple-300'
+                            }`}
+                        >
+                            <span className="text-sm sm:text-base font-black text-purple-600 dark:text-purple-400 tabular-nums block leading-tight">
+                                {markedQuestions.length}
+                            </span>
+                            <span className="text-[10px] font-bold text-purple-700 dark:text-purple-300 mt-0.5 block">
+                                Marked
+                            </span>
+                        </button>
                     </div>
-                    <div className="flex items-center justify-between text-orange-600 dark:text-orange-400 font-bold">
-                        <span>Not Answered</span>
-                        <span>{state.counts.notAnswered + state.counts.marked + state.counts.notVisited}</span>
+
+                    {/* Question Jump Chips for Selected Filter */}
+                    <div className="p-3 bg-gray-50 dark:bg-gray-800/70 rounded-2xl border border-gray-100 dark:border-gray-700/60 space-y-2">
+                        <div className="flex items-center justify-between text-[11px] font-bold text-gray-500 dark:text-gray-400">
+                            <span>
+                                {previewTab === 'marked' ? 'Marked for Review' : 'Unattempted Questions'}
+                            </span>
+                            <span className="tabular-nums">{previewList.length} Qs</span>
+                        </div>
+
+                        {previewList.length === 0 ? (
+                            <p className="text-xs font-medium text-gray-400 dark:text-gray-500 text-center py-2">
+                                {previewTab === 'marked'
+                                    ? 'No questions marked for review.'
+                                    : 'All open questions have been answered!'}
+                            </p>
+                        ) : (
+                            <div className="grid grid-cols-6 sm:grid-cols-7 gap-1.5 max-h-32 overflow-y-auto pr-0.5 custom-scrollbar-thin">
+                                {previewList.map((q) => (
+                                    <button
+                                        key={q.id}
+                                        type="button"
+                                        onClick={() => {
+                                            setConfirm(false);
+                                            jump(q.id);
+                                        }}
+                                        title={`Go to Question ${q.sortOrder}`}
+                                        className={`h-8 rounded-lg text-xs font-bold transition-colors cursor-pointer outline-none focus:outline-none tabular-nums ${
+                                            previewTab === 'marked'
+                                                ? 'bg-purple-600 hover:bg-purple-700 text-white'
+                                                : q.response?.visited
+                                                ? 'bg-orange-500 hover:bg-orange-600 text-white'
+                                                : 'bg-white dark:bg-gray-900 hover:bg-orange-50 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700'
+                                        }`}
+                                    >
+                                        {q.sortOrder}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
                     </div>
-                    <div className="flex items-center justify-between text-purple-600 dark:text-purple-400 font-bold">
-                        <span>Marked for Review</span>
-                        <span>{state.counts.marked + state.counts.answeredMarked}</span>
-                    </div>
+
+                    {hasLockedFuture ? (
+                        <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-800 dark:text-amber-300 text-left">
+                            Upcoming timed section hasn&apos;t unlocked yet. Submitting now ends the full exam.
+                        </div>
+                    ) : null}
                 </div>
             </ExamConfirmModal>
 

@@ -20,6 +20,8 @@ export default function ExamConfirmModal({
     type = 'info', // 'info' | 'warning' | 'danger'
     iconKey = 'start',
     busy = false,
+    busyText,
+    maxWidthClass = 'max-w-xs sm:max-w-sm',
     onConfirm,
     onCancel,
     children,
@@ -58,7 +60,7 @@ export default function ExamConfirmModal({
                         exit={{ opacity: 0, scale: 0.95, y: 16 }}
                         transition={{ duration: 0.18 }}
                         onClick={(e) => e.stopPropagation()}
-                        className="relative w-full max-w-xs sm:max-w-sm bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-3xl p-6 shadow-2xl text-center select-none"
+                        className={`relative w-full ${maxWidthClass} bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-3xl p-5 sm:p-6 shadow-2xl text-center select-none`}
                     >
                         {/* Close button at top-right */}
                         <button
@@ -116,7 +118,7 @@ export default function ExamConfirmModal({
                                 {busy ? (
                                     <>
                                         <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                        <span>Starting...</span>
+                                        <span>{busyText || confirmText}</span>
                                     </>
                                 ) : (
                                     <span>{confirmText}</span>
