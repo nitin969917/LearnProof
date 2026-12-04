@@ -59,17 +59,20 @@ export default function ExamHome() {
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
 
+    const [reloadTick, setReloadTick] = useState(0);
+
     useEffect(() => {
         let cancelled = false;
+        setError('');
         examApi.catalog()
             .then((data) => {
                 if (cancelled) return;
                 setCatalog(data);
-                setBoardCode(data.boards[0]?.code || '');
+                setBoardCode((prev) => prev || data.boards[0]?.code || '');
             })
             .catch((err) => { if (!cancelled) setError(examError(err)); });
         return () => { cancelled = true; };
-    }, []);
+    }, [reloadTick]);
 
     const board = catalog?.boards?.find((item) => item.code === boardCode);
     const papers = (board?.papers || []).filter((paper) => !/sample/i.test(paper.title));
@@ -162,17 +165,24 @@ export default function ExamHome() {
             </div>
 
             {error ? (
-                <div className="p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 rounded-xl text-xs text-red-600 dark:text-red-400 font-semibold">
-                    {error}
+                <div className="p-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 rounded-2xl text-xs text-red-600 dark:text-red-400 font-semibold flex items-center justify-between gap-3">
+                    <span>{error}</span>
+                    <button
+                        type="button"
+                        onClick={() => setReloadTick((n) => n + 1)}
+                        className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs shrink-0 cursor-pointer outline-none focus:outline-none"
+                    >
+                        Retry
+                    </button>
                 </div>
             ) : null}
 
-            {!catalog ? (
+            {!catalog && !error ? (
                 <div className="flex flex-col items-center justify-center min-h-[40vh] py-16 text-center">
                     <div className="w-8 h-8 border-3 border-orange-500 border-t-transparent rounded-full animate-spin mb-3" />
                     <p className="text-xs font-bold text-gray-400 dark:text-gray-500">Loading MHT-CET catalog...</p>
                 </div>
-            ) : (
+            ) : !catalog ? null : (
                 <>
                     {/* Mode Navigation Tabs (Single-line segmented control on mobile) */}
                     <div className="grid grid-cols-2 sm:inline-flex p-1 bg-white dark:bg-gray-800 rounded-xl border border-gray-200/80 dark:border-gray-700 shadow-xs w-full sm:w-auto gap-1">
