@@ -186,16 +186,26 @@ async function presentAttempt(attempt, { review = false } = {}) {
         .map((item) => item.questionId);
     const locales = await loadLocales(review ? attempt.items.map((item) => item.questionId) : visibleIds, review);
     let keys = null;
+    let firstMeta = { subjectId: null, chapterId: null };
     if (review) {
         const rows = await prisma.examQuestion.findMany({
             where: { id: { in: attempt.items.map((item) => item.questionId) } },
-            select: { id: true, correctOptionKey: true },
+            select: { id: true, correctOptionKey: true, subjectId: true, chapterId: true },
         });
         keys = new Map(rows.map((row) => [row.id, row.correctOptionKey]));
+        const firstQId = attempt.items[0]?.questionId;
+        const firstRow = rows.find((row) => row.id === firstQId) || rows[0];
+        if (firstRow) {
+            firstMeta = { subjectId: firstRow.subjectId, chapterId: firstRow.chapterId };
+        }
     }
     const responses = responseMap(attempt.responses);
     return {
         id: attempt.id,
+        paperId: attempt.paperId || null,
+        subjectId: firstMeta.subjectId,
+        chapterId: firstMeta.chapterId,
+        questionCount: attempt.items.length,
         title: attempt.title,
         mode: attempt.mode,
         status: attempt.status,
@@ -707,25 +717,71 @@ async function saveProfile(user, body) {
 
 async function progress(user) {
     const userId = userIdOf(user);
-    const attempts = await prisma.examAttempt.findMany({
-        where: { userId, status: { not: 'IN_PROGRESS' } },
-        orderBy: { submittedAt: 'desc' },
-        take: 40,
-        include: { board: true },
+    const rawAttempts = await prisma.examAttempt.findMany({
+        where: { userId },
+        orderBy: { startedAt: 'desc' },
+        take: 60,
+        include: {
+            board: true,
+            items: {
+                take: 1,
+                orderBy: { sortOrder: 'asc' },
+                include: {
+                    question: {
+                        select: { subjectId: true, chapterId: true },
+                    },
+                },
+            },
+            _count: { select: { items: true } },
+        },
     });
+
+    const now = new Date();
+    const resolvedAttempts = [];
+    for (const row of rawAttempts) {
+        let attempt = row;
+        if (attempt.status === 'IN_PROGRESS' && new Date(attempt.expiresAt) <= now) {
+            try {
+                const synced = await syncClock(attempt);
+                attempt = {
+                    ...attempt,
+                    status: synced.status,
+                    submittedAt: synced.submittedAt,
+                    score: synced.score,
+                    maxScore: synced.maxScore,
+                    correctCount: synced.correctCount,
+                    wrongCount: synced.wrongCount,
+                    unansweredCount: synced.unansweredCount,
+                    negativeLost: synced.negativeLost,
+                };
+            } catch {
+                // Keep existing row if sync fails
+            }
+        }
+        resolvedAttempts.push(attempt);
+    }
+
     return {
-        attempts: attempts.map((attempt) => ({
+        attempts: resolvedAttempts.map((attempt) => ({
             id: attempt.id,
             title: attempt.title,
             mode: attempt.mode,
             status: attempt.status,
+            boardCode: attempt.board.code,
             boardName: attempt.board.name,
+            paperId: attempt.paperId || null,
+            subjectId: attempt.items[0]?.question?.subjectId || null,
+            chapterId: attempt.items[0]?.question?.chapterId || null,
+            questionCount: attempt._count?.items || 0,
+            language: attempt.language || 'en',
             score: attempt.score,
             maxScore: attempt.maxScore,
             correctCount: attempt.correctCount,
             wrongCount: attempt.wrongCount,
             unansweredCount: attempt.unansweredCount,
             negativeLost: attempt.negativeLost,
+            startedAt: attempt.startedAt,
+            expiresAt: attempt.expiresAt,
             submittedAt: attempt.submittedAt,
             durationSeconds: attempt.durationSeconds,
         })),

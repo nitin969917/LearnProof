@@ -11,6 +11,7 @@ import {
     FlaskConical,
     Calculator,
     Dna,
+    RotateCcw,
 } from 'lucide-react';
 import { examApi, examError } from './examApi';
 import ExamConfirmModal from './ExamConfirmModal';
@@ -50,6 +51,7 @@ export default function ExamSubjectChapters() {
     const { subjectId } = useParams();
     const navigate = useNavigate();
     const [catalog, setCatalog] = useState(null);
+    const [attempts, setAttempts] = useState([]);
     const [query, setQuery] = useState('');
     const [pending, setPending] = useState(null);
     const [modalError, setModalError] = useState('');
@@ -66,8 +68,35 @@ export default function ExamSubjectChapters() {
             .catch((err) => {
                 if (!cancelled) setError(examError(err));
             });
+
+        examApi.progress()
+            .then((data) => {
+                if (!cancelled) setAttempts(data.attempts || []);
+            })
+            .catch(() => {});
+
         return () => { cancelled = true; };
     }, []);
+
+    const chapterStatsById = useMemo(() => {
+        const map = new Map();
+        for (const a of attempts) {
+            if (a.mode !== 'CHAPTER' || !a.chapterId) continue;
+            const prev = map.get(a.chapterId) || { count: 0, bestScore: null, maxScore: null, liveId: null };
+            prev.count += 1;
+            if (a.status === 'IN_PROGRESS' && !prev.liveId) {
+                prev.liveId = a.id;
+            }
+            if (a.status !== 'IN_PROGRESS' && typeof a.score === 'number') {
+                if (prev.bestScore === null || a.score > prev.bestScore) {
+                    prev.bestScore = a.score;
+                    prev.maxScore = a.maxScore;
+                }
+            }
+            map.set(a.chapterId, prev);
+        }
+        return map;
+    }, [attempts]);
 
     const { subject, board } = useMemo(() => {
         if (!catalog?.boards) return { subject: null, board: null };
@@ -224,6 +253,7 @@ export default function ExamSubjectChapters() {
             ) : (
                 <div className="space-y-2.5">
                     {filteredChapters.map((chapter, index) => {
+                        const stat = chapterStatsById.get(chapter.id);
                         return (
                             <div
                                 key={chapter.id}
@@ -231,7 +261,7 @@ export default function ExamSubjectChapters() {
                                     setModalError('');
                                     setPending({
                                         title: `${subject.name} · ${chapter.name}`,
-                                        note: `${chapter.questionCount || 0} questions from this chapter with 3-hour timer and scorecard.`,
+                                        note: `${chapter.questionCount || 0} questions from this chapter with timer and scorecard.`,
                                         questionCount: chapter.questionCount,
                                         durationSeconds: 10800,
                                         body: {
@@ -252,20 +282,44 @@ export default function ExamSubjectChapters() {
                                         <h3 className="text-[13.5px] sm:text-sm font-bold text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors line-clamp-2 leading-snug">
                                             {chapter.name}
                                         </h3>
-                                        <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5">
-                                            {chapter.questionCount || 0} Questions
-                                        </p>
+                                        <div className="flex items-center flex-wrap gap-1.5 mt-0.5">
+                                            <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                                                {chapter.questionCount || 0} Questions
+                                            </span>
+                                            {stat ? (
+                                                <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-900/40">
+                                                    {stat.bestScore !== null
+                                                        ? `Best ${stat.bestScore}/${stat.maxScore || 0} (${stat.count}x)`
+                                                        : `Attempted ${stat.count}x`}
+                                                </span>
+                                            ) : null}
+                                        </div>
                                     </div>
                                 </div>
 
-                                <button
-                                    type="button"
-                                    className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0"
-                                >
-                                    <span className="sm:hidden">Start</span>
-                                    <span className="hidden sm:inline">Practice</span>
-                                    <ArrowRight size={12} />
-                                </button>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                    {stat?.liveId ? (
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                navigate(`/exam/attempt/${stat.liveId}`);
+                                            }}
+                                            className="px-2.5 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-800 dark:text-white rounded-lg text-xs font-bold transition-colors cursor-pointer"
+                                        >
+                                            Resume
+                                        </button>
+                                    ) : null}
+                                    <button
+                                        type="button"
+                                        className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0"
+                                    >
+                                        {stat ? <RotateCcw size={12} /> : null}
+                                        <span className="sm:hidden">{stat ? 'Again' : 'Start'}</span>
+                                        <span className="hidden sm:inline">{stat ? 'Attempt Again' : 'Practice'}</span>
+                                        {!stat ? <ArrowRight size={12} /> : null}
+                                    </button>
+                                </div>
                             </div>
                         );
                     })}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     BookOpen,
     FileText,
@@ -12,9 +12,12 @@ import {
     Calculator,
     Dna,
     FileCheck2,
+    History,
+    RotateCcw,
 } from 'lucide-react';
 import { examApi, examError } from './examApi';
 import ExamConfirmModal from './ExamConfirmModal';
+import ExamHistoryList, { formatExamDuration } from './ExamHistoryList';
 import './exam.css';
 
 const SUBJECT_ICON = {
@@ -49,9 +52,15 @@ const SUBJECT_STYLES = {
 
 export default function ExamHome() {
     const navigate = useNavigate();
+    const [searchParams, setSearchParams] = useSearchParams();
+    const initialTab = searchParams.get('tab');
     const [catalog, setCatalog] = useState(null);
+    const [attempts, setAttempts] = useState([]);
+    const [historyLoading, setHistoryLoading] = useState(true);
     const [boardCode, setBoardCode] = useState('');
-    const [view, setView] = useState('chapters'); // 'chapters' | 'papers'
+    const [view, setViewState] = useState(
+        initialTab === 'papers' || initialTab === 'history' ? initialTab : 'chapters'
+    ); // 'chapters' | 'papers' | 'history'
     const [selectedPaperYear, setSelectedPaperYear] = useState('ALL');
     const [paperQuery, setPaperQuery] = useState('');
     const [pending, setPending] = useState(null);
@@ -61,9 +70,19 @@ export default function ExamHome() {
 
     const [reloadTick, setReloadTick] = useState(0);
 
+    const setView = (next) => {
+        setViewState(next);
+        const params = new URLSearchParams(searchParams);
+        if (next === 'chapters') params.delete('tab');
+        else params.set('tab', next);
+        setSearchParams(params, { replace: true });
+    };
+
     useEffect(() => {
         let cancelled = false;
         setError('');
+        setHistoryLoading(true);
+
         examApi.catalog()
             .then((data) => {
                 if (cancelled) return;
@@ -71,8 +90,49 @@ export default function ExamHome() {
                 setBoardCode((prev) => prev || data.boards[0]?.code || '');
             })
             .catch((err) => { if (!cancelled) setError(examError(err)); });
+
+        examApi.progress()
+            .then((data) => {
+                if (!cancelled) setAttempts(data.attempts || []);
+            })
+            .catch(() => {})
+            .finally(() => {
+                if (!cancelled) setHistoryLoading(false);
+            });
+
         return () => { cancelled = true; };
     }, [reloadTick]);
+
+    const paperStatsById = useMemo(() => {
+        const map = new Map();
+        for (const a of attempts) {
+            if (a.mode !== 'FULL_MOCK' || !a.paperId) continue;
+            const prev = map.get(a.paperId) || { count: 0, bestScore: null, maxScore: null, liveId: null };
+            prev.count += 1;
+            if (a.status === 'IN_PROGRESS' && !prev.liveId) {
+                prev.liveId = a.id;
+            }
+            if (a.status !== 'IN_PROGRESS' && typeof a.score === 'number') {
+                if (prev.bestScore === null || a.score > prev.bestScore) {
+                    prev.bestScore = a.score;
+                    prev.maxScore = a.maxScore;
+                }
+            }
+            map.set(a.paperId, prev);
+        }
+        return map;
+    }, [attempts]);
+
+    const subjectStatsById = useMemo(() => {
+        const map = new Map();
+        for (const a of attempts) {
+            if (!a.subjectId) continue;
+            const prev = map.get(a.subjectId) || { count: 0 };
+            prev.count += 1;
+            map.set(a.subjectId, prev);
+        }
+        return map;
+    }, [attempts]);
 
     const board = catalog?.boards?.find((item) => item.code === boardCode);
     const papers = (board?.papers || []).filter((paper) => !/sample/i.test(paper.title));
@@ -203,12 +263,12 @@ export default function ExamHome() {
                 </div>
             ) : !catalog ? null : (
                 <>
-                    {/* Mode Navigation Tabs (Clean underline tabs for clear visual hierarchy) */}
-                    <div className="grid grid-cols-2 sm:flex sm:items-center sm:gap-6 border-b border-gray-200/80 dark:border-gray-800">
+                    {/* Mode Navigation Tabs (Chapters | Mock Papers | History) */}
+                    <div className="grid grid-cols-3 sm:flex sm:items-center sm:gap-6 border-b border-gray-200/80 dark:border-gray-800">
                         <button
                             type="button"
                             onClick={() => setView('chapters')}
-                            className={`relative flex items-center justify-center sm:justify-start gap-2 px-2 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap border-b-2 -mb-px outline-none focus:outline-none ${
+                            className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-1.5 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap border-b-2 -mb-px outline-none focus:outline-none ${
                                 view === 'chapters'
                                     ? 'border-orange-500 text-orange-600 dark:text-orange-400'
                                     : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
@@ -222,14 +282,14 @@ export default function ExamHome() {
                         <button
                             type="button"
                             onClick={() => setView('papers')}
-                            className={`relative flex items-center justify-center sm:justify-start gap-2 px-2 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap border-b-2 -mb-px outline-none focus:outline-none ${
+                            className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-1.5 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap border-b-2 -mb-px outline-none focus:outline-none ${
                                 view === 'papers'
                                     ? 'border-orange-500 text-orange-600 dark:text-orange-400'
                                     : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                             }`}
                         >
                             <FileText size={15} className="shrink-0" />
-                            <span className="sm:hidden">Mock Papers</span>
+                            <span className="sm:hidden">Papers</span>
                             <span className="hidden sm:inline">Full Shift Mock Papers</span>
                             <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none ${
                                 view === 'papers'
@@ -238,6 +298,28 @@ export default function ExamHome() {
                             }`}>
                                 {papers.length}
                             </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setView('history')}
+                            className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-1.5 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap border-b-2 -mb-px outline-none focus:outline-none ${
+                                view === 'history'
+                                    ? 'border-orange-500 text-orange-600 dark:text-orange-400'
+                                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                            }`}
+                        >
+                            <History size={15} className="shrink-0" />
+                            <span>History</span>
+                            {attempts.length > 0 ? (
+                                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none ${
+                                    view === 'history'
+                                        ? 'bg-orange-500 text-white'
+                                        : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
+                                }`}>
+                                    {attempts.length}
+                                </span>
+                            ) : null}
                         </button>
                     </div>
 
@@ -250,6 +332,7 @@ export default function ExamHome() {
                                     const style = SUBJECT_STYLES[item.code] || SUBJECT_STYLES.PHY;
                                     const IconComponent = SUBJECT_ICON[item.code] || BookOpen;
 
+                                    const subjectAttempts = subjectStatsById.get(item.id)?.count || 0;
                                     return (
                                         <div
                                             key={item.id}
@@ -279,6 +362,7 @@ export default function ExamHome() {
                                                     </div>
                                                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 font-medium">
                                                         {totalQ.toLocaleString()} Practice Questions
+                                                        {subjectAttempts > 0 ? ` · ${subjectAttempts} Attempt${subjectAttempts === 1 ? '' : 's'}` : ''}
                                                     </p>
                                                 </div>
                                             </div>
@@ -346,7 +430,7 @@ export default function ExamHome() {
                                 </div>
                             </div>
                         </div>
-                    ) : (
+                    ) : view === 'papers' ? (
                         /* ───────────── VIEW 2: FULL SHIFT MOCK PAPERS ───────────── */
                         <div className="space-y-3 sm:space-y-4">
                             {/* Year Filter Chips & Search Bar */}
@@ -409,6 +493,7 @@ export default function ExamHome() {
                             ) : (
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                     {filteredPapers.map((paper) => {
+                                        const paperStat = paperStatsById.get(paper.id);
                                         return (
                                             <div
                                                 key={paper.id}
@@ -430,10 +515,19 @@ export default function ExamHome() {
                                             >
                                                 <div>
                                                     <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-2">
-                                                        <span className="text-[10px] font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/50 px-2 py-0.5 rounded-md border border-orange-200/60 dark:border-orange-900/40">
-                                                            Official Paper
-                                                        </span>
-                                                        <div className="flex items-center gap-1 text-[11px] text-gray-400 font-medium">
+                                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                                            <span className="text-[10px] font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/50 px-2 py-0.5 rounded-md border border-orange-200/60 dark:border-orange-900/40">
+                                                                Official Paper
+                                                            </span>
+                                                            {paperStat ? (
+                                                                <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-900/40">
+                                                                    {paperStat.bestScore !== null
+                                                                        ? `Best ${paperStat.bestScore}/${paperStat.maxScore || 200} (${paperStat.count}x)`
+                                                                        : `Attempted ${paperStat.count}x`}
+                                                                </span>
+                                                            ) : null}
+                                                        </div>
+                                                        <div className="flex items-center gap-1 text-[11px] text-gray-400 font-medium shrink-0">
                                                             <Clock size={12} className="text-orange-500" />
                                                             <span>3 Hours</span>
                                                         </div>
@@ -448,13 +542,28 @@ export default function ExamHome() {
                                                     <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
                                                         {paper.questionCount} Questions · 200 Marks
                                                     </p>
-                                                    <button
-                                                        type="button"
-                                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0"
-                                                    >
-                                                        <span>Take Test</span>
-                                                        <ArrowRight size={13} />
-                                                    </button>
+                                                    <div className="flex items-center gap-1.5 shrink-0">
+                                                        {paperStat?.liveId ? (
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    navigate(`/exam/attempt/${paperStat.liveId}`);
+                                                                }}
+                                                                className="inline-flex items-center gap-1 px-3 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-800 dark:text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                                                            >
+                                                                <span>Resume</span>
+                                                            </button>
+                                                        ) : null}
+                                                        <button
+                                                            type="button"
+                                                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0"
+                                                        >
+                                                            {paperStat ? <RotateCcw size={12} /> : null}
+                                                            <span>{paperStat ? 'Attempt Again' : 'Take Test'}</span>
+                                                            {!paperStat ? <ArrowRight size={13} /> : null}
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             </div>
                                         );
@@ -462,6 +571,17 @@ export default function ExamHome() {
                                 </div>
                             )}
                         </div>
+                    ) : (
+                        /* ───────────── VIEW 3: EXAM HISTORY ───────────── */
+                        <ExamHistoryList
+                            attempts={attempts}
+                            loading={historyLoading}
+                            onStartNew={() => setView('papers')}
+                            onRetake={(cfg) => {
+                                setModalError('');
+                                setPending(cfg);
+                            }}
+                        />
                     )}
                 </>
             )}
@@ -491,13 +611,13 @@ export default function ExamHome() {
                         <div>
                             <span className="text-[10px] font-bold text-gray-400 block">Duration</span>
                             <span className="text-xs font-black text-gray-900 dark:text-white">
-                                3 Hours
+                                {formatExamDuration(pending.durationSeconds)}
                             </span>
                         </div>
                         <div>
                             <span className="text-[10px] font-bold text-gray-400 block">Max Marks</span>
                             <span className="text-xs font-black text-gray-900 dark:text-white">
-                                {pending.body.mode === 'FULL_MOCK' ? '200' : '100'}
+                                {pending.body.mode === 'FULL_MOCK' ? '200' : (pending.questionCount || '100')}
                             </span>
                         </div>
                     </div>

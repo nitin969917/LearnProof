@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
     ArrowLeft,
     CheckCircle2,
@@ -8,9 +8,13 @@ import {
     Clock,
     AlertTriangle,
     Award,
+    History,
+    RotateCcw,
     Sparkles,
 } from 'lucide-react';
 import QuizMathText from '../components/Common/QuizMathText';
+import ExamConfirmModal from './ExamConfirmModal';
+import { buildRetakeConfig, formatExamDuration } from './ExamHistoryList';
 import { examApi, examError } from './examApi';
 import './exam.css';
 
@@ -29,9 +33,27 @@ function clock(start, end) {
 
 export default function ExamResult() {
     const { attemptId } = useParams();
+    const navigate = useNavigate();
     const [state, setState] = useState(null);
     const [error, setError] = useState('');
     const [filter, setFilter] = useState('all'); // 'all' | 'correct' | 'wrong' | 'unanswered'
+    const [retakePending, setRetakePending] = useState(null);
+    const [retakeBusy, setRetakeBusy] = useState(false);
+    const [retakeError, setRetakeError] = useState('');
+
+    async function beginRetake() {
+        if (!retakePending) return;
+        setRetakeBusy(true);
+        setRetakeError('');
+        try {
+            const next = await examApi.start(retakePending.body);
+            setRetakePending(null);
+            navigate(`/exam/attempt/${next.id}`);
+        } catch (err) {
+            setRetakeError(examError(err));
+            setRetakeBusy(false);
+        }
+    }
 
     useEffect(() => {
         examApi.state(attemptId)
@@ -101,20 +123,43 @@ export default function ExamResult() {
         );
     }
 
+    const retakeConfig = buildRetakeConfig(state);
+
     return (
         <div className="w-full max-w-[1360px] mx-auto px-3 sm:px-6 lg:px-8 pt-3 pb-28 space-y-6 select-none animate-in fade-in duration-300">
-            {/* Top Navigation */}
-            <div className="flex items-center justify-between gap-4 pb-3 border-b border-orange-100/80 dark:border-gray-800">
-                <Link to="/exam" className="inline-flex items-center gap-2 px-4 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs sm:text-sm font-bold text-gray-700 dark:text-gray-300 hover:text-orange-600 transition-colors shadow-xs">
-                    <ArrowLeft size={16} />
-                    <span>Back to exams</span>
-                </Link>
-                <div className="lp-result-status-pill">
-                    {state.status === 'TIMED_OUT' ? (
-                        <span className="lp-result-status-timed">Time Expired</span>
-                    ) : (
-                        <span className="lp-result-status-submitted">Test Completed</span>
-                    )}
+            {/* Top Navigation & Quick Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-orange-100/80 dark:border-gray-800">
+                <div className="flex items-center gap-2">
+                    <Link to="/exam" className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs sm:text-sm font-bold text-gray-700 dark:text-gray-300 hover:text-orange-600 transition-colors shadow-xs">
+                        <ArrowLeft size={15} />
+                        <span>Exams</span>
+                    </Link>
+                    <Link to="/exam?tab=history" className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs sm:text-sm font-bold text-gray-700 dark:text-gray-300 hover:text-orange-600 transition-colors shadow-xs">
+                        <History size={15} />
+                        <span>History</span>
+                    </Link>
+                </div>
+                <div className="flex items-center gap-2">
+                    {retakeConfig ? (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setRetakeError('');
+                                setRetakePending(retakeConfig);
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs sm:text-sm font-bold transition-colors shadow-xs cursor-pointer outline-none focus:outline-none"
+                        >
+                            <RotateCcw size={14} />
+                            <span>Attempt Again</span>
+                        </button>
+                    ) : null}
+                    <div className="hidden sm:block lp-result-status-pill">
+                        {state.status === 'TIMED_OUT' ? (
+                            <span className="lp-result-status-timed">Time Expired</span>
+                        ) : (
+                            <span className="lp-result-status-submitted">Test Completed</span>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -369,6 +414,43 @@ export default function ExamResult() {
                     </div>
                 )}
             </div>
+
+            <ExamConfirmModal
+                isOpen={Boolean(retakePending)}
+                type="info"
+                iconKey="start"
+                title={retakePending?.title || ''}
+                message={retakePending?.note || ''}
+                error={retakeError}
+                confirmText="Attempt Again"
+                cancelText="Cancel"
+                busy={retakeBusy}
+                onConfirm={beginRetake}
+                onCancel={() => setRetakePending(null)}
+            >
+                {retakePending ? (
+                    <div className="grid grid-cols-3 gap-2 p-3 bg-gray-50 dark:bg-gray-800/70 rounded-2xl border border-gray-100 dark:border-gray-700/60 text-center">
+                        <div>
+                            <span className="text-[10px] font-bold text-gray-400 block">Questions</span>
+                            <span className="text-xs font-black text-gray-900 dark:text-white">
+                                {retakePending.questionCount || '—'}
+                            </span>
+                        </div>
+                        <div>
+                            <span className="text-[10px] font-bold text-gray-400 block">Duration</span>
+                            <span className="text-xs font-black text-gray-900 dark:text-white">
+                                {formatExamDuration(retakePending.durationSeconds)}
+                            </span>
+                        </div>
+                        <div>
+                            <span className="text-[10px] font-bold text-gray-400 block">Max Marks</span>
+                            <span className="text-xs font-black text-gray-900 dark:text-white">
+                                {retakePending.body?.mode === 'FULL_MOCK' ? '200' : (state.maxScore || retakePending.questionCount || '100')}
+                            </span>
+                        </div>
+                    </div>
+                ) : null}
+            </ExamConfirmModal>
         </div>
     );
 }
