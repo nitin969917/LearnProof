@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
     BookOpen,
     FileText,
@@ -51,6 +52,12 @@ const SUBJECT_STYLES = {
 
 const VIEW_ORDER = ['chapters', 'papers', 'history'];
 
+const TAB_SLIDE_VARIANTS = {
+    enter: (dir) => ({ opacity: 0, x: dir >= 0 ? 24 : -24 }),
+    center: { opacity: 1, x: 0 },
+    exit: (dir) => ({ opacity: 0, x: dir >= 0 ? -24 : 24 }),
+};
+
 export default function ExamHome() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -62,6 +69,7 @@ export default function ExamHome() {
     const [view, setViewState] = useState(
         initialTab === 'papers' || initialTab === 'history' ? initialTab : 'chapters'
     ); // 'chapters' | 'papers' | 'history'
+    const [swipeDirection, setSwipeDirection] = useState(1);
     const [selectedPaperYear, setSelectedPaperYear] = useState('ALL');
     const [paperQuery, setPaperQuery] = useState('');
     const [pending, setPending] = useState(null);
@@ -73,6 +81,10 @@ export default function ExamHome() {
     const swipeStartRef = useRef({ x: 0, y: 0, time: 0, target: null });
 
     const setView = (next) => {
+        if (next === view) return;
+        const curIdx = VIEW_ORDER.indexOf(view);
+        const nextIdx = VIEW_ORDER.indexOf(next);
+        setSwipeDirection(nextIdx >= curIdx ? 1 : -1);
         setViewState(next);
         const params = new URLSearchParams(searchParams);
         if (next === 'chapters') params.delete('tab');
@@ -106,9 +118,9 @@ export default function ExamHome() {
 
         if (elapsed > 650) return;
         if (
-            Math.abs(deltaX) < 55 ||
-            Math.abs(deltaY) > 70 ||
-            Math.abs(deltaX) < Math.abs(deltaY) * 1.4
+            Math.abs(deltaX) < 45 ||
+            Math.abs(deltaY) > 75 ||
+            Math.abs(deltaX) < Math.abs(deltaY) * 1.2
         ) {
             return;
         }
@@ -285,12 +297,19 @@ export default function ExamHome() {
                                 key={item.code}
                                 type="button"
                                 onClick={() => chooseBoard(item.code)}
-                                className={`px-3.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap text-center outline-none focus:outline-none ${
+                                className={`relative z-10 px-3.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap text-center outline-none focus:outline-none ${
                                     isActive
-                                        ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-xs'
+                                        ? 'text-white dark:text-gray-900'
                                         : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                                 }`}
                             >
+                                {isActive && (
+                                    <motion.div
+                                        layoutId="examStreamPill"
+                                        className="absolute inset-0 bg-gray-900 dark:bg-white rounded-lg shadow-xs -z-10"
+                                        transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                                    />
+                                )}
                                 <span className="sm:hidden">{code}</span>
                                 <span className="hidden sm:inline">
                                     {code} ({code === 'PCM' ? 'Maths' : 'Biology'})
@@ -326,24 +345,31 @@ export default function ExamHome() {
                         <button
                             type="button"
                             onClick={() => setView('chapters')}
-                            className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-1.5 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap border-b-2 -mb-px outline-none focus:outline-none ${
+                            className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-1.5 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap outline-none focus:outline-none ${
                                 view === 'chapters'
-                                    ? 'border-orange-500 text-orange-600 dark:text-orange-400'
-                                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                                    ? 'text-orange-600 dark:text-orange-400'
+                                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                             }`}
                         >
                             <BookOpen size={15} className="shrink-0" />
                             <span className="sm:hidden">Chapters</span>
                             <span className="hidden sm:inline">Chapter-wise Practice</span>
+                            {view === 'chapters' && (
+                                <motion.div
+                                    layoutId="examActiveTabUnderline"
+                                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-orange-500 rounded-full"
+                                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                                />
+                            )}
                         </button>
 
                         <button
                             type="button"
                             onClick={() => setView('papers')}
-                            className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-1.5 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap border-b-2 -mb-px outline-none focus:outline-none ${
+                            className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-1.5 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap outline-none focus:outline-none ${
                                 view === 'papers'
-                                    ? 'border-orange-500 text-orange-600 dark:text-orange-400'
-                                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                                    ? 'text-orange-600 dark:text-orange-400'
+                                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                             }`}
                         >
                             <FileText size={15} className="shrink-0" />
@@ -356,15 +382,22 @@ export default function ExamHome() {
                             }`}>
                                 {papers.length}
                             </span>
+                            {view === 'papers' && (
+                                <motion.div
+                                    layoutId="examActiveTabUnderline"
+                                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-orange-500 rounded-full"
+                                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                                />
+                            )}
                         </button>
 
                         <button
                             type="button"
                             onClick={() => setView('history')}
-                            className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-1.5 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap border-b-2 -mb-px outline-none focus:outline-none ${
+                            className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-1.5 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap outline-none focus:outline-none ${
                                 view === 'history'
-                                    ? 'border-orange-500 text-orange-600 dark:text-orange-400'
-                                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                                    ? 'text-orange-600 dark:text-orange-400'
+                                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                             }`}
                         >
                             <History size={15} className="shrink-0" />
@@ -378,8 +411,28 @@ export default function ExamHome() {
                                     {attempts.length}
                                 </span>
                             ) : null}
+                            {view === 'history' && (
+                                <motion.div
+                                    layoutId="examActiveTabUnderline"
+                                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-orange-500 rounded-full"
+                                    transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                                />
+                            )}
                         </button>
                     </div>
+
+                    <div className="overflow-x-hidden">
+                        <AnimatePresence mode="wait" initial={false} custom={swipeDirection}>
+                            <motion.div
+                                key={view}
+                                custom={swipeDirection}
+                                variants={TAB_SLIDE_VARIANTS}
+                                initial="enter"
+                                animate="center"
+                                exit="exit"
+                                transition={{ duration: 0.2, ease: 'easeOut' }}
+                                className="w-full transform-gpu"
+                            >
 
                     {/* ───────────── VIEW 1: CHAPTER-WISE PRACTICE (SUBJECT CARDS) ───────────── */}
                     {view === 'chapters' ? (
@@ -626,6 +679,9 @@ export default function ExamHome() {
                             }}
                         />
                     )}
+                            </motion.div>
+                        </AnimatePresence>
+                    </div>
                 </>
             )}
 
