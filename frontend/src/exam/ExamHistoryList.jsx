@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
     ArrowRight,
     CheckCircle2,
@@ -126,6 +126,7 @@ export default function ExamHistoryList({
     onRetake,
     onStartNew,
 }) {
+    const navigate = useNavigate();
     const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'completed' | 'in_progress'
 
     const stats = useMemo(() => {
@@ -248,10 +249,21 @@ export default function ExamHistoryList({
                         const timeTaken = formatTimeTaken(row.startedAt, row.submittedAt);
                         const retakeCfg = buildRetakeConfig(row);
 
+                        const targetUrl = isLive ? `/exam/attempt/${row.id}` : `/exam/result/${row.id}`;
+
                         return (
                             <div
                                 key={row.id}
-                                className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-3.5 sm:p-4 shadow-xs flex flex-col justify-between gap-3"
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => navigate(targetUrl)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        navigate(targetUrl);
+                                    }
+                                }}
+                                className="group bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 hover:border-orange-300 dark:hover:border-orange-500/50 p-3.5 sm:p-4 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between gap-3 cursor-pointer select-none active:scale-[0.99] outline-none focus:outline-none"
                             >
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-between gap-2">
@@ -278,7 +290,7 @@ export default function ExamHistoryList({
                                     </div>
 
                                     <div>
-                                        <h3 className="text-sm sm:text-[15px] font-bold text-gray-900 dark:text-white leading-snug line-clamp-2">
+                                        <h3 className="text-sm sm:text-[15px] font-bold text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors leading-snug line-clamp-2">
                                             {row.title}
                                         </h3>
                                         <div className="flex items-center gap-2 text-[11px] text-gray-400 dark:text-gray-500 font-medium mt-1">
@@ -314,27 +326,24 @@ export default function ExamHistoryList({
 
                                 <div className="flex items-center gap-2 pt-2 border-t border-gray-100 dark:border-gray-700/60">
                                     {isLive ? (
-                                        <Link
-                                            to={`/exam/attempt/${row.id}`}
-                                            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-colors outline-none focus:outline-none"
-                                        >
+                                        <span className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-orange-500 group-hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-colors">
                                             <Play size={13} />
                                             <span>Resume Test</span>
-                                        </Link>
+                                        </span>
                                     ) : (
-                                        <Link
-                                            to={`/exam/result/${row.id}`}
-                                            className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-800 dark:text-white rounded-xl text-xs font-bold transition-colors outline-none focus:outline-none"
-                                        >
+                                        <span className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-gray-100 dark:bg-gray-700 group-hover:bg-orange-50 dark:group-hover:bg-gray-600 text-gray-800 dark:text-white group-hover:text-orange-600 dark:group-hover:text-white rounded-xl text-xs font-bold transition-colors">
                                             <FileText size={13} />
-                                            <span>Scorecard</span>
-                                        </Link>
+                                            <span>View Scorecard</span>
+                                        </span>
                                     )}
 
                                     {retakeCfg && onRetake ? (
                                         <button
                                             type="button"
-                                            onClick={() => onRetake(retakeCfg)}
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                onRetake(retakeCfg);
+                                            }}
                                             className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer outline-none focus:outline-none ${
                                                 isLive
                                                     ? 'bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200'
