@@ -588,6 +588,39 @@ h1, h2, h3, h4 {
     align-items: center;
 }
 
+.quiz-math-text table {
+    width: auto;
+    max-width: 100%;
+    border-collapse: collapse;
+    margin: 0.65rem 0;
+    font-size: 0.9em;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+}
+
+.quiz-math-text th,
+.quiz-math-text td {
+    border: 1px solid #cbd5e1;
+    padding: 0.4rem 0.65rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+.quiz-math-text th {
+    background: #f8fafc;
+    font-weight: 700;
+}
+
+html.dark .quiz-math-text table,
+html.dark .quiz-math-text th,
+html.dark .quiz-math-text td {
+    border-color: #334155;
+}
+
+html.dark .quiz-math-text th {
+    background: #1e293b;
+}
+
 /* Mobile App Native Enhancements (Capacitor & Edge-to-Edge Android/iOS) */
 :root {
     --sat-native: 0px;
