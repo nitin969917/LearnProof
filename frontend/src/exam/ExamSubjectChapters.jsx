@@ -11,7 +11,6 @@ import {
     FlaskConical,
     Calculator,
     Dna,
-    RotateCcw,
 } from 'lucide-react';
 import { examApi, examError } from './examApi';
 import ExamConfirmModal from './ExamConfirmModal';
@@ -297,29 +296,14 @@ export default function ExamSubjectChapters() {
                                     </div>
                                 </div>
 
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                    {stat?.liveId ? (
-                                        <button
-                                            type="button"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                navigate(`/exam/attempt/${stat.liveId}`);
-                                            }}
-                                            className="px-2.5 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-800 dark:text-white rounded-lg text-xs font-bold transition-colors cursor-pointer"
-                                        >
-                                            Resume
-                                        </button>
-                                    ) : null}
-                                    <button
-                                        type="button"
-                                        className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0"
-                                    >
-                                        {stat ? <RotateCcw size={12} /> : null}
-                                        <span className="sm:hidden">{stat ? 'Again' : 'Start'}</span>
-                                        <span className="hidden sm:inline">{stat ? 'Attempt Again' : 'Practice'}</span>
-                                        {!stat ? <ArrowRight size={12} /> : null}
-                                    </button>
-                                </div>
+                                <button
+                                    type="button"
+                                    className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0"
+                                >
+                                    <span className="sm:hidden">Start</span>
+                                    <span className="hidden sm:inline">Practice</span>
+                                    <ArrowRight size={12} />
+                                </button>
                             </div>
                         );
                     })}

@@ -13,7 +13,6 @@ import {
     Dna,
     FileCheck2,
     History,
-    RotateCcw,
 } from 'lucide-react';
 import { examApi, examError } from './examApi';
 import ExamConfirmModal from './ExamConfirmModal';
@@ -542,28 +541,13 @@ export default function ExamHome() {
                                                     <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
                                                         {paper.questionCount} Questions · 200 Marks
                                                     </p>
-                                                    <div className="flex items-center gap-1.5 shrink-0">
-                                                        {paperStat?.liveId ? (
-                                                            <button
-                                                                type="button"
-                                                                onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    navigate(`/exam/attempt/${paperStat.liveId}`);
-                                                                }}
-                                                                className="inline-flex items-center gap-1 px-3 py-1.5 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-800 dark:text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
-                                                            >
-                                                                <span>Resume</span>
-                                                            </button>
-                                                        ) : null}
-                                                        <button
-                                                            type="button"
-                                                            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0"
-                                                        >
-                                                            {paperStat ? <RotateCcw size={12} /> : null}
-                                                            <span>{paperStat ? 'Attempt Again' : 'Take Test'}</span>
-                                                            {!paperStat ? <ArrowRight size={13} /> : null}
-                                                        </button>
-                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0"
+                                                    >
+                                                        <span>Take Test</span>
+                                                        <ArrowRight size={13} />
+                                                    </button>
                                                 </div>
                                             </div>
                                         );
