@@ -25,5 +25,5 @@ COPY . .
 
 EXPOSE 8000
 
-# Start with safe additive DB schema sync (never drop existing user tables/columns) and PM2 in CLUSTER mode
-CMD ["sh", "-c", "npx prisma db push --schema=prisma/schema.prisma && npx prisma db push --schema=prisma/dating.prisma && pm2-runtime start server.js -i max --name learnproof"]
+# Start PM2 in CLUSTER mode (DB schema changes are applied via explicit additive migrations)
+CMD ["pm2-runtime", "start", "server.js", "-i", "max", "--name", "learnproof"]
