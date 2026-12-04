@@ -526,21 +526,21 @@ export default function ExamRunner() {
 
             {/* Clean Single-Row Bottom Action Dock (Mobile & Desktop) */}
             <footer className="px-3 py-2.5 sm:px-6 sm:py-3 pb-[max(0.625rem,calc(var(--sab,0px)+0.5rem))] bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0 shadow-[0_-4px_16px_rgba(0,0,0,0.04)] z-30">
-                <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
+                <div className="max-w-4xl mx-auto grid grid-cols-3 sm:flex sm:items-center sm:justify-between gap-2 sm:gap-3">
                     <button
                         type="button"
                         disabled={!prevQuestion}
                         onClick={() => prevQuestion && jump(prevQuestion.id)}
-                        className="h-11 sm:h-10 px-3.5 sm:px-4 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center gap-1 whitespace-nowrap disabled:opacity-40 transition-colors cursor-pointer active:scale-95 outline-none focus:outline-none shrink-0"
+                        className="h-10 px-3 sm:px-4 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center gap-1 whitespace-nowrap disabled:opacity-40 transition-colors cursor-pointer active:scale-95 outline-none focus:outline-none sm:shrink-0"
                     >
-                        <ChevronLeft size={16} />
+                        <ChevronLeft size={15} />
                         <span>Prev</span>
                     </button>
 
                     <button
                         type="button"
                         onClick={() => setConfirm(true)}
-                        className="h-11 sm:h-10 px-3.5 sm:px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 inline-flex items-center justify-center whitespace-nowrap transition-colors cursor-pointer active:scale-95 outline-none focus:outline-none shrink-0"
+                        className="h-10 px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 inline-flex items-center justify-center whitespace-nowrap transition-colors cursor-pointer active:scale-95 outline-none focus:outline-none sm:shrink-0"
                     >
                         <span className="sm:hidden">Submit</span>
                         <span className="hidden sm:inline">Submit Test</span>
@@ -549,10 +549,10 @@ export default function ExamRunner() {
                     <button
                         type="button"
                         onClick={() => send('save_next')}
-                        className="flex-1 sm:flex-none h-11 sm:h-10 sm:px-6 rounded-xl text-xs sm:text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 shadow-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98] outline-none focus:outline-none"
+                        className="h-10 px-3 sm:px-5 rounded-xl text-xs sm:text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 shadow-sm inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98] outline-none focus:outline-none sm:shrink-0"
                     >
                         <span>Save &amp; Next</span>
-                        <ArrowRight size={15} />
+                        <ArrowRight size={14} />
                     </button>
                 </div>
             </footer>

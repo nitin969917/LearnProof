@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
     BookOpen,
@@ -49,6 +49,8 @@ const SUBJECT_STYLES = {
     },
 };
 
+const VIEW_ORDER = ['chapters', 'papers', 'history'];
+
 export default function ExamHome() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -68,6 +70,7 @@ export default function ExamHome() {
     const [busy, setBusy] = useState(false);
 
     const [reloadTick, setReloadTick] = useState(0);
+    const swipeStartRef = useRef({ x: 0, y: 0, time: 0, target: null });
 
     const setView = (next) => {
         setViewState(next);
@@ -75,6 +78,58 @@ export default function ExamHome() {
         if (next === 'chapters') params.delete('tab');
         else params.set('tab', next);
         setSearchParams(params, { replace: true });
+    };
+
+    const handleSwipeStart = (e) => {
+        if (!catalog || pending || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        // Leave left screen edge free for native iOS swipe-back gesture
+        if (touch.clientX < 24) return;
+        swipeStartRef.current = {
+            x: touch.clientX,
+            y: touch.clientY,
+            time: Date.now(),
+            target: e.target,
+        };
+    };
+
+    const handleSwipeEnd = (e) => {
+        const start = swipeStartRef.current;
+        if (!start.time || !catalog || pending) return;
+        swipeStartRef.current = { x: 0, y: 0, time: 0, target: null };
+
+        const touch = e.changedTouches[0];
+        if (!touch) return;
+        const deltaX = touch.clientX - start.x;
+        const deltaY = touch.clientY - start.y;
+        const elapsed = Date.now() - start.time;
+
+        if (elapsed > 650) return;
+        if (
+            Math.abs(deltaX) < 55 ||
+            Math.abs(deltaY) > 70 ||
+            Math.abs(deltaX) < Math.abs(deltaY) * 1.4
+        ) {
+            return;
+        }
+
+        if (start.target) {
+            if (start.target.closest('input, textarea, select, [contenteditable="true"], .no-swipe, [data-no-swipe]')) {
+                return;
+            }
+            const horizScroller = start.target.closest('.overflow-x-auto, .overflow-x-scroll');
+            if (horizScroller && horizScroller.scrollWidth > horizScroller.clientWidth + 12) {
+                return;
+            }
+        }
+
+        const currentIdx = VIEW_ORDER.indexOf(view);
+        if (currentIdx === -1) return;
+        if (deltaX < 0 && currentIdx < VIEW_ORDER.length - 1) {
+            setView(VIEW_ORDER[currentIdx + 1]);
+        } else if (deltaX > 0 && currentIdx > 0) {
+            setView(VIEW_ORDER[currentIdx - 1]);
+        }
     };
 
     useEffect(() => {
@@ -178,7 +233,11 @@ export default function ExamHome() {
     const streamName = isPCB ? 'PCB' : 'PCM';
 
     return (
-        <div className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-28 sm:pb-20 space-y-3.5 sm:space-y-6 select-none">
+        <div
+            onTouchStart={handleSwipeStart}
+            onTouchEnd={handleSwipeEnd}
+            className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-28 sm:pb-20 space-y-3.5 sm:space-y-6 select-none touch-pan-y"
+        >
             {/* Stream Header Card: Compact stream selector on mobile, full header on desktop */}
             <div className="bg-white dark:bg-gray-800/90 lg:bg-transparent lg:dark:bg-transparent rounded-2xl lg:rounded-none border border-orange-100/90 dark:border-gray-800 lg:border-0 lg:border-b lg:border-gray-100 lg:dark:border-gray-800 p-3 sm:px-4 lg:px-0 lg:pt-0 lg:pb-3.5 shadow-xs lg:shadow-none flex items-center justify-between gap-3">
                 {/* Mobile & Tablet Left Label */}
