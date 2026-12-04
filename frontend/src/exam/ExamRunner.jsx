@@ -16,6 +16,7 @@ import {
     Sparkles,
 } from 'lucide-react';
 import QuizMathText from '../components/Common/QuizMathText';
+import ExamConfirmModal from './ExamConfirmModal';
 import { examApi, examError } from './examApi';
 
 const LEGEND = [
@@ -44,6 +45,8 @@ export default function ExamRunner() {
     const [notice, setNotice] = useState('');
     const [error, setError] = useState('');
     const [confirm, setConfirm] = useState(false);
+    const [leaveConfirm, setLeaveConfirm] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
     const [paletteOpen, setPaletteOpen] = useState(false);
     const [now, setNow] = useState(Date.now());
     const [offset, setOffset] = useState(0);
@@ -150,11 +153,14 @@ export default function ExamRunner() {
     }
 
     async function submit() {
+        setSubmitting(true);
         try {
             const next = await examApi.submit(attemptId);
             navigate(`/exam/result/${next.id}`, { replace: true });
         } catch (err) {
             setError(examError(err));
+            setSubmitting(false);
+            setConfirm(false);
         }
     }
 
@@ -265,13 +271,9 @@ export default function ExamRunner() {
                     {/* Leave Test Button */}
                     <button
                         type="button"
-                        onClick={() => {
-                            if (window.confirm('Leave this exam? The timer will continue running in the background.')) {
-                                navigate('/exam');
-                            }
-                        }}
+                        onClick={() => setLeaveConfirm(true)}
                         title="Leave this exam attempt"
-                        className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 transition-colors cursor-pointer outline-none focus:outline-none"
                     >
                         <LogOut size={14} />
                         <span className="hidden sm:inline">Leave</span>
@@ -428,6 +430,28 @@ export default function ExamRunner() {
                                     );
                                 })}
                             </div>
+
+                            {/* Secondary Card Actions: Clear & Mark for Review */}
+                            <div className="pt-3 mt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => send('clear')}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 transition-colors cursor-pointer active:scale-95 outline-none focus:outline-none"
+                                >
+                                    <RotateCcw size={13} />
+                                    <span>Clear</span>
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={() => send('mark_next')}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/40 border border-purple-200/80 dark:border-purple-800 transition-colors cursor-pointer active:scale-95 outline-none focus:outline-none"
+                                >
+                                    <Bookmark size={13} />
+                                    <span className="sm:hidden">Mark &amp; Next</span>
+                                    <span className="hidden sm:inline">Mark for Review &amp; Next</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </main>
@@ -498,174 +522,80 @@ export default function ExamRunner() {
                 </aside>
             </div>
 
-            {/* Bottom Actions Bar */}
+            {/* Clean Single-Row Bottom Action Dock (Mobile & Desktop) */}
             <footer className="px-3 py-2.5 sm:px-6 sm:py-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0 shadow-[0_-4px_16px_rgba(0,0,0,0.04)] z-30">
-                {/* Mobile 2-Row Thumb-Ergonomic Footer */}
-                <div className="flex flex-col gap-2 sm:hidden">
-                    {/* Secondary Utility Row */}
-                    <div className="grid grid-cols-3 gap-2">
-                        <button
-                            type="button"
-                            onClick={() => send('clear')}
-                            className="h-9 px-2 rounded-xl text-[11px] font-bold text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer active:scale-[0.98]"
-                        >
-                            <RotateCcw size={12} className="shrink-0" />
-                            <span>Clear</span>
-                        </button>
+                <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
+                    <button
+                        type="button"
+                        disabled={!prevQuestion}
+                        onClick={() => prevQuestion && jump(prevQuestion.id)}
+                        className="h-11 sm:h-10 px-3.5 sm:px-4 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center gap-1 whitespace-nowrap disabled:opacity-40 transition-colors cursor-pointer active:scale-95 outline-none focus:outline-none shrink-0"
+                    >
+                        <ChevronLeft size={16} />
+                        <span>Prev</span>
+                    </button>
 
-                        <button
-                            type="button"
-                            onClick={() => send('mark_next')}
-                            className="h-9 px-2 rounded-xl text-[11px] font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 border border-purple-200/80 dark:border-purple-800 inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer active:scale-[0.98]"
-                        >
-                            <Bookmark size={12} className="shrink-0" />
-                            <span>Mark &amp; Next</span>
-                        </button>
+                    <button
+                        type="button"
+                        onClick={() => setConfirm(true)}
+                        className="h-11 sm:h-10 px-3.5 sm:px-4 rounded-xl text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 inline-flex items-center justify-center whitespace-nowrap transition-colors cursor-pointer active:scale-95 outline-none focus:outline-none shrink-0"
+                    >
+                        <span className="sm:hidden">Submit</span>
+                        <span className="hidden sm:inline">Submit Test</span>
+                    </button>
 
-                        <button
-                            type="button"
-                            onClick={() => setConfirm(true)}
-                            className="h-9 px-2 rounded-xl text-[11px] font-bold text-white bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 inline-flex items-center justify-center whitespace-nowrap cursor-pointer active:scale-[0.98]"
-                        >
-                            <span>Submit Test</span>
-                        </button>
-                    </div>
-
-                    {/* Primary Navigation Row */}
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            disabled={!prevQuestion}
-                            onClick={() => prevQuestion && jump(prevQuestion.id)}
-                            className="h-11 px-3.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center gap-1 whitespace-nowrap disabled:opacity-40 cursor-pointer active:scale-[0.98]"
-                        >
-                            <ChevronLeft size={16} />
-                            <span>Prev</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => send('save_next')}
-                            className="flex-1 h-11 px-4 rounded-xl text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 shadow-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer active:scale-[0.99]"
-                        >
-                            <span>Save &amp; Next</span>
-                            <ArrowRight size={16} />
-                        </button>
-                    </div>
-                </div>
-
-                {/* Desktop 1-Row Footer */}
-                <div className="hidden sm:flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            onClick={() => send('clear')}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer border border-slate-200 dark:border-slate-700 whitespace-nowrap"
-                        >
-                            <RotateCcw size={13} />
-                            <span>Clear Response</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => send('mark_next')}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/40 transition-colors cursor-pointer border border-purple-200/80 dark:border-purple-800 whitespace-nowrap"
-                        >
-                            <Bookmark size={13} />
-                            <span>Mark for Review &amp; Next</span>
-                        </button>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                        <button
-                            type="button"
-                            disabled={!prevQuestion}
-                            onClick={() => prevQuestion && jump(prevQuestion.id)}
-                            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                            <ChevronLeft size={14} />
-                            <span>Prev</span>
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => send('save_next')}
-                            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 shadow-sm transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                            <span>Save &amp; Next</span>
-                            <ArrowRight size={14} />
-                        </button>
-
-                        <button
-                            type="button"
-                            onClick={() => setConfirm(true)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap"
-                        >
-                            <span>Submit Test</span>
-                        </button>
-                    </div>
+                    <button
+                        type="button"
+                        onClick={() => send('save_next')}
+                        className="flex-1 sm:flex-none h-11 sm:h-10 sm:px-6 rounded-xl text-xs sm:text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 shadow-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98] outline-none focus:outline-none"
+                    >
+                        <span>Save &amp; Next</span>
+                        <ArrowRight size={15} />
+                    </button>
                 </div>
             </footer>
 
-            {/* Submission Confirmation Modal */}
-            {confirm && (
-                <div
-                    className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-[100] p-4"
-                    onClick={() => setConfirm(false)}
-                >
-                    <div
-                        className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4 border border-slate-200 dark:border-slate-800"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="flex items-center justify-between">
-                            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Submit Examination?</h2>
-                            <button
-                                type="button"
-                                onClick={() => setConfirm(false)}
-                                className="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
-                            >
-                                <X size={14} />
-                            </button>
-                        </div>
-
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Please review your test status summary before final submission:
-                        </p>
-
-                        <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-100 dark:border-slate-700/60 space-y-2 text-xs">
-                            <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 font-bold">
-                                <span>Answered:</span>
-                                <span>{state.counts.answered + state.counts.answeredMarked}</span>
-                            </div>
-                            <div className="flex items-center justify-between text-orange-600 dark:text-orange-400 font-bold">
-                                <span>Not Answered:</span>
-                                <span>{state.counts.notAnswered + state.counts.marked + state.counts.notVisited}</span>
-                            </div>
-                            <div className="flex items-center justify-between text-purple-600 dark:text-purple-400 font-bold">
-                                <span>Marked for Review:</span>
-                                <span>{state.counts.marked + state.counts.answeredMarked}</span>
-                            </div>
-                        </div>
-
-                        <div className="flex items-center justify-end gap-2 pt-2">
-                            <button
-                                type="button"
-                                onClick={() => setConfirm(false)}
-                                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                            >
-                                Back to Test
-                            </button>
-                            <button
-                                type="button"
-                                onClick={submit}
-                                className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-orange-500 hover:bg-orange-600 transition-colors cursor-pointer"
-                            >
-                                Yes, Submit Now
-                            </button>
-                        </div>
+            {/* Submission Confirmation Modal (Main App Style) */}
+            <ExamConfirmModal
+                isOpen={confirm}
+                type="info"
+                iconKey="submit"
+                title="Submit Examination?"
+                message="Please review your attempt summary before final submission."
+                confirmText={submitting ? 'Submitting...' : 'Submit Now'}
+                cancelText="Back to Test"
+                busy={submitting}
+                onConfirm={submit}
+                onCancel={() => setConfirm(false)}
+            >
+                <div className="p-3 bg-gray-50 dark:bg-gray-800/70 rounded-2xl border border-gray-100 dark:border-gray-700/60 space-y-2 text-xs">
+                    <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400 font-bold">
+                        <span>Answered</span>
+                        <span>{state.counts.answered + state.counts.answeredMarked}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-orange-600 dark:text-orange-400 font-bold">
+                        <span>Not Answered</span>
+                        <span>{state.counts.notAnswered + state.counts.marked + state.counts.notVisited}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-purple-600 dark:text-purple-400 font-bold">
+                        <span>Marked for Review</span>
+                        <span>{state.counts.marked + state.counts.answeredMarked}</span>
                     </div>
                 </div>
-            )}
+            </ExamConfirmModal>
+
+            {/* Leave Test Confirmation Modal (Main App Style) */}
+            <ExamConfirmModal
+                isOpen={leaveConfirm}
+                type="danger"
+                iconKey="leave"
+                title="Leave Exam?"
+                message="Your timer will keep running in the background while you are away from this test."
+                confirmText="Leave Exam"
+                cancelText="Stay"
+                onConfirm={() => navigate('/exam')}
+                onCancel={() => setLeaveConfirm(false)}
+            />
         </div>
     );
 }

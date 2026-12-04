@@ -13,6 +13,7 @@ import {
     Dna,
 } from 'lucide-react';
 import { examApi, examError } from './examApi';
+import ExamConfirmModal from './ExamConfirmModal';
 import './exam.css';
 
 const SUBJECT_ICON = {
@@ -271,98 +272,43 @@ export default function ExamSubjectChapters() {
                 </div>
             )}
 
-            {/* Test Start Confirmation Modal (Bottom Sheet on Mobile, Centered Card on Desktop) */}
-            {pending ? (
-                <div
-                    className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4"
-                    onClick={() => !busy && setPending(null)}
-                >
-                    <div
-                        className="bg-white dark:bg-gray-800 rounded-t-3xl sm:rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-6 space-y-4 border-t sm:border border-gray-200 dark:border-gray-700"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className="w-10 h-1 rounded-full bg-gray-200 dark:bg-gray-700 mx-auto sm:hidden -mt-1 mb-2" />
-                        <div className="flex items-center justify-between">
-                            <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-400">
-                                Chapter Practice
-                            </span>
-                            <button
-                                type="button"
-                                onClick={() => !busy && setPending(null)}
-                                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
-                            >
-                                <X size={15} />
-                            </button>
-                        </div>
-
+            {/* Test Start Confirmation Modal (Main App ConfirmModal Style) */}
+            <ExamConfirmModal
+                isOpen={Boolean(pending)}
+                type="info"
+                iconKey="start"
+                title={pending?.title || ''}
+                message={pending?.note || ''}
+                error={modalError}
+                confirmText="Start Practice"
+                cancelText="Cancel"
+                busy={busy}
+                onConfirm={begin}
+                onCancel={() => setPending(null)}
+            >
+                {pending ? (
+                    <div className="grid grid-cols-3 gap-2 p-3 bg-gray-50 dark:bg-gray-800/70 rounded-2xl border border-gray-100 dark:border-gray-700/60 text-center">
                         <div>
-                            <h2 className="text-lg font-black text-gray-900 dark:text-white leading-tight">
-                                {pending.title}
-                            </h2>
-                            <p className="text-xs text-gray-400 dark:text-gray-500 mt-1.5 leading-relaxed">
-                                {pending.note}
-                            </p>
+                            <span className="text-[10px] font-bold text-gray-400 block">Questions</span>
+                            <span className="text-xs font-black text-gray-900 dark:text-white">
+                                {pending.questionCount || '—'}
+                            </span>
                         </div>
-
-                        {modalError && (
-                            <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/50 rounded-xl text-xs text-red-600 dark:text-red-400 font-medium">
-                                {modalError}
-                            </div>
-                        )}
-
-                        {/* Metrics Bar */}
-                        <div className="grid grid-cols-3 gap-2 p-3 bg-gray-50 dark:bg-gray-900/60 rounded-xl border border-gray-100 dark:border-gray-700/60 text-center">
-                            <div>
-                                <span className="text-[10px] font-bold text-gray-400 block">Questions</span>
-                                <span className="text-xs font-black text-gray-900 dark:text-white">
-                                    {pending.questionCount || '—'}
-                                </span>
-                            </div>
-                            <div>
-                                <span className="text-[10px] font-bold text-gray-400 block">Duration</span>
-                                <span className="text-xs font-black text-gray-900 dark:text-white">
-                                    3 Hours
-                                </span>
-                            </div>
-                            <div>
-                                <span className="text-[10px] font-bold text-gray-400 block">Max Marks</span>
-                                <span className="text-xs font-black text-gray-900 dark:text-white">
-                                    100
-                                </span>
-                            </div>
+                        <div>
+                            <span className="text-[10px] font-bold text-gray-400 block">Duration</span>
+                            <span className="text-xs font-black text-gray-900 dark:text-white">
+                                3 Hours
+                            </span>
                         </div>
-
-                        <div className="flex items-center gap-2 pt-2">
-                            <button
-                                type="button"
-                                onClick={() => setPending(null)}
-                                disabled={busy}
-                                className="flex-1 sm:flex-none px-4 py-2.5 sm:py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 bg-gray-100 sm:bg-transparent dark:bg-gray-700/50 sm:dark:bg-transparent hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                type="button"
-                                onClick={begin}
-                                disabled={busy}
-                                className="flex-[2] sm:flex-none px-5 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
-                            >
-                                {busy ? (
-                                    <>
-                                        <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                        <span>Starting...</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <span>Start Practice</span>
-                                        <ArrowRight size={14} />
-                                    </>
-                                )}
-                            </button>
+                        <div>
+                            <span className="text-[10px] font-bold text-gray-400 block">Max Marks</span>
+                            <span className="text-xs font-black text-gray-900 dark:text-white">
+                                100
+                            </span>
                         </div>
                     </div>
-                </div>
-            ) : null}
+                ) : null}
+            </ExamConfirmModal>
         </div>
     );
 }
