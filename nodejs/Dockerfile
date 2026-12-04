@@ -25,5 +25,5 @@ COPY . .
 
 EXPOSE 8000
 
-# Start with automatic DB schema sync and PM2 in CLUSTER mode (uses all CPU cores)
-CMD ["sh", "-c", "npx prisma db push --schema=prisma/schema.prisma --accept-data-loss && npx prisma db push --schema=prisma/dating.prisma --accept-data-loss && pm2-runtime start server.js -i max --name learnproof"]
+# Start with safe additive DB schema sync (never drop existing user tables/columns) and PM2 in CLUSTER mode
+CMD ["sh", "-c", "npx prisma db push --schema=prisma/schema.prisma && npx prisma db push --schema=prisma/dating.prisma && pm2-runtime start server.js -i max --name learnproof"]

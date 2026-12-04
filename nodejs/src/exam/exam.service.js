@@ -1,0 +1,983 @@
+const prisma = require('../lib/prisma');
+const translate = require('google-translate-api-x');
+const { ensureSampleBank } = require('./exam.seed');
+const { markingFor, splitLanguages } = require('./exam.marking');
+
+class ExamError extends Error {
+    constructor(status, message) {
+        super(message);
+        this.status = status;
+    }
+}
+
+const attemptInclude = {
+    board: true,
+    items: { orderBy: { sortOrder: 'asc' } },
+    responses: true,
+};
+
+let seedPromise = null;
+
+function ensureBank() {
+    if (!seedPromise) {
+        seedPromise = ensureSampleBank().catch((error) => {
+            seedPromise = null;
+            throw error;
+        });
+    }
+    return seedPromise;
+}
+
+function userIdOf(user) {
+    const id = Number(user?.id);
+    if (!Number.isInteger(id) || id <= 0) throw new ExamError(401, 'Unauthorized');
+    return id;
+}
+
+function isSiteAdmin(user) {
+    const envAdminEmails = (process.env.ADMIN_EMAIL || '')
+        .split(',')
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean);
+    const allowed = new Set([
+        ...envAdminEmails,
+        'nitin9699176009@gmail.com',
+        'kakadeavishkar84@gmail.com',
+    ]);
+    const email = String(user?.email || '').trim().toLowerCase();
+    return allowed.has(email) || email.endsWith('@learnproofai.com');
+}
+
+async function staffRole(user) {
+    if (isSiteAdmin(user)) return 'EXAM_ADMIN';
+    const row = await prisma.examStaff.findUnique({ where: { userId: userIdOf(user) } });
+    return row?.role || null;
+}
+
+function requireStaff(role, allowed) {
+    if (!role || !allowed.includes(role)) {
+        throw new ExamError(403, 'Exam staff access is required.');
+    }
+}
+
+function parseOptions(raw) {
+    try {
+        const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (!Array.isArray(value)) return [];
+        return value;
+    } catch (error) {
+        return [];
+    }
+}
+
+function paletteStatus(response) {
+    if (!response || !response.visited) return 'not_visited';
+    const saved = Boolean(response.saved && response.selectedKey);
+    if (response.markedForReview && saved) return 'answered_marked';
+    if (response.markedForReview) return 'marked';
+    if (saved) return 'answered';
+    return 'not_answered';
+}
+
+function groupList(items) {
+    const groups = [];
+    for (const item of items) {
+        if (!item.groupKey) continue;
+        const found = groups.find((group) => group.key === item.groupKey);
+        if (found) continue;
+        groups.push({
+            key: item.groupKey,
+            order: item.groupOrder || 0,
+            duration: item.groupDurationSeconds || 0,
+        });
+    }
+    groups.sort((a, b) => a.order - b.order);
+    return groups;
+}
+
+function groupState(attempt, item) {
+    if (attempt.sectionLock !== 'TIMED_GROUPS') return 'open';
+    if (!item.groupKey) return 'open';
+    if (item.groupKey === attempt.activeGroupKey) return 'open';
+    if ((item.groupOrder || 0) < (attempt.activeGroupOrder || 0)) return 'closed';
+    return 'future';
+}
+
+function responseMap(responses) {
+    const map = new Map();
+    for (const response of responses || []) map.set(response.questionId, response);
+    return map;
+}
+
+async function loadLocales(questionIds, withSolution) {
+    if (!questionIds.length) return new Map();
+    const rows = await prisma.examQuestionLocale.findMany({
+        where: { questionId: { in: questionIds } },
+        select: {
+            questionId: true,
+            lang: true,
+            stem: true,
+            options: true,
+            solution: withSolution,
+        },
+    });
+    const map = new Map();
+    for (const row of rows) {
+        if (!map.has(row.questionId)) map.set(row.questionId, {});
+        map.get(row.questionId)[row.lang] = {
+            stem: row.stem,
+            options: parseOptions(row.options),
+            ...(withSolution ? { solution: row.solution || '' } : {}),
+        };
+    }
+    return map;
+}
+
+function publicQuestion(item, locales, attempt, reviewKey) {
+    const state = groupState(attempt, item);
+    const base = {
+        id: item.questionId,
+        sortOrder: item.sortOrder,
+        sectionName: item.sectionName,
+        sectionOrder: item.sectionOrder,
+        groupKey: item.groupKey,
+        groupOrder: item.groupOrder,
+        marksPerCorrect: item.marksPerCorrect,
+        negativePerWrong: item.negativePerWrong,
+        groupState: state,
+    };
+    if (state === 'future' || state === 'closed') {
+        return { ...base, hidden: true };
+    }
+    return {
+        ...base,
+        hidden: false,
+        locales: locales.get(item.questionId) || {},
+        ...(reviewKey ? { correctOptionKey: reviewKey.get(item.questionId) || null } : {}),
+    };
+}
+
+function countsFor(items, responses, attempt) {
+    const map = responseMap(responses);
+    const counts = {
+        notVisited: 0,
+        notAnswered: 0,
+        answered: 0,
+        marked: 0,
+        answeredMarked: 0,
+        total: 0,
+    };
+    for (const item of items) {
+        if (groupState(attempt, item) === 'future') continue;
+        counts.total += 1;
+        const status = paletteStatus(map.get(item.questionId));
+        if (status === 'not_visited') counts.notVisited += 1;
+        else if (status === 'not_answered') counts.notAnswered += 1;
+        else if (status === 'answered') counts.answered += 1;
+        else if (status === 'marked') counts.marked += 1;
+        else if (status === 'answered_marked') counts.answeredMarked += 1;
+    }
+    return counts;
+}
+
+async function presentAttempt(attempt, { review = false } = {}) {
+    const visibleIds = attempt.items
+        .filter((item) => groupState(attempt, item) === 'open' || review)
+        .map((item) => item.questionId);
+    const locales = await loadLocales(review ? attempt.items.map((item) => item.questionId) : visibleIds, review);
+    let keys = null;
+    if (review) {
+        const rows = await prisma.examQuestion.findMany({
+            where: { id: { in: attempt.items.map((item) => item.questionId) } },
+            select: { id: true, correctOptionKey: true },
+        });
+        keys = new Map(rows.map((row) => [row.id, row.correctOptionKey]));
+    }
+    const responses = responseMap(attempt.responses);
+    return {
+        id: attempt.id,
+        title: attempt.title,
+        mode: attempt.mode,
+        status: attempt.status,
+        language: attempt.language,
+        sectionLock: attempt.sectionLock,
+        practiceNote: attempt.practiceNote,
+        durationSeconds: attempt.durationSeconds,
+        startedAt: attempt.startedAt,
+        expiresAt: attempt.expiresAt,
+        submittedAt: attempt.submittedAt,
+        activeGroupKey: attempt.activeGroupKey,
+        activeGroupOrder: attempt.activeGroupOrder,
+        groupExpiresAt: attempt.groupExpiresAt,
+        serverNow: new Date().toISOString(),
+        score: review ? attempt.score : null,
+        maxScore: review ? attempt.maxScore : null,
+        correctCount: review ? attempt.correctCount : null,
+        wrongCount: review ? attempt.wrongCount : null,
+        unansweredCount: review ? attempt.unansweredCount : null,
+        negativeLost: review ? attempt.negativeLost : null,
+        tabSwitches: attempt.tabSwitches,
+        board: {
+            code: attempt.board.code,
+            name: attempt.board.name,
+            skin: attempt.board.skin,
+            languages: splitLanguages(attempt.board.languages),
+        },
+        counts: countsFor(attempt.items, attempt.responses, attempt),
+        questions: attempt.items.map((item) => {
+            const question = publicQuestion(item, locales, review ? { ...attempt, sectionLock: 'NONE' } : attempt, keys);
+            const response = responses.get(item.questionId);
+            return {
+                ...question,
+                response: {
+                    selectedKey: response?.saved ? response.selectedKey : null,
+                    markedForReview: Boolean(response?.markedForReview),
+                    visited: Boolean(response?.visited),
+                    saved: Boolean(response?.saved),
+                    status: paletteStatus(response),
+                },
+            };
+        }),
+    };
+}
+
+async function finalize(attempt, status) {
+    const fresh = await prisma.examAttempt.findUnique({
+        where: { id: attempt.id },
+        include: attemptInclude,
+    });
+    if (!fresh) throw new ExamError(404, 'Attempt not found.');
+    if (fresh.status !== 'IN_PROGRESS') return fresh;
+
+    const questionIds = fresh.items.map((item) => item.questionId);
+    const questions = await prisma.examQuestion.findMany({
+        where: { id: { in: questionIds } },
+        select: { id: true, correctOptionKey: true },
+    });
+    const keys = new Map(questions.map((question) => [question.id, question.correctOptionKey]));
+    const responses = responseMap(fresh.responses);
+
+    let score = 0;
+    let maxScore = 0;
+    let correctCount = 0;
+    let wrongCount = 0;
+    let unansweredCount = 0;
+    let negativeLost = 0;
+    const mistakeWrites = [];
+
+    for (const item of fresh.items) {
+        maxScore += item.marksPerCorrect;
+        const response = responses.get(item.questionId);
+        const saved = Boolean(response?.saved && response.selectedKey);
+        if (!saved) {
+            unansweredCount += 1;
+            continue;
+        }
+        if (response.selectedKey === keys.get(item.questionId)) {
+            score += item.marksPerCorrect;
+            correctCount += 1;
+            mistakeWrites.push({ questionId: item.questionId, correct: true });
+        } else {
+            score -= item.negativePerWrong;
+            negativeLost += item.negativePerWrong;
+            wrongCount += 1;
+            mistakeWrites.push({ questionId: item.questionId, correct: false });
+        }
+    }
+
+    await prisma.$transaction(async (tx) => {
+        const updated = await tx.examAttempt.updateMany({
+            where: { id: fresh.id, status: 'IN_PROGRESS' },
+            data: {
+                status,
+                submittedAt: new Date(),
+                score,
+                maxScore,
+                correctCount,
+                wrongCount,
+                unansweredCount,
+                negativeLost,
+            },
+        });
+        if (updated.count === 0) return;
+        for (const write of mistakeWrites) {
+            if (write.correct) {
+                await tx.examMistake.updateMany({
+                    where: { userId: fresh.userId, questionId: write.questionId },
+                    data: { resolved: true },
+                });
+            } else {
+                await tx.examMistake.upsert({
+                    where: { userId_questionId: { userId: fresh.userId, questionId: write.questionId } },
+                    create: { userId: fresh.userId, questionId: write.questionId, resolved: false },
+                    update: { resolved: false, lastWrongAt: new Date() },
+                });
+            }
+        }
+    });
+
+    return prisma.examAttempt.findUnique({
+        where: { id: fresh.id },
+        include: attemptInclude,
+    });
+}
+
+async function syncClock(attempt) {
+    if (!attempt || attempt.status !== 'IN_PROGRESS') return attempt;
+    const now = new Date();
+
+    if (attempt.sectionLock !== 'TIMED_GROUPS') {
+        if (now >= new Date(attempt.expiresAt)) return finalize(attempt, 'TIMED_OUT');
+        return attempt;
+    }
+
+    let current = attempt;
+    const groups = groupList(current.items || []);
+    while (current.status === 'IN_PROGRESS' && current.groupExpiresAt && now >= new Date(current.groupExpiresAt)) {
+        const index = groups.findIndex((group) => group.key === current.activeGroupKey);
+        const next = groups[index + 1];
+        if (!next) return finalize(current, 'TIMED_OUT');
+        current = await prisma.examAttempt.update({
+            where: { id: current.id },
+            data: {
+                activeGroupKey: next.key,
+                activeGroupOrder: next.order,
+                groupExpiresAt: new Date(new Date(current.groupExpiresAt).getTime() + next.duration * 1000),
+            },
+            include: attemptInclude,
+        });
+    }
+    return current;
+}
+
+async function ownedAttempt(userId, attemptId) {
+    const attempt = await prisma.examAttempt.findFirst({
+        where: { id: Number(attemptId), userId },
+        include: attemptInclude,
+    });
+    if (!attempt) throw new ExamError(404, 'Attempt not found.');
+    return syncClock(attempt);
+}
+
+function buildItemData(question, sortOrder, section) {
+    return {
+        questionId: question.id,
+        sortOrder,
+        sectionName: section.name,
+        sectionOrder: section.sortOrder,
+        groupKey: section.groupKey || null,
+        groupOrder: section.groupOrder || 0,
+        groupDurationSeconds: section.groupDurationSeconds || null,
+        marksPerCorrect: section.marksPerCorrect,
+        negativePerWrong: section.negativePerWrong,
+    };
+}
+
+async function createAttempt({ userId, board, mode, title, paper, questions, sectionsByQuestion, language, practiceNote }) {
+    const now = new Date();
+    const items = questions.map((question, index) => {
+        const section = sectionsByQuestion.get(question.id);
+        return buildItemData(question, index + 1, section);
+    });
+    const groups = [];
+    for (const item of items) {
+        if (!item.groupKey) continue;
+        if (!groups.find((group) => group.key === item.groupKey)) {
+            groups.push({
+                key: item.groupKey,
+                order: item.groupOrder,
+                duration: item.groupDurationSeconds || 0,
+            });
+        }
+    }
+    groups.sort((a, b) => a.order - b.order);
+    const sectionLock = paper?.sectionLock || 'NONE';
+    const durationSeconds = paper?.durationSeconds
+        || Math.max(180, questions.length * 90);
+    const firstGroup = sectionLock === 'TIMED_GROUPS' ? groups[0] : null;
+    const expiresAt = new Date(now.getTime() + (firstGroup
+        ? groups.reduce((sum, group) => sum + group.duration, 0) * 1000
+        : durationSeconds * 1000));
+
+    const attempt = await prisma.examAttempt.create({
+        data: {
+            userId,
+            boardId: board.id,
+            paperId: paper?.id || null,
+            mode,
+            title,
+            language: language || 'en',
+            sectionLock,
+            practiceNote: practiceNote || paper?.practiceNote || null,
+            durationSeconds: firstGroup ? groups.reduce((sum, group) => sum + group.duration, 0) : durationSeconds,
+            expiresAt,
+            activeGroupKey: firstGroup?.key || null,
+            activeGroupOrder: firstGroup?.order || 0,
+            groupExpiresAt: firstGroup ? new Date(now.getTime() + firstGroup.duration * 1000) : null,
+            items: { create: items },
+        },
+        include: attemptInclude,
+    });
+    return presentAttempt(attempt);
+}
+
+async function startAttempt(user, body) {
+    await ensureBank();
+    const userId = userIdOf(user);
+    const mode = String(body.mode || '').toUpperCase();
+    const board = await prisma.examBoard.findUnique({ where: { code: body.boardCode } });
+    if (!board || !board.code.startsWith('MHT_CET')) throw new ExamError(404, 'Only MHT-CET is available right now.');
+    const language = body.lang || 'en';
+
+    if (mode === 'FULL_MOCK') {
+        const paper = await prisma.examPaper.findFirst({
+            where: { id: Number(body.paperId), boardId: board.id, status: 'PUBLISHED' },
+            include: {
+                sections: { orderBy: { sortOrder: 'asc' }, include: { items: { orderBy: { sortOrder: 'asc' } } } },
+            },
+        });
+        if (!paper) throw new ExamError(404, 'Paper not found.');
+        const questionIds = paper.sections.flatMap((section) => section.items.map((item) => item.questionId));
+        const questions = await prisma.examQuestion.findMany({ where: { id: { in: questionIds } } });
+        const byId = new Map(questions.map((question) => [question.id, question]));
+        const ordered = questionIds.map((id) => byId.get(id)).filter(Boolean);
+        const sectionsByQuestion = new Map();
+        for (const section of paper.sections) {
+            for (const item of section.items) sectionsByQuestion.set(item.questionId, section);
+        }
+        return createAttempt({
+            userId,
+            board,
+            mode,
+            title: paper.title,
+            paper,
+            questions: ordered,
+            sectionsByQuestion,
+            language,
+        });
+    }
+
+    const where = { boardId: board.id };
+    let title = board.name;
+    if (mode === 'CHAPTER') {
+        where.chapterId = Number(body.chapterId);
+        where.subjectId = Number(body.subjectId);
+        const chapter = await prisma.examChapter.findFirst({
+            where: { id: where.chapterId, subjectId: where.subjectId },
+            include: { subject: true },
+        });
+        if (!chapter) throw new ExamError(404, 'Chapter not found.');
+        title = `${chapter.subject.name} · ${chapter.name}`;
+    } else if (mode === 'SUBJECT') {
+        where.subjectId = Number(body.subjectId);
+        const subject = await prisma.examSubject.findFirst({ where: { id: where.subjectId, boardId: board.id } });
+        if (!subject) throw new ExamError(404, 'Subject not found.');
+        title = subject.name;
+    } else if (mode === 'MISTAKES') {
+        const mistakes = await prisma.examMistake.findMany({
+            where: { userId, resolved: false, question: { boardId: board.id } },
+            select: { questionId: true },
+        });
+        where.id = { in: mistakes.map((mistake) => mistake.questionId) };
+        title = `${board.name} mistake vault`;
+    } else {
+        throw new ExamError(400, 'Choose a chapter, a subject, a full paper, or the mistake vault.');
+    }
+
+    // Only serve questions that are proper and full (filter out raw placeholders)
+    where.locales = {
+        some: {
+            lang: language,
+            NOT: [
+                { options: { contains: '"text":"Option A"' } },
+                { options: { contains: '"text":"Option B"' } },
+                { options: { contains: '"Option A"' } },
+                { options: { contains: '"Option B"' } },
+                { options: { contains: '"Option 1"' } },
+                { stem: { contains: '…' } },
+                { stem: { endsWith: '...' } },
+                { stem: { endsWith: '..' } },
+            ],
+        },
+    };
+
+    const questions = await prisma.examQuestion.findMany({
+        where,
+        include: { subject: true, chapter: true },
+        orderBy: { id: 'asc' },
+    });
+    if (!questions.length) throw new ExamError(404, 'No questions are available for that selection yet.');
+
+    const sectionsByQuestion = new Map();
+    const sectionNames = [];
+    for (const question of questions) {
+        const name = mode === 'SUBJECT' ? question.subject.name : (question.chapter?.name || question.subject.name);
+        if (!sectionNames.includes(name)) sectionNames.push(name);
+        const marks = markingFor(board.code, question.subject.code);
+        sectionsByQuestion.set(question.id, {
+            name,
+            sortOrder: sectionNames.indexOf(name),
+            groupKey: null,
+            groupOrder: 0,
+            groupDurationSeconds: null,
+            marksPerCorrect: marks.plus,
+            negativePerWrong: marks.minus,
+        });
+    }
+
+    return createAttempt({
+        userId,
+        board,
+        mode,
+        title,
+        paper: null,
+        questions,
+        sectionsByQuestion,
+        language,
+        practiceNote: 'Practice set from the LearnProof question bank. Choosing an option does not save it until you press Save & Next.',
+    });
+}
+
+async function getState(user, attemptId) {
+    const attempt = await ownedAttempt(userIdOf(user), attemptId);
+    const review = attempt.status !== 'IN_PROGRESS';
+    return presentAttempt(attempt, { review });
+}
+
+async function applyAction(user, attemptId, body) {
+    const userId = userIdOf(user);
+    const attempt = await ownedAttempt(userId, attemptId);
+    if (attempt.status !== 'IN_PROGRESS') {
+        return presentAttempt(attempt, { review: true });
+    }
+    const questionId = Number(body.questionId);
+    const item = attempt.items.find((row) => row.questionId === questionId);
+    if (!item) throw new ExamError(404, 'Question is not on this attempt.');
+    if (groupState(attempt, item) !== 'open') {
+        throw new ExamError(409, 'This section is closed.');
+    }
+
+    const action = body.action;
+    const existing = attempt.responses.find((response) => response.questionId === questionId);
+    let data;
+    if (action === 'visit') {
+        data = { visited: true };
+    } else if (action === 'clear') {
+        data = { visited: true, selectedKey: null, saved: false };
+    } else if (action === 'save_next' || action === 'mark_next') {
+        const selectedKey = body.selectedKey ? String(body.selectedKey) : null;
+        data = {
+            visited: true,
+            selectedKey,
+            saved: Boolean(selectedKey),
+            markedForReview: action === 'mark_next',
+        };
+    } else {
+        throw new ExamError(400, 'Unknown action.');
+    }
+
+    if (action === 'visit' && existing) {
+        await prisma.examResponse.update({
+            where: { attemptId_questionId: { attemptId: attempt.id, questionId } },
+            data: { visited: true },
+        });
+    } else {
+        await prisma.examResponse.upsert({
+            where: { attemptId_questionId: { attemptId: attempt.id, questionId } },
+            create: { attemptId: attempt.id, questionId, ...data },
+            update: data,
+        });
+    }
+
+    return getState(user, attempt.id);
+}
+
+async function submitAttempt(user, attemptId) {
+    const attempt = await ownedAttempt(userIdOf(user), attemptId);
+    const finished = attempt.status === 'IN_PROGRESS'
+        ? await finalize(attempt, 'SUBMITTED')
+        : attempt;
+    return presentAttempt(finished, { review: true });
+}
+
+async function recordTabSwitch(user, attemptId) {
+    const attempt = await ownedAttempt(userIdOf(user), attemptId);
+    if (attempt.status !== 'IN_PROGRESS') return { tabSwitches: attempt.tabSwitches };
+    const updated = await prisma.examAttempt.update({
+        where: { id: attempt.id },
+        data: { tabSwitches: { increment: 1 } },
+    });
+    return { tabSwitches: updated.tabSwitches };
+}
+
+async function catalog() {
+    await ensureBank();
+    const boards = await prisma.examBoard.findMany({
+        where: { code: { startsWith: 'MHT_CET' } },
+        orderBy: { id: 'asc' },
+        include: {
+            subjects: {
+                orderBy: { sortOrder: 'asc' },
+                include: {
+                    chapters: {
+                        orderBy: { name: 'asc' },
+                        include: {
+                            _count: {
+                                select: {
+                                    questions: {
+                                        where: {
+                                            locales: {
+                                                some: {
+                                                    NOT: [
+                                                        { options: { contains: '"text":"Option A"' } },
+                                                        { options: { contains: '"text":"Option B"' } },
+                                                        { options: { contains: '"Option A"' } },
+                                                        { options: { contains: '"Option B"' } },
+                                                        { options: { contains: '"Option 1"' } },
+                                                        { stem: { contains: '…' } },
+                                                        { stem: { endsWith: '...' } },
+                                                        { stem: { endsWith: '..' } },
+                                                    ],
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+            papers: {
+                where: { status: 'PUBLISHED' },
+                orderBy: { title: 'desc' },
+                include: { _count: { select: { items: true } } },
+            },
+        },
+    });
+    return {
+        boards: boards.map((board) => ({
+            id: board.id,
+            code: board.code,
+            name: board.name,
+            skin: board.skin,
+            languages: splitLanguages(board.languages),
+            subjects: board.subjects.map((subject) => ({
+                id: subject.id,
+                code: subject.code,
+                name: subject.name,
+                chapters: subject.chapters.map((chapter) => ({
+                    id: chapter.id,
+                    name: chapter.name,
+                    questionCount: chapter._count.questions,
+                })),
+            })),
+            papers: board.papers.map((paper) => ({
+                id: paper.id,
+                title: paper.title,
+                durationSeconds: paper.durationSeconds,
+                sectionLock: paper.sectionLock,
+                practiceNote: paper.practiceNote,
+                questionCount: paper._count.items,
+            })),
+        })),
+    };
+}
+
+async function getProfile(user) {
+    const userId = userIdOf(user);
+    const profile = await prisma.examProfile.findUnique({ where: { userId } });
+    return profile || { targetBoardCode: null, targetYear: null, dreamColleges: '' };
+}
+
+async function saveProfile(user, body) {
+    const userId = userIdOf(user);
+    const data = {
+        targetBoardCode: body.targetBoardCode ? String(body.targetBoardCode) : null,
+        targetYear: body.targetYear ? Number(body.targetYear) : null,
+        dreamColleges: body.dreamColleges ? String(body.dreamColleges).slice(0, 500) : null,
+    };
+    const profile = await prisma.examProfile.upsert({
+        where: { userId },
+        create: { userId, ...data },
+        update: data,
+    });
+    return profile;
+}
+
+async function progress(user) {
+    const userId = userIdOf(user);
+    const attempts = await prisma.examAttempt.findMany({
+        where: { userId, status: { not: 'IN_PROGRESS' } },
+        orderBy: { submittedAt: 'desc' },
+        take: 40,
+        include: { board: true },
+    });
+    return {
+        attempts: attempts.map((attempt) => ({
+            id: attempt.id,
+            title: attempt.title,
+            mode: attempt.mode,
+            status: attempt.status,
+            boardName: attempt.board.name,
+            score: attempt.score,
+            maxScore: attempt.maxScore,
+            correctCount: attempt.correctCount,
+            wrongCount: attempt.wrongCount,
+            unansweredCount: attempt.unansweredCount,
+            negativeLost: attempt.negativeLost,
+            submittedAt: attempt.submittedAt,
+            durationSeconds: attempt.durationSeconds,
+        })),
+    };
+}
+
+async function mistakes(user, boardCode) {
+    await ensureBank();
+    const userId = userIdOf(user);
+    const rows = await prisma.examMistake.findMany({
+        where: {
+            userId,
+            resolved: false,
+            ...(boardCode ? { question: { board: { code: boardCode } } } : {}),
+        },
+        orderBy: { lastWrongAt: 'desc' },
+        include: {
+            question: {
+                include: {
+                    board: true,
+                    subject: true,
+                    chapter: true,
+                    locales: { where: { lang: 'en' }, take: 1 },
+                },
+            },
+        },
+    });
+    return {
+        mistakes: rows.map((row) => ({
+            questionId: row.questionId,
+            boardCode: row.question.board.code,
+            boardName: row.question.board.name,
+            subjectName: row.question.subject.name,
+            chapterName: row.question.chapter?.name || '',
+            stem: row.question.locales[0]?.stem || '',
+            lastWrongAt: row.lastWrongAt,
+        })),
+    };
+}
+
+async function createQuestion(user, body) {
+    requireStaff(await staffRole(user), ['AUTHOR', 'EXAM_ADMIN']);
+    await ensureBank();
+    const board = await prisma.examBoard.findUnique({ where: { code: body.boardCode } });
+    if (!board || !board.code.startsWith('MHT_CET')) throw new ExamError(404, 'Only MHT-CET is available right now.');
+    const subject = await prisma.examSubject.findUnique({
+        where: { boardId_code: { boardId: board.id, code: String(body.subjectCode || '').toUpperCase() } },
+    });
+    if (!subject) throw new ExamError(404, 'Subject not found.');
+    const chapterName = String(body.chapterName || '').trim();
+    if (!chapterName) throw new ExamError(400, 'Chapter name is required.');
+    const chapter = await prisma.examChapter.upsert({
+        where: { subjectId_name: { subjectId: subject.id, name: chapterName } },
+        update: {},
+        create: { subjectId: subject.id, name: chapterName },
+    });
+    const locales = Array.isArray(body.locales) ? body.locales : [];
+    if (!locales.length) throw new ExamError(400, 'Add at least one language.');
+    const correct = String(body.correctOptionKey || '').toUpperCase();
+    const prepared = locales.map((locale) => {
+        const opts = Array.isArray(locale.options) ? locale.options : [];
+        if (opts.length !== 4) throw new ExamError(400, 'Each language needs four options.');
+        const normalized = opts.map((option, index) => ({
+            key: String(option.key || 'ABCD'[index]).toUpperCase(),
+            text: String(option.text || '').trim(),
+        }));
+        if (!normalized.some((option) => option.key === correct)) {
+            throw new ExamError(400, 'The correct option must match one of the option keys.');
+        }
+        if (!String(locale.stem || '').trim()) throw new ExamError(400, 'Question text is required.');
+        return {
+            lang: String(locale.lang || 'en'),
+            stem: String(locale.stem),
+            options: JSON.stringify(normalized),
+            solution: locale.solution ? String(locale.solution) : null,
+        };
+    });
+
+    const question = await prisma.examQuestion.create({
+        data: {
+            boardId: board.id,
+            subjectId: subject.id,
+            chapterId: chapter.id,
+            correctOptionKey: correct,
+            locales: { create: prepared },
+        },
+    });
+    return { id: question.id };
+}
+
+async function staffAttempts() {
+    const rows = await prisma.examAttempt.findMany({
+        orderBy: { startedAt: 'desc' },
+        take: 40,
+        include: { user: { select: { id: true, name: true, email: true } }, board: true },
+    });
+    return {
+        attempts: rows.map((row) => ({
+            id: row.id,
+            title: row.title,
+            status: row.status,
+            boardName: row.board.name,
+            score: row.score,
+            maxScore: row.maxScore,
+            startedAt: row.startedAt,
+            submittedAt: row.submittedAt,
+            student: row.user,
+        })),
+    };
+}
+
+async function addStaff(actor, body) {
+    requireStaff(await staffRole(actor), ['EXAM_ADMIN']);
+    const role = String(body.role || '').toUpperCase();
+    if (!['AUTHOR', 'COUNSELOR', 'EXAM_ADMIN'].includes(role)) {
+        throw new ExamError(400, 'Role must be AUTHOR, COUNSELOR, or EXAM_ADMIN.');
+    }
+    const email = String(body.email || '').trim().toLowerCase();
+    const member = await prisma.userProfile.findUnique({ where: { email } });
+    if (!member) throw new ExamError(404, 'No LearnProof user with that email.');
+    const saved = await prisma.examStaff.upsert({
+        where: { userId: member.id },
+        create: { userId: member.id, role },
+        update: { role },
+    });
+    return { userId: saved.userId, role: saved.role };
+}
+
+async function translatePreserving(text, targetLang) {
+    if (!text || typeof text !== 'string') return text;
+    const langMap = { en: 'en', mr: 'mr', hi: 'hi', ur: 'ur' };
+    const to = langMap[targetLang] || targetLang;
+    if (to === 'en') return text;
+
+    const placeholders = [];
+    let masked = text.replace(/(!\[[^\]]*\]\([^)]+\)|\$\$[\s\S]*?\$\$|\$[^$\n]+\$)/g, (match) => {
+        const idx = placeholders.length;
+        placeholders.push(match);
+        return '⟦' + idx + '⟧';
+    });
+
+    try {
+        const res = await translate(masked, { to });
+        let result = res.text;
+        for (let i = 0; i < placeholders.length; i++) {
+            const re = new RegExp('⟦\\s*' + i + '\\s*⟧', 'gi');
+            result = result.replace(re, () => placeholders[i]);
+        }
+        return result;
+    } catch (err) {
+        console.error('Translation failed for lang:', targetLang, err.message);
+        return text;
+    }
+}
+
+async function getQuestionLocale(questionId, targetLang) {
+    const qId = Number(questionId);
+    const lang = String(targetLang || 'en').toLowerCase().trim();
+    if (!qId) throw new ExamError(400, 'Invalid question ID.');
+
+    const existing = await prisma.examQuestionLocale.findUnique({
+        where: { questionId_lang: { questionId: qId, lang } },
+    });
+    if (existing) {
+        return {
+            questionId: qId,
+            lang: existing.lang,
+            stem: existing.stem,
+            options: parseOptions(existing.options),
+            solution: existing.solution || null,
+        };
+    }
+
+    // Fetch english locale
+    const enLocale = await prisma.examQuestionLocale.findUnique({
+        where: { questionId_lang: { questionId: qId, lang: 'en' } },
+    });
+    if (!enLocale) throw new ExamError(404, 'Question locale not found.');
+    if (lang === 'en') {
+        return {
+            questionId: qId,
+            lang: 'en',
+            stem: enLocale.stem,
+            options: parseOptions(enLocale.options),
+            solution: enLocale.solution || null,
+        };
+    }
+
+    // Translate stem, options, solution
+    const rawOptions = parseOptions(enLocale.options) || [];
+    const translatedStem = await translatePreserving(enLocale.stem, lang);
+
+    const translatedOptions = [];
+    for (const opt of rawOptions) {
+        if (!opt) continue;
+        let translatedText = opt.text;
+        if (opt.text && !/^(Option\s+[A-D]|[A-D])$/i.test(opt.text) && !/^\$[^$]+\$$/.test(opt.text.trim())) {
+            translatedText = await translatePreserving(opt.text, lang);
+        }
+        translatedOptions.push({
+            ...opt,
+            text: translatedText,
+        });
+    }
+
+    let translatedSolution = null;
+    if (enLocale.solution) {
+        translatedSolution = await translatePreserving(enLocale.solution, lang);
+    }
+
+    // Cache in database
+    const saved = await prisma.examQuestionLocale.upsert({
+        where: { questionId_lang: { questionId: qId, lang } },
+        update: {
+            stem: translatedStem,
+            options: JSON.stringify(translatedOptions),
+            solution: translatedSolution,
+        },
+        create: {
+            questionId: qId,
+            lang,
+            stem: translatedStem,
+            options: JSON.stringify(translatedOptions),
+            solution: translatedSolution,
+        },
+    });
+
+    return {
+        questionId: qId,
+        lang: saved.lang,
+        stem: saved.stem,
+        options: translatedOptions,
+        solution: saved.solution,
+    };
+}
+
+module.exports = {
+    ExamError,
+    staffRole,
+    requireStaff,
+    catalog,
+    getProfile,
+    saveProfile,
+    progress,
+    mistakes,
+    startAttempt,
+    getState,
+    applyAction,
+    submitAttempt,
+    recordTabSwitch,
+    createQuestion,
+    staffAttempts,
+    addStaff,
+    getQuestionLocale,
+};

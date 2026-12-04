@@ -28,13 +28,13 @@ prisma/migrations/
 *.log
 logs/
 
-# Exam Portal (local only - hidden until ready to push to VM)
+# Raw offline scraper / intermediate enrichment data (VM uses compact exam_bank_seed.json.gz)
 imported_exam_data/
-frontend/src/exam/
-frontend/public/media/exam_images/
-nodejs/src/exam/
-nodejs/media/exam_images/
-nodejs/prisma/migrations/20261128140000_exam_portal/
+nodejs/src/exam/enriched_*.json
+nodejs/src/exam/all_papers_extracted.json
+nodejs/src/exam/catalog_chapters.json
+nodejs/src/exam/*.py
+nodejs/src/exam/__pycache__/
 
 # IDE files
 .vscode/

@@ -1,0 +1,64 @@
+const exam = require('./exam.service');
+
+function wrap(fn) {
+    return async (req, res) => {
+        try {
+            const result = await fn(req, res);
+            if (!res.headersSent) res.json(result);
+        } catch (error) {
+            const status = error.status || 500;
+            if (status >= 500) console.error('[exam]', error);
+            res.status(status).json({
+                error: error.status ? error.message : 'Exam service failed.',
+            });
+        }
+    };
+}
+
+const catalog = wrap(async () => exam.catalog());
+const getProfile = wrap(async (req) => exam.getProfile(req.user));
+const saveProfile = wrap(async (req) => exam.saveProfile(req.user, req.body || {}));
+const progress = wrap(async (req) => exam.progress(req.user));
+const mistakes = wrap(async (req) => exam.mistakes(req.user, req.query.boardCode));
+const start = wrap(async (req) => exam.startAttempt(req.user, req.body || {}));
+const state = wrap(async (req) => exam.getState(req.user, req.params.id));
+const action = wrap(async (req) => exam.applyAction(req.user, req.params.id, req.body || {}));
+const submit = wrap(async (req) => exam.submitAttempt(req.user, req.params.id));
+const tab = wrap(async (req) => exam.recordTabSwitch(req.user, req.params.id));
+
+const staffAccess = wrap(async (req) => {
+    const role = await exam.staffRole(req.user);
+    if (!role) {
+        const error = new exam.ExamError(403, 'Exam staff access is required.');
+        throw error;
+    }
+    return { role };
+});
+
+const createQuestion = wrap(async (req) => exam.createQuestion(req.user, req.body || {}));
+
+const staffAttemptList = wrap(async (req) => {
+    exam.requireStaff(await exam.staffRole(req.user), ['COUNSELOR', 'EXAM_ADMIN', 'AUTHOR']);
+    return exam.staffAttempts();
+});
+
+const addStaff = wrap(async (req) => exam.addStaff(req.user, req.body || {}));
+const getQuestionLocale = wrap(async (req) => exam.getQuestionLocale(req.params.id, req.query.lang || req.body?.lang));
+
+module.exports = {
+    catalog,
+    getProfile,
+    saveProfile,
+    progress,
+    mistakes,
+    start,
+    state,
+    action,
+    submit,
+    tab,
+    staffAccess,
+    createQuestion,
+    staffAttemptList,
+    addStaff,
+    getQuestionLocale,
+};
