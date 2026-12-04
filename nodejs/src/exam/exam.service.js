@@ -622,6 +622,38 @@ async function submitAttempt(user, attemptId) {
     return presentAttempt(finished, { review: true });
 }
 
+async function advanceGroup(user, attemptId) {
+    const userId = userIdOf(user);
+    const attempt = await ownedAttempt(userId, attemptId);
+    if (attempt.status !== 'IN_PROGRESS') {
+        return presentAttempt(attempt, { review: true });
+    }
+    if (attempt.sectionLock !== 'TIMED_GROUPS') {
+        throw new ExamError(400, 'This test does not use locked timed sections.');
+    }
+    const groups = groupList(attempt.items || []);
+    const index = groups.findIndex((group) => group.key === attempt.activeGroupKey);
+    const next = groups[index + 1];
+    if (!next) {
+        throw new ExamError(400, 'No remaining locked section to unlock.');
+    }
+    const nowMs = Date.now();
+    const remainingDurationSec = groups.slice(index + 1).reduce((sum, g) => sum + (g.duration || 0), 0);
+    const nextGroupExpiry = next.duration ? new Date(nowMs + next.duration * 1000) : attempt.expiresAt;
+    const nextAttemptExpiry = remainingDurationSec > 0 ? new Date(nowMs + remainingDurationSec * 1000) : attempt.expiresAt;
+    const updated = await prisma.examAttempt.update({
+        where: { id: attempt.id },
+        data: {
+            activeGroupKey: next.key,
+            activeGroupOrder: next.order,
+            groupExpiresAt: nextGroupExpiry,
+            expiresAt: nextAttemptExpiry,
+        },
+        include: attemptInclude,
+    });
+    return presentAttempt(updated, { review: false });
+}
+
 async function recordTabSwitch(user, attemptId) {
     const attempt = await ownedAttempt(userIdOf(user), attemptId);
     if (attempt.status !== 'IN_PROGRESS') return { tabSwitches: attempt.tabSwitches };
@@ -1051,6 +1083,7 @@ module.exports = {
     startAttempt,
     getState,
     applyAction,
+    advanceGroup,
     submitAttempt,
     recordTabSwitch,
     createQuestion,

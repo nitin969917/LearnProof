@@ -113,6 +113,7 @@ export const examApi = {
         }),
     state: (id) => socialApi.get(`/exam/attempts/${id}`).then((res) => res.data),
     action: (id, body) => socialApi.post(`/exam/attempts/${id}/action`, body).then((res) => res.data),
+    nextGroup: (id) => socialApi.post(`/exam/attempts/${id}/next-group`).then((res) => res.data),
     submit: (id) =>
         socialApi.post(`/exam/attempts/${id}/submit`).then((res) => {
             apiCache.invalidate('exam:progress:');

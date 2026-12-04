@@ -24,6 +24,7 @@ const start = wrap(async (req) => exam.startAttempt(req.user, req.body || {}));
 const state = wrap(async (req) => exam.getState(req.user, req.params.id));
 const action = wrap(async (req) => exam.applyAction(req.user, req.params.id, req.body || {}));
 const submit = wrap(async (req) => exam.submitAttempt(req.user, req.params.id));
+const nextGroup = wrap(async (req) => exam.advanceGroup(req.user, req.params.id));
 const tab = wrap(async (req) => exam.recordTabSwitch(req.user, req.params.id));
 
 const staffAccess = wrap(async (req) => {
@@ -55,6 +56,7 @@ module.exports = {
     state,
     action,
     submit,
+    nextGroup,
     tab,
     staffAccess,
     createQuestion,

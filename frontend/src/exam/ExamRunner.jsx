@@ -14,6 +14,7 @@ import {
     Bookmark,
     RotateCcw,
     Sparkles,
+    Lock,
 } from 'lucide-react';
 import QuizMathText from '../components/Common/QuizMathText';
 import ExamConfirmModal from './ExamConfirmModal';
@@ -46,6 +47,8 @@ export default function ExamRunner() {
     const [error, setError] = useState('');
     const [confirm, setConfirm] = useState(false);
     const [previewTab, setPreviewTab] = useState('marked'); // 'marked' | 'unattempted'
+    const [advanceConfirm, setAdvanceConfirm] = useState(false);
+    const [advancing, setAdvancing] = useState(false);
     const [leaveConfirm, setLeaveConfirm] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [paletteOpen, setPaletteOpen] = useState(false);
@@ -155,6 +158,8 @@ export default function ExamRunner() {
                 const following = open[index + 1];
                 if (following) {
                     setCurrentId(following.id);
+                } else if ((next.questions || []).some((q) => q.hidden && q.groupState === 'future')) {
+                    setAdvanceConfirm(true);
                 } else {
                     // On the last question, Save & Next / Mark & Next opens the Submit Preview modal
                     openSubmitPreview(next);
@@ -163,6 +168,25 @@ export default function ExamRunner() {
             if (action === 'clear') setDraftKey(null);
         } catch (err) {
             setError(examError(err));
+        }
+    }
+
+    async function unlockNextGroup() {
+        setAdvancing(true);
+        setError('');
+        try {
+            const next = await examApi.nextGroup(attemptId);
+            applyState(next);
+            const firstOpen = (next.questions || []).find((q) => !q.hidden);
+            if (firstOpen) setCurrentId(firstOpen.id);
+            setAdvanceConfirm(false);
+            setConfirm(false);
+            setPaletteOpen(false);
+        } catch (err) {
+            setError(examError(err));
+            setAdvanceConfirm(false);
+        } finally {
+            setAdvancing(false);
         }
     }
 
@@ -201,13 +225,37 @@ export default function ExamRunner() {
     const currentIndex = current ? visible.findIndex((question) => question.id === current.id) : 0;
     const prevQuestion = currentIndex > 0 ? visible[currentIndex - 1] : null;
     const isLastVisible = visible.length > 0 && currentIndex === visible.length - 1;
-    const sections = [...new Map(visible.map((question) => [question.sectionName, question])).values()];
-    const answeredCount = state.counts?.answered + state.counts?.answeredMarked;
+    const allSections = (() => {
+        const map = new Map();
+        for (const q of state.questions || []) {
+            if (!q.sectionName) continue;
+            if (!map.has(q.sectionName)) {
+                map.set(q.sectionName, {
+                    name: q.sectionName,
+                    sectionOrder: q.sectionOrder ?? 0,
+                    groupState: q.groupState || (q.hidden ? 'future' : 'open'),
+                    firstId: q.hidden ? null : q.id,
+                    count: 1,
+                });
+            } else {
+                const entry = map.get(q.sectionName);
+                entry.count += 1;
+                if (!entry.firstId && !q.hidden) entry.firstId = q.id;
+                if (entry.groupState !== 'open' && !q.hidden) entry.groupState = 'open';
+            }
+        }
+        return [...map.values()].sort((a, b) => a.sectionOrder - b.sectionOrder);
+    })();
+    const futureSections = allSections.filter((s) => s.groupState === 'future');
+    const nextFutureSection = futureSections[0] || null;
+    const futureCount = (state.questions || []).filter((q) => q.hidden && q.groupState === 'future').length;
+    const hasLockedFuture = futureCount > 0;
+    const answeredCount = visible.filter((q) => q.response?.saved).length;
+    const totalAnsweredCount = (state.counts?.answered || 0) + (state.counts?.answeredMarked || 0);
     const markedQuestions = visible.filter(
         (q) => q.response?.status === 'marked' || q.response?.status === 'answered_marked'
     );
     const unattemptedQuestions = visible.filter((q) => !q.response?.saved);
-    const hasLockedFuture = (state.questions || []).some((q) => q.hidden && q.groupState === 'future');
     const previewList = previewTab === 'marked' ? markedQuestions : unattemptedQuestions;
     const isUnder15Min = remaining > 0 && remaining < 15 * 60 * 1000;
 
@@ -319,23 +367,45 @@ export default function ExamRunner() {
                 {/* Left/Center: Question Arena */}
                 <main className="flex-1 min-w-0 flex flex-col justify-between overflow-y-auto p-3 sm:p-6 bg-slate-100 dark:bg-slate-950">
                     <div className="max-w-4xl w-full mx-auto space-y-3 sm:space-y-4 pb-2">
-                        {/* Section Switcher Tabs */}
-                        {sections.length > 1 && (
+                        {/* Section Switcher Tabs (Shows open sections + locked/upcoming Biology/Math) */}
+                        {allSections.length > 1 && (
                             <div className="flex items-center gap-1.5 p-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-x-auto no-scrollbar">
-                                {sections.map((section) => {
-                                    const isActive = section.sectionName === current.sectionName;
+                                {allSections.map((section) => {
+                                    const isActive = section.name === current.sectionName;
+                                    const isOpen = section.groupState === 'open';
+                                    const isFuture = section.groupState === 'future';
+                                    const isClosed = section.groupState === 'closed';
                                     return (
                                         <button
-                                            key={section.sectionName}
+                                            key={section.name}
                                             type="button"
-                                            onClick={() => jump(section.id)}
-                                            className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+                                            disabled={isClosed}
+                                            onClick={() => {
+                                                if (isOpen && section.firstId) jump(section.firstId);
+                                                else if (isFuture) setAdvanceConfirm(true);
+                                            }}
+                                            title={
+                                                isClosed
+                                                    ? `${section.name} section is closed`
+                                                    : isFuture
+                                                    ? `Tap to unlock ${section.name} (${section.count} Qs)`
+                                                    : `Switch to ${section.name}`
+                                            }
+                                            className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors shrink-0 inline-flex items-center gap-1.5 ${
                                                 isActive
-                                                    ? 'bg-orange-500 text-white shadow-xs'
-                                                    : 'text-slate-600 dark:text-slate-400 hover:text-orange-500'
+                                                    ? 'bg-orange-500 text-white shadow-xs cursor-pointer'
+                                                    : isOpen
+                                                    ? 'text-slate-600 dark:text-slate-300 hover:text-orange-500 cursor-pointer'
+                                                    : isFuture
+                                                    ? 'text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/80 border border-dashed border-slate-300 dark:border-slate-700 hover:border-orange-400 hover:text-orange-600 cursor-pointer'
+                                                    : 'text-slate-400 dark:text-slate-600 bg-slate-50/60 dark:bg-slate-800/30 opacity-65 cursor-not-allowed'
                                             }`}
                                         >
-                                            {section.sectionName}
+                                            {!isOpen && <Lock size={11} className="shrink-0" />}
+                                            <span>{section.name}</span>
+                                            <span className={`text-[10px] font-semibold ${isActive ? 'text-orange-100' : 'text-slate-400 dark:text-slate-500'}`}>
+                                                ({section.count})
+                                            </span>
                                         </button>
                                     );
                                 })}
@@ -497,7 +567,11 @@ export default function ExamRunner() {
                         <div>
                             <h2 className="text-sm font-bold text-slate-900 dark:text-white">Question Palette</h2>
                             <p className="text-[11px] text-slate-400 font-medium mt-0.5">
-                                Answered: {answeredCount} of {visible.length}
+                                {nextFutureSection
+                                    ? `Open Section: ${answeredCount}/${visible.length} · ${nextFutureSection.name} (${futureCount} locked)`
+                                    : state.questionCount > visible.length
+                                    ? `Section: ${answeredCount}/${visible.length} · Total: ${totalAnsweredCount}/${state.questionCount}`
+                                    : `Answered: ${answeredCount} of ${visible.length}`}
                             </p>
                         </div>
                         <button
@@ -572,7 +646,13 @@ export default function ExamRunner() {
                         onClick={() => send('save_next')}
                         className="h-10 px-3 sm:px-5 rounded-xl text-xs sm:text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 shadow-sm inline-flex items-center justify-center gap-1 whitespace-nowrap transition-colors cursor-pointer active:scale-[0.98] outline-none focus:outline-none sm:shrink-0"
                     >
-                        <span>{isLastVisible ? 'Save & Submit' : 'Save & Next'}</span>
+                        <span>
+                            {isLastVisible
+                                ? hasLockedFuture && nextFutureSection
+                                    ? `Next: ${nextFutureSection.name}`
+                                    : 'Save & Submit'
+                                : 'Save & Next'}
+                        </span>
                         <ArrowRight size={14} />
                     </button>
                 </div>
@@ -681,13 +761,39 @@ export default function ExamRunner() {
                         )}
                     </div>
 
-                    {hasLockedFuture ? (
-                        <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-800 dark:text-amber-300 text-left">
-                            Upcoming timed section hasn&apos;t unlocked yet. Submitting now ends the full exam.
+                    {hasLockedFuture && nextFutureSection ? (
+                        <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-800 dark:text-amber-300 text-left space-y-2">
+                            <p>
+                                {nextFutureSection.name} ({futureCount} Qs) unlocks after this 90-min section. Submitting now ends the full exam.
+                            </p>
+                            <button
+                                type="button"
+                                disabled={advancing}
+                                onClick={unlockNextGroup}
+                                className="w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                            >
+                                <span>{advancing ? 'Unlocking...' : `Unlock ${nextFutureSection.name} Section Now`}</span>
+                                <ArrowRight size={13} />
+                            </button>
                         </div>
                     ) : null}
                 </div>
             </ExamConfirmModal>
+
+            {/* Unlock Next Timed Section Confirmation Modal (e.g. Biology / Mathematics) */}
+            <ExamConfirmModal
+                isOpen={advanceConfirm}
+                type="info"
+                iconKey="submit"
+                title={`Unlock ${nextFutureSection?.name || 'Next'} Section?`}
+                message={`Physics & Chemistry will lock once you switch to ${nextFutureSection?.name || 'the next section'} (${futureCount} questions, 90 min timer). You cannot return to Physics or Chemistry afterward.`}
+                confirmText={`Start ${nextFutureSection?.name || 'Next Section'}`}
+                busyText="Unlocking..."
+                cancelText="Stay Here"
+                busy={advancing}
+                onConfirm={unlockNextGroup}
+                onCancel={() => setAdvanceConfirm(false)}
+            />
 
             {/* Leave Test Confirmation Modal (Main App Style) */}
             <ExamConfirmModal

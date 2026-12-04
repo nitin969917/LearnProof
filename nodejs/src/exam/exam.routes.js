@@ -15,6 +15,7 @@ router.post('/attempts', exam.start);
 router.get('/attempts/:id', exam.state);
 router.post('/attempts/:id/action', exam.action);
 router.post('/attempts/:id/tab', exam.tab);
+router.post('/attempts/:id/next-group', exam.nextGroup);
 router.post('/attempts/:id/submit', exam.submit);
 router.get('/questions/:id/locale', exam.getQuestionLocale);
 
