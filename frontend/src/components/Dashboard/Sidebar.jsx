@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { useSocialMessageStore } from '../../store/socialMessageStore';
 import { useSocialFeedStore } from '../../store/socialFeedStore';
+import { examApi } from '../../exam/examApi';
 import UserAvatar from '../Common/UserAvatar.jsx';
 import { motion } from 'framer-motion';
 
@@ -155,6 +156,8 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                                             to={item.path}
                                             end={item.path === '/dashboard'}
                                             title={!isExpanded ? item.name : undefined}
+                                            onMouseEnter={item.path === '/exam' ? () => examApi.prefetch() : undefined}
+                                            onTouchStart={item.path === '/exam' ? () => examApi.prefetch() : undefined}
                                             onClick={() => onClose && onClose()}
                                              className={({ isActive }) =>
                                                  `group relative flex ${

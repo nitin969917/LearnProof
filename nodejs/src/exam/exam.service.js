@@ -16,7 +16,28 @@ const attemptInclude = {
     responses: true,
 };
 
+const CATALOG_TTL_MS = 15 * 60 * 1000;
+
+const NOT_PLACEHOLDER_LOCALE = {
+    NOT: [
+        { options: { contains: '"text":"Option A"' } },
+        { options: { contains: '"text":"Option B"' } },
+        { options: { contains: '"Option A"' } },
+        { options: { contains: '"Option B"' } },
+        { options: { contains: '"Option 1"' } },
+        { stem: { contains: '…' } },
+        { stem: { endsWith: '...' } },
+        { stem: { endsWith: '..' } },
+    ],
+};
+
 let seedPromise = null;
+let catalogCache = null;
+let catalogInFlight = null;
+
+function invalidateCatalogCache() {
+    catalogCache = null;
+}
 
 function ensureBank() {
     if (!seedPromise) {
@@ -498,16 +519,7 @@ async function startAttempt(user, body) {
     where.locales = {
         some: {
             lang: language,
-            NOT: [
-                { options: { contains: '"text":"Option A"' } },
-                { options: { contains: '"text":"Option B"' } },
-                { options: { contains: '"Option A"' } },
-                { options: { contains: '"Option B"' } },
-                { options: { contains: '"Option 1"' } },
-                { stem: { contains: '…' } },
-                { stem: { endsWith: '...' } },
-                { stem: { endsWith: '..' } },
-            ],
+            ...NOT_PLACEHOLDER_LOCALE,
         },
     };
 
@@ -621,77 +633,85 @@ async function recordTabSwitch(user, attemptId) {
 }
 
 async function catalog() {
-    await ensureBank();
-    const boards = await prisma.examBoard.findMany({
-        where: { code: { startsWith: 'MHT_CET' } },
-        orderBy: { id: 'asc' },
-        include: {
-            subjects: {
-                orderBy: { sortOrder: 'asc' },
+    if (catalogCache && Date.now() < catalogCache.expiresAt) {
+        return catalogCache.data;
+    }
+    if (catalogInFlight) {
+        return catalogInFlight;
+    }
+
+    catalogInFlight = (async () => {
+        await ensureBank();
+        const [boards, chapterCounts] = await Promise.all([
+            prisma.examBoard.findMany({
+                where: { code: { startsWith: 'MHT_CET' } },
+                orderBy: { id: 'asc' },
                 include: {
-                    chapters: {
-                        orderBy: { name: 'asc' },
+                    subjects: {
+                        orderBy: { sortOrder: 'asc' },
                         include: {
-                            _count: {
-                                select: {
-                                    questions: {
-                                        where: {
-                                            locales: {
-                                                some: {
-                                                    NOT: [
-                                                        { options: { contains: '"text":"Option A"' } },
-                                                        { options: { contains: '"text":"Option B"' } },
-                                                        { options: { contains: '"Option A"' } },
-                                                        { options: { contains: '"Option B"' } },
-                                                        { options: { contains: '"Option 1"' } },
-                                                        { stem: { contains: '…' } },
-                                                        { stem: { endsWith: '...' } },
-                                                        { stem: { endsWith: '..' } },
-                                                    ],
-                                                },
-                                            },
-                                        },
-                                    },
-                                },
+                            chapters: {
+                                orderBy: { name: 'asc' },
                             },
                         },
                     },
+                    papers: {
+                        where: { status: 'PUBLISHED' },
+                        orderBy: { title: 'desc' },
+                        include: { _count: { select: { items: true } } },
+                    },
                 },
-            },
-            papers: {
-                where: { status: 'PUBLISHED' },
-                orderBy: { title: 'desc' },
-                include: { _count: { select: { items: true } } },
-            },
-        },
-    });
-    return {
-        boards: boards.map((board) => ({
-            id: board.id,
-            code: board.code,
-            name: board.name,
-            skin: board.skin,
-            languages: splitLanguages(board.languages),
-            subjects: board.subjects.map((subject) => ({
-                id: subject.id,
-                code: subject.code,
-                name: subject.name,
-                chapters: subject.chapters.map((chapter) => ({
-                    id: chapter.id,
-                    name: chapter.name,
-                    questionCount: chapter._count.questions,
+            }),
+            prisma.examQuestion.groupBy({
+                by: ['chapterId'],
+                where: {
+                    chapterId: { not: null },
+                    board: { code: { startsWith: 'MHT_CET' } },
+                    locales: { some: NOT_PLACEHOLDER_LOCALE },
+                },
+                _count: { _all: true },
+            }),
+        ]);
+
+        const countByChapterId = new Map(
+            chapterCounts.map((row) => [row.chapterId, row._count?._all || 0])
+        );
+
+        const data = {
+            boards: boards.map((board) => ({
+                id: board.id,
+                code: board.code,
+                name: board.name,
+                skin: board.skin,
+                languages: splitLanguages(board.languages),
+                subjects: board.subjects.map((subject) => ({
+                    id: subject.id,
+                    code: subject.code,
+                    name: subject.name,
+                    chapters: subject.chapters.map((chapter) => ({
+                        id: chapter.id,
+                        name: chapter.name,
+                        questionCount: countByChapterId.get(chapter.id) || 0,
+                    })),
+                })),
+                papers: board.papers.map((paper) => ({
+                    id: paper.id,
+                    title: paper.title,
+                    durationSeconds: paper.durationSeconds,
+                    sectionLock: paper.sectionLock,
+                    practiceNote: paper.practiceNote,
+                    questionCount: paper._count.items,
                 })),
             })),
-            papers: board.papers.map((paper) => ({
-                id: paper.id,
-                title: paper.title,
-                durationSeconds: paper.durationSeconds,
-                sectionLock: paper.sectionLock,
-                practiceNote: paper.practiceNote,
-                questionCount: paper._count.items,
-            })),
-        })),
-    };
+        };
+
+        catalogCache = { data, expiresAt: Date.now() + CATALOG_TTL_MS };
+        return data;
+    })().finally(() => {
+        catalogInFlight = null;
+    });
+
+    return catalogInFlight;
 }
 
 async function getProfile(user) {
@@ -869,6 +889,7 @@ async function createQuestion(user, body) {
             locales: { create: prepared },
         },
     });
+    invalidateCatalogCache();
     return { id: question.id };
 }
 

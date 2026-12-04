@@ -23,6 +23,7 @@ import {
 import { motion } from "framer-motion";
 import { useRef } from "react";
 import apiCache from "../../utils/apiCache";
+import { examApi } from "../../exam/examApi";
 import CalendarCard from "./CalendarCard";
 import CompletedSection from "./CompletedSection";
 import ContinueWatching from "./ContinueWatching";
@@ -64,6 +65,14 @@ const DashboardHome = () => {
     };
 
     const [referralCode, setReferralCode] = useState(user?.referralCode || "");
+
+    useEffect(() => {
+        if (!token) return;
+        const timer = setTimeout(() => {
+            examApi.prefetch();
+        }, 1200);
+        return () => clearTimeout(timer);
+    }, [token]);
 
     useEffect(() => {
         if (!token) return;
@@ -294,6 +303,8 @@ const DashboardHome = () => {
                     <div
                         role="button"
                         tabIndex={0}
+                        onMouseEnter={() => examApi.prefetch()}
+                        onTouchStart={() => examApi.prefetch()}
                         onClick={() => navigate('/exam')}
                         className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[170px]"
                     >
@@ -436,6 +447,8 @@ const DashboardHome = () => {
                         <div
                             role="button"
                             tabIndex={0}
+                            onMouseEnter={() => examApi.prefetch()}
+                            onTouchStart={() => examApi.prefetch()}
                             onClick={() => navigate('/exam')}
                             className="bg-[#FFF9F5] dark:bg-gray-800/90 border border-[#FED7AA] dark:border-gray-700/80 rounded-2xl p-2.5 sm:p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all cursor-pointer group select-none min-h-[72px] sm:min-h-[78px]"
                         >

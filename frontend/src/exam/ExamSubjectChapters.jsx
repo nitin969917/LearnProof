@@ -49,8 +49,10 @@ const SUBJECT_STYLES = {
 export default function ExamSubjectChapters() {
     const { subjectId } = useParams();
     const navigate = useNavigate();
-    const [catalog, setCatalog] = useState(null);
-    const [attempts, setAttempts] = useState([]);
+    const cachedCatalog = useMemo(() => examApi.getCachedCatalog(), []);
+    const cachedProgress = useMemo(() => examApi.getCachedProgress(), []);
+    const [catalog, setCatalog] = useState(cachedCatalog);
+    const [attempts, setAttempts] = useState(cachedProgress?.attempts || []);
     const [query, setQuery] = useState('');
     const [pending, setPending] = useState(null);
     const [modalError, setModalError] = useState('');
@@ -65,7 +67,9 @@ export default function ExamSubjectChapters() {
                 setCatalog(data);
             })
             .catch((err) => {
-                if (!cancelled) setError(examError(err));
+                if (!cancelled && !examApi.getCachedCatalog()) {
+                    setError(examError(err));
+                }
             });
 
         examApi.progress()

@@ -62,10 +62,12 @@ export default function ExamHome() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const initialTab = searchParams.get('tab');
-    const [catalog, setCatalog] = useState(null);
-    const [attempts, setAttempts] = useState([]);
-    const [historyLoading, setHistoryLoading] = useState(true);
-    const [boardCode, setBoardCode] = useState('');
+    const cachedCatalog = useMemo(() => examApi.getCachedCatalog(), []);
+    const cachedProgress = useMemo(() => examApi.getCachedProgress(), []);
+    const [catalog, setCatalog] = useState(cachedCatalog);
+    const [attempts, setAttempts] = useState(cachedProgress?.attempts || []);
+    const [historyLoading, setHistoryLoading] = useState(!cachedProgress);
+    const [boardCode, setBoardCode] = useState(cachedCatalog?.boards?.[0]?.code || '');
     const [view, setViewState] = useState(
         initialTab === 'papers' || initialTab === 'history' ? initialTab : 'chapters'
     ); // 'chapters' | 'papers' | 'history'
@@ -147,7 +149,9 @@ export default function ExamHome() {
     useEffect(() => {
         let cancelled = false;
         setError('');
-        setHistoryLoading(true);
+        if (!examApi.getCachedProgress()) {
+            setHistoryLoading(true);
+        }
 
         examApi.catalog()
             .then((data) => {
@@ -155,7 +159,11 @@ export default function ExamHome() {
                 setCatalog(data);
                 setBoardCode((prev) => prev || data.boards[0]?.code || '');
             })
-            .catch((err) => { if (!cancelled) setError(examError(err)); });
+            .catch((err) => {
+                if (!cancelled && !examApi.getCachedCatalog()) {
+                    setError(examError(err));
+                }
+            });
 
         examApi.progress()
             .then((data) => {
