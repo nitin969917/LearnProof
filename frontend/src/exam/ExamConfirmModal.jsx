@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AlertCircle, FileCheck2, LogOut, Send, X } from 'lucide-react';
 
@@ -37,10 +38,10 @@ export default function ExamConfirmModal({
 
     const IconComponent = ICON_MAP[iconKey] || AlertCircle;
 
-    return (
+    const modalTree = (
         <AnimatePresence>
             {isOpen ? (
-                <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+                <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 pt-[max(1rem,var(--sat,0px))] pb-[max(1rem,var(--sab,0px))]">
                     {/* Backdrop */}
                     <motion.div
                         initial={{ opacity: 0 }}
@@ -127,4 +128,9 @@ export default function ExamConfirmModal({
             ) : null}
         </AnimatePresence>
     );
+
+    if (typeof document !== 'undefined') {
+        return createPortal(modalTree, document.body);
+    }
+    return modalTree;
 }

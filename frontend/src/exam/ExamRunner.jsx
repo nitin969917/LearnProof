@@ -208,85 +208,87 @@ export default function ExamRunner() {
 
     return (
         <div className="h-dvh w-screen overflow-hidden flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 select-none">
-            {/* Top Navigation Bar: Clean, dark professional header */}
-            <header className="h-14 sm:h-16 px-3 sm:px-6 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0 shadow-md z-30">
-                {/* Left: Test Details */}
-                <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md bg-orange-500/20 text-orange-400 border border-orange-500/30 shrink-0">
-                        {state.board?.code?.replace('MHT_CET_', '') || 'CET'}
-                    </span>
-                    <div className="min-w-0">
-                        <h1 className="text-xs sm:text-base font-bold text-white truncate leading-tight" title={state.title}>
-                            {state.title}
-                        </h1>
-                        {current.sectionName && (
-                            <p className="hidden sm:block text-[11px] text-slate-400 font-medium truncate">
-                                Section: {current.sectionName}
-                            </p>
-                        )}
-                    </div>
-                </div>
-
-                {/* Center: Real-Time Timer Badge */}
-                <div className="flex items-center justify-center shrink-0">
-                    <div className={`inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full border font-mono font-bold text-xs sm:text-base shadow-inner transition-colors ${
-                        isUnder15Min
-                            ? 'bg-red-950/60 border-red-500/50 text-red-400 animate-pulse'
-                            : 'bg-slate-800/90 border-slate-700 text-amber-400'
-                    }`}>
-                        <Clock size={14} className={`sm:w-4 sm:h-4 ${isUnder15Min ? 'text-red-400' : 'text-amber-400'}`} />
-                        <span className="tracking-wide sm:tracking-wider tabular-nums">{formatClock(remaining)}</span>
-                    </div>
-                </div>
-
-                {/* Right: Tools & Candidate Profile */}
-                <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-                    {/* Questions Palette Toggle (Prominent on Mobile) */}
-                    <button
-                        type="button"
-                        onClick={() => setPaletteOpen((open) => !open)}
-                        className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer border ${
-                            paletteOpen
-                                ? 'bg-orange-500 text-white border-orange-500'
-                                : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
-                        }`}
-                        aria-label="Toggle Question Palette"
-                    >
-                        <Grid size={14} />
-                        <span className="hidden sm:inline">Questions</span>
-                        <span className="tabular-nums">{answeredCount}/{visible.length}</span>
-                    </button>
-
-                    {/* Fullscreen Button */}
-                    <button
-                        type="button"
-                        onClick={() => document.documentElement?.requestFullscreen?.()}
-                        title="Toggle full screen"
-                        className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
-                    >
-                        <Maximize2 size={13} />
-                        <span>Full screen</span>
-                    </button>
-
-                    {/* Leave Test Button */}
-                    <button
-                        type="button"
-                        onClick={() => setLeaveConfirm(true)}
-                        title="Leave this exam attempt"
-                        className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 transition-colors cursor-pointer outline-none focus:outline-none"
-                    >
-                        <LogOut size={14} />
-                        <span className="hidden sm:inline">Leave</span>
-                    </button>
-
-                    {/* Candidate Info */}
-                    <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-slate-800">
-                        <div className="w-8 h-8 rounded-full bg-orange-500 text-white font-black text-xs flex items-center justify-center shrink-0">
-                            {user?.name ? user.name[0].toUpperCase() : 'C'}
-                        </div>
-                        <span className="text-xs font-bold text-slate-200 max-w-[100px] truncate">
-                            {user?.name || 'Candidate'}
+            {/* Top Navigation Bar: Clean dark header respecting iOS/Android safe area inset */}
+            <header className="bg-slate-900 border-b border-slate-800 shrink-0 shadow-md z-30 pt-[var(--sat,0px)]">
+                <div className="h-14 sm:h-16 px-3 sm:px-6 flex items-center justify-between gap-2">
+                    {/* Left: Test Details */}
+                    <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md bg-orange-500/20 text-orange-400 border border-orange-500/30 shrink-0">
+                            {state.board?.code?.replace('MHT_CET_', '') || 'CET'}
                         </span>
+                        <div className="min-w-0">
+                            <h1 className="text-xs sm:text-base font-bold text-white truncate leading-tight" title={state.title}>
+                                {state.title}
+                            </h1>
+                            {current.sectionName && (
+                                <p className="hidden sm:block text-[11px] text-slate-400 font-medium truncate">
+                                    Section: {current.sectionName}
+                                </p>
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Center: Real-Time Timer Badge */}
+                    <div className="flex items-center justify-center shrink-0">
+                        <div className={`inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full border font-mono font-bold text-[11px] sm:text-base shadow-inner transition-colors ${
+                            isUnder15Min
+                                ? 'bg-red-950/60 border-red-500/50 text-red-400 animate-pulse'
+                                : 'bg-slate-800/90 border-slate-700 text-amber-400'
+                        }`}>
+                            <Clock size={13} className={`sm:w-4 sm:h-4 ${isUnder15Min ? 'text-red-400' : 'text-amber-400'}`} />
+                            <span className="tracking-wide sm:tracking-wider tabular-nums">{formatClock(remaining)}</span>
+                        </div>
+                    </div>
+
+                    {/* Right: Tools & Candidate Profile */}
+                    <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+                        {/* Questions Palette Toggle (Prominent on Mobile) */}
+                        <button
+                            type="button"
+                            onClick={() => setPaletteOpen((open) => !open)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer border ${
+                                paletteOpen
+                                    ? 'bg-orange-500 text-white border-orange-500'
+                                    : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+                            }`}
+                            aria-label="Toggle Question Palette"
+                        >
+                            <Grid size={14} />
+                            <span className="hidden sm:inline">Questions</span>
+                            <span className="tabular-nums">{answeredCount}/{visible.length}</span>
+                        </button>
+
+                        {/* Fullscreen Button */}
+                        <button
+                            type="button"
+                            onClick={() => document.documentElement?.requestFullscreen?.()}
+                            title="Toggle full screen"
+                            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
+                        >
+                            <Maximize2 size={13} />
+                            <span>Full screen</span>
+                        </button>
+
+                        {/* Leave Test Button */}
+                        <button
+                            type="button"
+                            onClick={() => setLeaveConfirm(true)}
+                            title="Leave this exam attempt"
+                            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 transition-colors cursor-pointer outline-none focus:outline-none"
+                        >
+                            <LogOut size={14} />
+                            <span className="hidden sm:inline">Leave</span>
+                        </button>
+
+                        {/* Candidate Info */}
+                        <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-slate-800">
+                            <div className="w-8 h-8 rounded-full bg-orange-500 text-white font-black text-xs flex items-center justify-center shrink-0">
+                                {user?.name ? user.name[0].toUpperCase() : 'C'}
+                            </div>
+                            <span className="text-xs font-bold text-slate-200 max-w-[100px] truncate">
+                                {user?.name || 'Candidate'}
+                            </span>
+                        </div>
                     </div>
                 </div>
             </header>
@@ -386,14 +388,14 @@ export default function ExamRunner() {
                                             role="button"
                                             tabIndex={0}
                                             onClick={() => setDraftKey(isSelected ? null : option.key)}
-                                            className={`group relative flex items-center justify-between p-3 sm:p-4 rounded-xl border-2 transition-all cursor-pointer active:scale-[0.99] ${
+                                            className={`group relative flex items-center justify-between gap-3 px-3.5 py-3 sm:p-4 min-h-[54px] rounded-xl border-2 transition-all cursor-pointer active:scale-[0.99] outline-none focus:outline-none ${
                                                 isSelected
                                                     ? 'bg-orange-50/80 dark:bg-orange-950/30 border-orange-500 shadow-xs'
                                                     : 'bg-white dark:bg-slate-850 border-slate-200 dark:border-slate-800 hover:border-orange-300 dark:hover:border-orange-500/50'
                                             }`}
                                         >
                                             <div className="flex items-center gap-3 min-w-0 flex-1">
-                                                <div className={`w-8 h-8 rounded-lg font-black text-xs flex items-center justify-center shrink-0 transition-colors ${
+                                                <div className={`w-8 h-8 rounded-lg font-black text-xs leading-none flex items-center justify-center shrink-0 transition-colors ${
                                                     isSelected
                                                         ? 'bg-orange-500 text-white shadow-xs'
                                                         : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
@@ -401,7 +403,7 @@ export default function ExamRunner() {
                                                     {option.key}
                                                 </div>
 
-                                                <div className="text-[13.5px] sm:text-sm font-semibold text-slate-800 dark:text-slate-100 flex-1 min-w-0 break-words">
+                                                <div className="flex flex-col justify-center gap-1.5 flex-1 min-w-0 text-sm sm:text-[15px] font-medium leading-snug text-slate-800 dark:text-slate-100 break-words">
                                                     {option.image && (
                                                         <img
                                                             src={
@@ -410,16 +412,16 @@ export default function ExamRunner() {
                                                                     : `/media/exam_images/${option.image.split('/').pop()}`
                                                             }
                                                             alt={`Option ${option.key}`}
-                                                            className="max-h-24 object-contain rounded my-1"
+                                                            className="max-h-24 object-contain rounded self-start"
                                                             loading="lazy"
                                                         />
                                                     )}
-                                                    {option.text ? <QuizMathText text={option.text} /> : null}
+                                                    {option.text ? <QuizMathText text={option.text} className="!block leading-snug" /> : null}
                                                 </div>
                                             </div>
 
                                             {/* Radio Circle */}
-                                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-2.5 sm:ml-3 transition-colors ${
+                                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
                                                 isSelected
                                                     ? 'border-orange-500 bg-orange-500'
                                                     : 'border-slate-300 dark:border-slate-600'
@@ -466,7 +468,7 @@ export default function ExamRunner() {
                 )}
 
                 {/* Right: Question Palette Sidebar */}
-                <aside className={`fixed lg:static inset-y-0 right-0 w-[85vw] max-w-xs lg:w-88 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col z-50 transition-transform duration-200 shadow-2xl lg:shadow-none ${
+                <aside className={`fixed lg:static inset-y-0 right-0 w-[85vw] max-w-xs lg:w-88 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col pt-[var(--sat,0px)] pb-[var(--sab,0px)] lg:pt-0 lg:pb-0 z-50 transition-transform duration-200 shadow-2xl lg:shadow-none ${
                     paletteOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'
                 }`}>
                     {/* Palette Header */}
@@ -523,7 +525,7 @@ export default function ExamRunner() {
             </div>
 
             {/* Clean Single-Row Bottom Action Dock (Mobile & Desktop) */}
-            <footer className="px-3 py-2.5 sm:px-6 sm:py-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0 shadow-[0_-4px_16px_rgba(0,0,0,0.04)] z-30">
+            <footer className="px-3 py-2.5 sm:px-6 sm:py-3 pb-[max(0.625rem,calc(var(--sab,0px)+0.5rem))] bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0 shadow-[0_-4px_16px_rgba(0,0,0,0.04)] z-30">
                 <div className="max-w-4xl mx-auto flex items-center justify-between gap-2 sm:gap-3">
                     <button
                         type="button"
