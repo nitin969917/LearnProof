@@ -324,36 +324,49 @@ export default function ExamHistoryList({
                                     ) : null}
                                 </div>
 
-                                <div className="flex items-center gap-2 pt-2 border-t border-gray-100 dark:border-gray-700/60">
+                                <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-gray-100 dark:border-gray-700/60">
                                     {isLive ? (
-                                        <span className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-orange-500 group-hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-colors">
-                                            <Play size={13} />
-                                            <span>Resume Test</span>
-                                        </span>
+                                        <>
+                                            {retakeCfg && onRetake ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        onRetake(retakeCfg);
+                                                    }}
+                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-bold text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-800 dark:hover:text-white transition-colors cursor-pointer outline-none focus:outline-none"
+                                                >
+                                                    <RotateCcw size={12} />
+                                                    <span>Restart</span>
+                                                </button>
+                                            ) : <span />}
+                                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-orange-500 group-hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-colors shrink-0">
+                                                <Play size={12} />
+                                                <span>Resume</span>
+                                            </span>
+                                        </>
                                     ) : (
-                                        <span className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-gray-100 dark:bg-gray-700 group-hover:bg-orange-50 dark:group-hover:bg-gray-600 text-gray-800 dark:text-white group-hover:text-orange-600 dark:group-hover:text-white rounded-xl text-xs font-bold transition-colors">
-                                            <FileText size={13} />
-                                            <span>View Scorecard</span>
-                                        </span>
+                                        <>
+                                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-gray-500 dark:text-gray-400 group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+                                                <FileText size={13} />
+                                                <span>View Scorecard</span>
+                                                <ArrowRight size={12} />
+                                            </span>
+                                            {retakeCfg && onRetake ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        onRetake(retakeCfg);
+                                                    }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 outline-none focus:outline-none"
+                                                >
+                                                    <RotateCcw size={12} />
+                                                    <span>Attempt Again</span>
+                                                </button>
+                                            ) : null}
+                                        </>
                                     )}
-
-                                    {retakeCfg && onRetake ? (
-                                        <button
-                                            type="button"
-                                            onClick={(e) => {
-                                                e.stopPropagation();
-                                                onRetake(retakeCfg);
-                                            }}
-                                            className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer outline-none focus:outline-none ${
-                                                isLive
-                                                    ? 'bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200'
-                                                    : 'bg-orange-500 hover:bg-orange-600 text-white'
-                                            }`}
-                                        >
-                                            <RotateCcw size={13} />
-                                            <span>{isLive ? 'Restart' : 'Attempt Again'}</span>
-                                        </button>
-                                    ) : null}
                                 </div>
                             </div>
                         );
