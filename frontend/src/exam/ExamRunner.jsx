@@ -176,9 +176,9 @@ export default function ExamRunner() {
 
     if (!state || !current) {
         return (
-            <div className="flex flex-col items-center justify-center min-h-screen bg-slate-900 text-white text-center">
+            <div className="flex flex-col items-center justify-center min-h-screen bg-[#fffaf5] dark:bg-slate-900 text-gray-900 dark:text-white text-center">
                 <div className="w-10 h-10 border-4 border-orange-500 border-t-transparent rounded-full animate-spin mb-4" />
-                <p className="text-sm font-bold text-slate-300">Loading examination questions...</p>
+                <p className="text-sm font-bold text-gray-500 dark:text-slate-300">Loading examination questions...</p>
             </div>
         );
     }
@@ -208,20 +208,20 @@ export default function ExamRunner() {
 
     return (
         <div className="h-dvh w-screen overflow-hidden flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 select-none">
-            {/* Top Navigation Bar: Clean dark header respecting iOS/Android safe area inset */}
-            <header className="bg-slate-900 border-b border-slate-800 shrink-0 shadow-md z-30 pt-[var(--sat,0px)]">
+            {/* Top Navigation Bar: Theme-aware header respecting iOS/Android safe area inset */}
+            <header className="bg-white dark:bg-slate-900 border-b border-gray-200/80 dark:border-slate-800 shrink-0 shadow-xs z-30 pt-[var(--sat,0px)] transition-colors duration-200">
                 <div className="h-14 sm:h-16 px-3 sm:px-6 flex items-center justify-between gap-2">
                     {/* Left: Test Details */}
                     <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md bg-orange-500/20 text-orange-400 border border-orange-500/30 shrink-0">
+                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md bg-orange-50 text-orange-600 border border-orange-200/80 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30 shrink-0">
                             {state.board?.code?.replace('MHT_CET_', '') || 'CET'}
                         </span>
                         <div className="min-w-0">
-                            <h1 className="text-xs sm:text-base font-bold text-white truncate leading-tight" title={state.title}>
+                            <h1 className="text-xs sm:text-base font-bold text-gray-900 dark:text-white truncate leading-tight" title={state.title}>
                                 {state.title}
                             </h1>
                             {current.sectionName && (
-                                <p className="hidden sm:block text-[11px] text-slate-400 font-medium truncate">
+                                <p className="hidden sm:block text-[11px] text-gray-400 dark:text-slate-400 font-medium truncate">
                                     Section: {current.sectionName}
                                 </p>
                             )}
@@ -230,12 +230,12 @@ export default function ExamRunner() {
 
                     {/* Center: Real-Time Timer Badge */}
                     <div className="flex items-center justify-center shrink-0">
-                        <div className={`inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full border font-mono font-bold text-[11px] sm:text-base shadow-inner transition-colors ${
+                        <div className={`inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full border font-mono font-bold text-[11px] sm:text-base transition-colors ${
                             isUnder15Min
-                                ? 'bg-red-950/60 border-red-500/50 text-red-400 animate-pulse'
-                                : 'bg-slate-800/90 border-slate-700 text-amber-400'
+                                ? 'bg-red-50 border-red-200 text-red-600 dark:bg-red-950/60 dark:border-red-500/50 dark:text-red-400 animate-pulse'
+                                : 'bg-orange-50/90 border-orange-200/80 text-orange-600 dark:bg-slate-800/90 dark:border-slate-700 dark:text-amber-400'
                         }`}>
-                            <Clock size={13} className={`sm:w-4 sm:h-4 ${isUnder15Min ? 'text-red-400' : 'text-amber-400'}`} />
+                            <Clock size={13} className={`sm:w-4 sm:h-4 ${isUnder15Min ? 'text-red-600 dark:text-red-400' : 'text-orange-500 dark:text-amber-400'}`} />
                             <span className="tracking-wide sm:tracking-wider tabular-nums">{formatClock(remaining)}</span>
                         </div>
                     </div>
@@ -246,10 +246,10 @@ export default function ExamRunner() {
                         <button
                             type="button"
                             onClick={() => setPaletteOpen((open) => !open)}
-                            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer border ${
+                            className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer border outline-none focus:outline-none ${
                                 paletteOpen
                                     ? 'bg-orange-500 text-white border-orange-500'
-                                    : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
+                                    : 'bg-gray-100 hover:bg-gray-200 text-gray-700 border-gray-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700'
                             }`}
                             aria-label="Toggle Question Palette"
                         >
@@ -263,7 +263,7 @@ export default function ExamRunner() {
                             type="button"
                             onClick={() => document.documentElement?.requestFullscreen?.()}
                             title="Toggle full screen"
-                            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors cursor-pointer"
+                            className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-200/80 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-200 dark:border-slate-700 transition-colors cursor-pointer outline-none focus:outline-none"
                         >
                             <Maximize2 size={13} />
                             <span>Full screen</span>
@@ -274,18 +274,18 @@ export default function ExamRunner() {
                             type="button"
                             onClick={() => setLeaveConfirm(true)}
                             title="Leave this exam attempt"
-                            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 transition-colors cursor-pointer outline-none focus:outline-none"
+                            className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold bg-red-50 hover:bg-red-100 text-red-600 border border-red-200/80 dark:bg-red-500/10 dark:hover:bg-red-500/20 dark:text-red-400 dark:border-red-500/30 transition-colors cursor-pointer outline-none focus:outline-none"
                         >
                             <LogOut size={14} />
                             <span className="hidden sm:inline">Leave</span>
                         </button>
 
                         {/* Candidate Info */}
-                        <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-slate-800">
+                        <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-gray-200 dark:border-slate-800">
                             <div className="w-8 h-8 rounded-full bg-orange-500 text-white font-black text-xs flex items-center justify-center shrink-0">
                                 {user?.name ? user.name[0].toUpperCase() : 'C'}
                             </div>
-                            <span className="text-xs font-bold text-slate-200 max-w-[100px] truncate">
+                            <span className="text-xs font-bold text-gray-800 dark:text-slate-200 max-w-[100px] truncate">
                                 {user?.name || 'Candidate'}
                             </span>
                         </div>

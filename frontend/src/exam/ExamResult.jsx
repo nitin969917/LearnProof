@@ -617,16 +617,6 @@ export default function ExamResult() {
                                             )}
                                         </div>
                                     </div>
-
-                                    {/* Solution / Explanation (if available) */}
-                                    {content?.solution ? (
-                                        <div className="p-3 rounded-xl bg-orange-50/50 dark:bg-orange-950/20 border border-orange-100 dark:border-orange-900/40 text-xs sm:text-sm text-gray-700 dark:text-gray-300 space-y-1">
-                                            <div className="text-[10px] font-black uppercase tracking-wider text-orange-600 dark:text-orange-400">
-                                                Solution
-                                            </div>
-                                            <QuizMathText text={content.solution} className="!block leading-relaxed" />
-                                        </div>
-                                    ) : null}
                                 </article>
                             );
                         })}
