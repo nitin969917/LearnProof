@@ -119,9 +119,25 @@ export default function ExamHome() {
     const streamName = isPCB ? 'PCB' : 'PCM';
 
     return (
-        <div className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-28 sm:pb-20 space-y-3.5 sm:space-y-6 select-none">
-            {/* Header: Avoids duplicating mobile TopBar while staying rich on desktop */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3 pb-2 sm:pb-3 border-b border-gray-100 dark:border-gray-800">
+        <div className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-28 sm:pb-20 space-y-3.5 sm:space-y-6 select-none">
+            {/* Stream Header Card: Compact stream selector on mobile, full header on desktop */}
+            <div className="bg-white dark:bg-gray-800/90 lg:bg-transparent lg:dark:bg-transparent rounded-2xl lg:rounded-none border border-orange-100/90 dark:border-gray-800 lg:border-0 lg:border-b lg:border-gray-100 lg:dark:border-gray-800 p-3 sm:px-4 lg:px-0 lg:pt-0 lg:pb-3.5 shadow-xs lg:shadow-none flex items-center justify-between gap-3">
+                {/* Mobile & Tablet Left Label */}
+                <div className="flex lg:hidden items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-950/50 border border-orange-100 dark:border-orange-500/20 flex items-center justify-center text-orange-500 shrink-0">
+                        {isPCB ? <Dna size={18} /> : <Atom size={18} />}
+                    </div>
+                    <div className="min-w-0">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 leading-none">
+                            Exam Stream
+                        </p>
+                        <p className="text-sm font-black text-gray-900 dark:text-white truncate mt-1 leading-tight">
+                            {isPCB ? 'PCB · Biology' : 'PCM · Maths'}
+                        </p>
+                    </div>
+                </div>
+
+                {/* Desktop Left Header */}
                 <div className="hidden lg:flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 flex items-center justify-center text-orange-600 shrink-0">
                         <FileCheck2 size={20} className="text-orange-500" />
@@ -141,8 +157,8 @@ export default function ExamHome() {
                     </div>
                 </div>
 
-                {/* Stream Switcher: Full-width segmented control on mobile, compact pill on desktop */}
-                <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 bg-white dark:bg-gray-800 p-1 rounded-xl border border-gray-200/80 dark:border-gray-700 shadow-xs w-full sm:w-auto">
+                {/* Stream Toggle: Compact dark-slate segmented pill to distinguish from primary tabs */}
+                <div className="inline-flex items-center gap-1 bg-gray-100/90 dark:bg-gray-900 p-1 rounded-xl shrink-0">
                     {(catalog?.boards || []).map((item) => {
                         const code = item.name.replace('MHT-CET ', '').trim();
                         const isActive = item.code === boardCode;
@@ -151,13 +167,16 @@ export default function ExamHome() {
                                 key={item.code}
                                 type="button"
                                 onClick={() => chooseBoard(item.code)}
-                                className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap text-center outline-none focus:outline-none ${
+                                className={`px-3.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap text-center outline-none focus:outline-none ${
                                     isActive
-                                        ? 'bg-orange-500 text-white shadow-xs'
+                                        ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-xs'
                                         : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                                 }`}
                             >
-                                {code} ({code === 'PCM' ? 'Maths' : 'Biology'})
+                                <span className="sm:hidden">{code}</span>
+                                <span className="hidden sm:inline">
+                                    {code} ({code === 'PCM' ? 'Maths' : 'Biology'})
+                                </span>
                             </button>
                         );
                     })}
@@ -184,18 +203,18 @@ export default function ExamHome() {
                 </div>
             ) : !catalog ? null : (
                 <>
-                    {/* Mode Navigation Tabs (Single-line segmented control on mobile) */}
-                    <div className="grid grid-cols-2 sm:inline-flex p-1 bg-white dark:bg-gray-800 rounded-xl border border-gray-200/80 dark:border-gray-700 shadow-xs w-full sm:w-auto gap-1">
+                    {/* Mode Navigation Tabs (Clean underline tabs for clear visual hierarchy) */}
+                    <div className="grid grid-cols-2 sm:flex sm:items-center sm:gap-6 border-b border-gray-200/80 dark:border-gray-800">
                         <button
                             type="button"
                             onClick={() => setView('chapters')}
-                            className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap outline-none focus:outline-none ${
+                            className={`relative flex items-center justify-center sm:justify-start gap-2 px-2 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap border-b-2 -mb-px outline-none focus:outline-none ${
                                 view === 'chapters'
-                                    ? 'bg-orange-500 text-white shadow-xs'
-                                    : 'text-gray-600 dark:text-gray-400 hover:text-orange-500'
+                                    ? 'border-orange-500 text-orange-600 dark:text-orange-400'
+                                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                             }`}
                         >
-                            <BookOpen size={14} className="shrink-0" />
+                            <BookOpen size={15} className="shrink-0" />
                             <span className="sm:hidden">Chapters</span>
                             <span className="hidden sm:inline">Chapter-wise Practice</span>
                         </button>
@@ -203,17 +222,19 @@ export default function ExamHome() {
                         <button
                             type="button"
                             onClick={() => setView('papers')}
-                            className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap outline-none focus:outline-none ${
+                            className={`relative flex items-center justify-center sm:justify-start gap-2 px-2 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap border-b-2 -mb-px outline-none focus:outline-none ${
                                 view === 'papers'
-                                    ? 'bg-orange-500 text-white shadow-xs'
-                                    : 'text-gray-600 dark:text-gray-400 hover:text-orange-500'
+                                    ? 'border-orange-500 text-orange-600 dark:text-orange-400'
+                                    : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                             }`}
                         >
-                            <FileText size={14} className="shrink-0" />
+                            <FileText size={15} className="shrink-0" />
                             <span className="sm:hidden">Mock Papers</span>
                             <span className="hidden sm:inline">Full Shift Mock Papers</span>
                             <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none ${
-                                view === 'papers' ? 'bg-white/25 text-white' : 'bg-orange-100 text-orange-600 dark:bg-gray-700 dark:text-gray-300'
+                                view === 'papers'
+                                    ? 'bg-orange-500 text-white'
+                                    : 'bg-orange-100 text-orange-600 dark:bg-gray-800 dark:text-gray-300'
                             }`}>
                                 {papers.length}
                             </span>
