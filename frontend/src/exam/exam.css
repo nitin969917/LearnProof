@@ -3073,6 +3073,20 @@ html.dark .lp-exam-submit-stats {
         padding: 5px 12px;
     }
 
+    .lp-result-q-card {
+        padding: 16px 14px;
+        border-radius: 16px;
+    }
+
+    .lp-result-q-header {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .lp-result-q-stem {
+        font-size: 14.5px;
+    }
+
     /* Mobile Exam Runner Header */
     .lp-exam-bar {
         display: flex;

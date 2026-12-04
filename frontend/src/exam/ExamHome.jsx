@@ -115,16 +115,16 @@ export default function ExamHome() {
     const streamName = isPCB ? 'PCB' : 'PCM';
 
     return (
-        <div className="w-full max-w-[1360px] mx-auto px-3 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-32 sm:pb-20 space-y-6 select-none">
-            {/* Header: Clean matching other LearnProof pages (like Quiz and MyLearnings) */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-gray-800">
-                <div className="flex items-center gap-3">
+        <div className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-28 sm:pb-20 space-y-3.5 sm:space-y-6 select-none">
+            {/* Header: Avoids duplicating mobile TopBar while staying rich on desktop */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3 pb-2 sm:pb-3 border-b border-gray-100 dark:border-gray-800">
+                <div className="hidden lg:flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 flex items-center justify-center text-orange-600 shrink-0">
                         <FileCheck2 size={20} className="text-orange-500" />
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
-                            <h1 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white tracking-tight">
+                            <h1 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
                                 MHT-CET Exam Center
                             </h1>
                             <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400">
@@ -137,8 +137,8 @@ export default function ExamHome() {
                     </div>
                 </div>
 
-                {/* Stream Switcher: PCM vs PCB */}
-                <div className="flex items-center gap-1 bg-white dark:bg-gray-800 p-1 rounded-xl border border-gray-200/80 dark:border-gray-700 shadow-xs self-start sm:self-auto">
+                {/* Stream Switcher: Full-width segmented control on mobile, compact pill on desktop */}
+                <div className="grid grid-cols-2 sm:inline-flex items-center gap-1 bg-white dark:bg-gray-800 p-1 rounded-xl border border-gray-200/80 dark:border-gray-700 shadow-xs w-full sm:w-auto">
                     {(catalog?.boards || []).map((item) => {
                         const code = item.name.replace('MHT-CET ', '').trim();
                         const isActive = item.code === boardCode;
@@ -147,7 +147,7 @@ export default function ExamHome() {
                                 key={item.code}
                                 type="button"
                                 onClick={() => chooseBoard(item.code)}
-                                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                                className={`px-3 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap text-center ${
                                     isActive
                                         ? 'bg-orange-500 text-white shadow-xs'
                                         : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
@@ -173,46 +173,46 @@ export default function ExamHome() {
                 </div>
             ) : (
                 <>
-                    {/* Mode Navigation Tabs (Chapter Practice vs Full Mock Papers) */}
-                    <div className="flex items-center justify-start gap-2">
-                        <div className="inline-flex p-1 bg-white dark:bg-gray-800 rounded-xl border border-gray-200/80 dark:border-gray-700 shadow-xs">
-                            <button
-                                type="button"
-                                onClick={() => setView('chapters')}
-                                className={`flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                                    view === 'chapters'
-                                        ? 'bg-orange-500 text-white shadow-xs'
-                                        : 'text-gray-600 dark:text-gray-400 hover:text-orange-500'
-                                }`}
-                            >
-                                <BookOpen size={15} />
-                                <span>Chapter-wise Practice</span>
-                            </button>
+                    {/* Mode Navigation Tabs (Single-line segmented control on mobile) */}
+                    <div className="grid grid-cols-2 sm:inline-flex p-1 bg-white dark:bg-gray-800 rounded-xl border border-gray-200/80 dark:border-gray-700 shadow-xs w-full sm:w-auto gap-1">
+                        <button
+                            type="button"
+                            onClick={() => setView('chapters')}
+                            className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                                view === 'chapters'
+                                    ? 'bg-orange-500 text-white shadow-xs'
+                                    : 'text-gray-600 dark:text-gray-400 hover:text-orange-500'
+                            }`}
+                        >
+                            <BookOpen size={14} className="shrink-0" />
+                            <span className="sm:hidden">Chapters</span>
+                            <span className="hidden sm:inline">Chapter-wise Practice</span>
+                        </button>
 
-                            <button
-                                type="button"
-                                onClick={() => setView('papers')}
-                                className={`flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                                    view === 'papers'
-                                        ? 'bg-orange-500 text-white shadow-xs'
-                                        : 'text-gray-600 dark:text-gray-400 hover:text-orange-500'
-                                }`}
-                            >
-                                <FileText size={15} />
-                                <span>Full Shift Mock Papers</span>
-                                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                                    view === 'papers' ? 'bg-white/20 text-white' : 'bg-orange-100 text-orange-600 dark:bg-gray-700 dark:text-gray-300'
-                                }`}>
-                                    {papers.length}
-                                </span>
-                            </button>
-                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setView('papers')}
+                            className={`flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 sm:py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                                view === 'papers'
+                                    ? 'bg-orange-500 text-white shadow-xs'
+                                    : 'text-gray-600 dark:text-gray-400 hover:text-orange-500'
+                            }`}
+                        >
+                            <FileText size={14} className="shrink-0" />
+                            <span className="sm:hidden">Mock Papers</span>
+                            <span className="hidden sm:inline">Full Shift Mock Papers</span>
+                            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none ${
+                                view === 'papers' ? 'bg-white/25 text-white' : 'bg-orange-100 text-orange-600 dark:bg-gray-700 dark:text-gray-300'
+                            }`}>
+                                {papers.length}
+                            </span>
+                        </button>
                     </div>
 
                     {/* ───────────── VIEW 1: CHAPTER-WISE PRACTICE (SUBJECT CARDS) ───────────── */}
                     {view === 'chapters' ? (
-                        <div className="space-y-4">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div className="space-y-3 sm:space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                                 {(board?.subjects || []).map((item) => {
                                     const totalQ = item.chapters.reduce((sum, ch) => sum + (ch.questionCount || 0), 0);
                                     const style = SUBJECT_STYLES[item.code] || SUBJECT_STYLES.PHY;
@@ -224,32 +224,39 @@ export default function ExamHome() {
                                             role="button"
                                             tabIndex={0}
                                             onClick={() => navigate(`/exam/subject/${item.id}`, { state: { boardCode } })}
-                                            className={`group bg-white dark:bg-gray-800 rounded-2xl border ${style.border} hover:border-orange-300 dark:hover:border-orange-500/50 p-5 flex flex-col justify-between shadow-xs hover:shadow-sm transition-colors cursor-pointer select-none`}
+                                            className={`group bg-white dark:bg-gray-800 rounded-2xl border ${style.border} hover:border-orange-300 dark:hover:border-orange-500/50 p-3.5 sm:p-5 flex flex-row sm:flex-col items-center sm:items-stretch justify-between gap-3 shadow-xs hover:shadow-sm transition-colors cursor-pointer select-none active:scale-[0.99]`}
                                         >
-                                            <div>
-                                                <div className="flex items-center justify-between mb-3">
-                                                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${style.iconBox}`}>
+                                            <div className="flex items-center sm:block gap-3.5 min-w-0 flex-1">
+                                                <div className="flex items-center justify-between sm:mb-3 shrink-0">
+                                                    <div className={`w-11 h-11 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center ${style.iconBox}`}>
                                                         <IconComponent size={20} />
                                                     </div>
-                                                    <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${style.badge}`}>
+                                                    <span className={`hidden sm:inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full ${style.badge}`}>
                                                         {item.chapters.length} Chapters
                                                     </span>
                                                 </div>
 
-                                                <h3 className="text-lg font-bold text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
-                                                    {item.name}
-                                                </h3>
-                                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 font-medium">
-                                                    {totalQ.toLocaleString()} Practice Questions
-                                                </p>
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-2">
+                                                        <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors truncate">
+                                                            {item.name}
+                                                        </h3>
+                                                        <span className={`sm:hidden text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${style.badge}`}>
+                                                            {item.chapters.length} Ch
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 sm:mt-1 font-medium">
+                                                        {totalQ.toLocaleString()} Practice Questions
+                                                    </p>
+                                                </div>
                                             </div>
 
-                                            <div className="flex items-center justify-between mt-5 pt-3 border-t border-gray-100 dark:border-gray-700/60">
-                                                <span className="text-xs font-bold text-orange-600 dark:text-orange-400 group-hover:underline">
+                                            <div className="flex items-center justify-between sm:mt-5 sm:pt-3 sm:border-t sm:border-gray-100 sm:dark:border-gray-700/60 shrink-0">
+                                                <span className="hidden sm:inline text-xs font-bold text-orange-600 dark:text-orange-400 group-hover:underline">
                                                     View Chapters
                                                 </span>
-                                                <div className="w-7 h-7 rounded-full bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 flex items-center justify-center group-hover:bg-orange-500 group-hover:text-white transition-colors">
-                                                    <ArrowRight size={14} />
+                                                <div className="w-8 h-8 sm:w-7 sm:h-7 rounded-full bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 flex items-center justify-center group-hover:bg-orange-500 group-hover:text-white transition-colors">
+                                                    <ArrowRight size={15} className="sm:w-3.5 sm:h-3.5" />
                                                 </div>
                                             </div>
                                         </div>
@@ -259,10 +266,10 @@ export default function ExamHome() {
                         </div>
                     ) : (
                         /* ───────────── VIEW 2: FULL SHIFT MOCK PAPERS ───────────── */
-                        <div className="space-y-4">
+                        <div className="space-y-3 sm:space-y-4">
                             {/* Year Filter Chips & Search Bar */}
-                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white dark:bg-gray-800 p-2.5 rounded-xl border border-gray-200/80 dark:border-gray-700 shadow-xs">
-                                <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 custom-scrollbar-thin">
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 bg-white dark:bg-gray-800 p-2.5 rounded-xl border border-gray-200/80 dark:border-gray-700 shadow-xs">
+                                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
                                     {paperYears.map((year) => {
                                         const isSelected = selectedPaperYear === year;
                                         return (
@@ -270,7 +277,7 @@ export default function ExamHome() {
                                                 key={year}
                                                 type="button"
                                                 onClick={() => setSelectedPaperYear(year)}
-                                                className={`px-3 py-1 rounded-lg text-xs font-bold shrink-0 transition-colors cursor-pointer ${
+                                                className={`px-3 py-1.5 sm:py-1 rounded-lg text-xs font-bold shrink-0 transition-colors cursor-pointer ${
                                                     isSelected
                                                         ? 'bg-orange-500 text-white shadow-xs'
                                                         : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700'
@@ -282,14 +289,14 @@ export default function ExamHome() {
                                     })}
                                 </div>
 
-                                <div className="relative min-w-[200px]">
+                                <div className="relative w-full sm:w-64">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
                                     <input
                                         type="text"
-                                        placeholder="Search papers..."
+                                        placeholder="Search shift or date..."
                                         value={paperQuery}
                                         onChange={(e) => setPaperQuery(e.target.value)}
-                                        className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg pl-8 pr-7 py-1 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                                        className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg pl-8 pr-7 py-2 sm:py-1 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-orange-500"
                                     />
                                     {paperQuery && (
                                         <button
@@ -337,10 +344,10 @@ export default function ExamHome() {
                                                         },
                                                     });
                                                 }}
-                                                className="group bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 rounded-2xl p-4 sm:p-5 shadow-xs hover:border-orange-300 dark:hover:border-orange-500/50 hover:shadow-sm transition-colors cursor-pointer flex flex-col justify-between"
+                                                className="group bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 rounded-2xl p-3.5 sm:p-5 shadow-xs hover:border-orange-300 dark:hover:border-orange-500/50 hover:shadow-sm transition-colors cursor-pointer flex flex-col justify-between active:scale-[0.99]"
                                             >
                                                 <div>
-                                                    <div className="flex items-center justify-between gap-2 mb-2">
+                                                    <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-2">
                                                         <span className="text-[10px] font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/50 px-2 py-0.5 rounded-md border border-orange-200/60 dark:border-orange-900/40">
                                                             Official Paper
                                                         </span>
@@ -350,19 +357,18 @@ export default function ExamHome() {
                                                         </div>
                                                     </div>
 
-                                                    <h3 className="text-base font-bold text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+                                                    <h3 className="text-[15px] sm:text-base font-bold text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
                                                         {paper.title}
                                                     </h3>
-
-                                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 font-medium">
-                                                        {paper.questionCount} Questions · 200 Marks
-                                                    </p>
                                                 </div>
 
-                                                <div className="flex items-center justify-end mt-4 pt-3 border-t border-gray-100 dark:border-gray-700/60">
+                                                <div className="flex items-center justify-between mt-3 pt-2.5 sm:mt-4 sm:pt-3 border-t border-gray-100 dark:border-gray-700/60 gap-2">
+                                                    <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                                                        {paper.questionCount} Questions · 200 Marks
+                                                    </p>
                                                     <button
                                                         type="button"
-                                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer"
+                                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0"
                                                     >
                                                         <span>Take Test</span>
                                                         <ArrowRight size={13} />
@@ -378,16 +384,17 @@ export default function ExamHome() {
                 </>
             )}
 
-            {/* Test Start Confirmation Modal */}
+            {/* Test Start Confirmation Modal (Bottom Sheet on Mobile, Centered Card on Desktop) */}
             {pending ? (
                 <div
-                    className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-[100] p-4"
+                    className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4"
                     onClick={() => !busy && setPending(null)}
                 >
                     <div
-                        className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4 border border-gray-200 dark:border-gray-700"
+                        className="bg-white dark:bg-gray-800 rounded-t-3xl sm:rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-6 space-y-4 border-t sm:border border-gray-200 dark:border-gray-700"
                         onClick={(e) => e.stopPropagation()}
                     >
+                        <div className="w-10 h-1 rounded-full bg-gray-200 dark:bg-gray-700 mx-auto sm:hidden -mt-1 mb-2" />
                         <div className="flex items-center justify-between">
                             <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-400">
                                 {pending.body.mode === 'FULL_MOCK' ? 'CET Simulation' : 'Chapter Practice'}
@@ -395,9 +402,9 @@ export default function ExamHome() {
                             <button
                                 type="button"
                                 onClick={() => !busy && setPending(null)}
-                                className="w-7 h-7 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
+                                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
                             >
-                                <X size={14} />
+                                <X size={15} />
                             </button>
                         </div>
 
@@ -438,12 +445,12 @@ export default function ExamHome() {
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-end gap-2 pt-2">
+                        <div className="flex items-center gap-2 pt-2">
                             <button
                                 type="button"
                                 onClick={() => setPending(null)}
                                 disabled={busy}
-                                className="px-3.5 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
+                                className="flex-1 sm:flex-none px-4 py-2.5 sm:py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 bg-gray-100 sm:bg-transparent dark:bg-gray-700/50 sm:dark:bg-transparent hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
                             >
                                 Cancel
                             </button>
@@ -451,7 +458,7 @@ export default function ExamHome() {
                                 type="button"
                                 onClick={begin}
                                 disabled={busy}
-                                className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-orange-500 hover:bg-orange-600 transition-colors cursor-pointer flex items-center gap-1.5"
+                                className="flex-[2] sm:flex-none px-5 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                             >
                                 {busy ? (
                                     <>
@@ -461,7 +468,7 @@ export default function ExamHome() {
                                 ) : (
                                     <>
                                         <span>Start Test</span>
-                                        <ArrowRight size={13} />
+                                        <ArrowRight size={14} />
                                     </>
                                 )}
                             </button>

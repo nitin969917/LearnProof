@@ -143,13 +143,13 @@ export default function ExamSubjectChapters() {
     }
 
     return (
-        <div className="w-full max-w-[1360px] mx-auto px-3 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-32 sm:pb-20 space-y-5 select-none">
+        <div className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-28 sm:pb-20 space-y-3.5 sm:space-y-5 select-none">
             {/* Top Navigation: Clean Back button */}
-            <div className="flex items-center justify-between gap-3 pb-3 border-b border-gray-100 dark:border-gray-800">
+            <div className="flex items-center justify-between gap-3 pb-2.5 sm:pb-3 border-b border-gray-100 dark:border-gray-800">
                 <button
                     type="button"
                     onClick={() => navigate('/exam')}
-                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 hover:text-orange-600 dark:hover:text-orange-400 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 hover:text-orange-600 dark:hover:text-orange-400 transition-colors cursor-pointer"
                 >
                     <ArrowLeft size={15} className="text-orange-500" />
                     <span>Back to Subjects</span>
@@ -163,13 +163,13 @@ export default function ExamSubjectChapters() {
             </div>
 
             {/* Subject Info Row */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl p-4 sm:p-5 border border-gray-200/80 dark:border-gray-700 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3.5">
-                    <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${style.iconBox}`}>
-                        <IconComponent size={22} />
+            <div className="bg-white dark:bg-gray-800 rounded-2xl p-3.5 sm:p-5 border border-gray-200/80 dark:border-gray-700 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                    <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0 ${style.iconBox}`}>
+                        <IconComponent size={20} className="sm:w-[22px] sm:h-[22px]" />
                     </div>
                     <div>
-                        <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">
+                        <h1 className="text-base sm:text-xl font-bold text-gray-900 dark:text-white leading-tight">
                             {subject.name}
                         </h1>
                         <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 font-medium">
@@ -179,14 +179,14 @@ export default function ExamSubjectChapters() {
                 </div>
 
                 {/* Chapter Search Bar */}
-                <div className="relative min-w-[220px]">
+                <div className="relative w-full sm:w-64">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
                     <input
                         type="text"
                         placeholder={`Search ${subject.name} chapters...`}
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
-                        className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl pl-8 pr-7 py-1.5 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                        className="w-full bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl pl-8 pr-7 py-2 sm:py-1.5 text-xs text-gray-900 dark:text-white placeholder-gray-400 focus:outline-none focus:ring-1 focus:ring-orange-500"
                     />
                     {query && (
                         <button
@@ -241,14 +241,14 @@ export default function ExamSubjectChapters() {
                                         },
                                     });
                                 }}
-                                className="group bg-white dark:bg-gray-800 rounded-xl p-3.5 sm:p-4 border border-gray-200/80 dark:border-gray-700 shadow-xs hover:border-orange-300 dark:hover:border-orange-500/50 hover:shadow-xs transition-colors cursor-pointer flex items-center justify-between gap-3"
+                                className="group bg-white dark:bg-gray-800 rounded-xl p-3 sm:p-4 border border-gray-200/80 dark:border-gray-700 shadow-xs hover:border-orange-300 dark:hover:border-orange-500/50 hover:shadow-xs transition-colors cursor-pointer flex items-center justify-between gap-2.5 sm:gap-3 active:scale-[0.99]"
                             >
-                                <div className="flex items-center gap-3 min-w-0">
+                                <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                                     <span className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 text-xs font-bold flex items-center justify-center shrink-0">
                                         {index + 1}
                                     </span>
-                                    <div className="min-w-0">
-                                        <h3 className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors truncate">
+                                    <div className="min-w-0 flex-1">
+                                        <h3 className="text-[13.5px] sm:text-sm font-bold text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors line-clamp-2 leading-snug">
                                             {chapter.name}
                                         </h3>
                                         <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-0.5">
@@ -259,9 +259,10 @@ export default function ExamSubjectChapters() {
 
                                 <button
                                     type="button"
-                                    className="inline-flex items-center gap-1 px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0"
+                                    className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0"
                                 >
-                                    <span>Practice</span>
+                                    <span className="sm:hidden">Start</span>
+                                    <span className="hidden sm:inline">Practice</span>
                                     <ArrowRight size={12} />
                                 </button>
                             </div>
@@ -270,16 +271,17 @@ export default function ExamSubjectChapters() {
                 </div>
             )}
 
-            {/* Test Start Confirmation Modal */}
+            {/* Test Start Confirmation Modal (Bottom Sheet on Mobile, Centered Card on Desktop) */}
             {pending ? (
                 <div
-                    className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center z-[100] p-4"
+                    className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs flex items-end sm:items-center justify-center z-[100] p-0 sm:p-4"
                     onClick={() => !busy && setPending(null)}
                 >
                     <div
-                        className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4 border border-gray-200 dark:border-gray-700"
+                        className="bg-white dark:bg-gray-800 rounded-t-3xl sm:rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:pb-6 space-y-4 border-t sm:border border-gray-200 dark:border-gray-700"
                         onClick={(e) => e.stopPropagation()}
                     >
+                        <div className="w-10 h-1 rounded-full bg-gray-200 dark:bg-gray-700 mx-auto sm:hidden -mt-1 mb-2" />
                         <div className="flex items-center justify-between">
                             <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 text-orange-700 dark:bg-orange-950/60 dark:text-orange-400">
                                 Chapter Practice
@@ -287,9 +289,9 @@ export default function ExamSubjectChapters() {
                             <button
                                 type="button"
                                 onClick={() => !busy && setPending(null)}
-                                className="w-7 h-7 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
+                                className="w-8 h-8 rounded-full bg-gray-100 dark:bg-gray-700 text-gray-500 hover:text-gray-800 flex items-center justify-center cursor-pointer"
                             >
-                                <X size={14} />
+                                <X size={15} />
                             </button>
                         </div>
 
@@ -330,12 +332,12 @@ export default function ExamSubjectChapters() {
                             </div>
                         </div>
 
-                        <div className="flex items-center justify-end gap-2 pt-2">
+                        <div className="flex items-center gap-2 pt-2">
                             <button
                                 type="button"
                                 onClick={() => setPending(null)}
                                 disabled={busy}
-                                className="px-3.5 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
+                                className="flex-1 sm:flex-none px-4 py-2.5 sm:py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 bg-gray-100 sm:bg-transparent dark:bg-gray-700/50 sm:dark:bg-transparent hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
                             >
                                 Cancel
                             </button>
@@ -343,7 +345,7 @@ export default function ExamSubjectChapters() {
                                 type="button"
                                 onClick={begin}
                                 disabled={busy}
-                                className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-orange-500 hover:bg-orange-600 transition-colors cursor-pointer flex items-center gap-1.5"
+                                className="flex-[2] sm:flex-none px-5 py-2.5 sm:py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                             >
                                 {busy ? (
                                     <>
@@ -353,7 +355,7 @@ export default function ExamSubjectChapters() {
                                 ) : (
                                     <>
                                         <span>Start Practice</span>
-                                        <ArrowRight size={13} />
+                                        <ArrowRight size={14} />
                                     </>
                                 )}
                             </button>

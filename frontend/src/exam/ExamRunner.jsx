@@ -10,6 +10,7 @@ import {
     X,
     AlertCircle,
     ArrowRight,
+    ChevronLeft,
     Bookmark,
     RotateCcw,
     Sparkles,
@@ -177,6 +178,8 @@ export default function ExamRunner() {
     }
 
     const content = current.locales?.en || null;
+    const currentIndex = current ? visible.findIndex((question) => question.id === current.id) : 0;
+    const prevQuestion = currentIndex > 0 ? visible[currentIndex - 1] : null;
     const sections = [...new Map(visible.map((question) => [question.sectionName, question])).values()];
     const answeredCount = state.counts?.answered + state.counts?.answeredMarked;
     const isUnder15Min = remaining > 0 && remaining < 15 * 60 * 1000;
@@ -198,20 +201,20 @@ export default function ExamRunner() {
     };
 
     return (
-        <div className="h-screen w-screen overflow-hidden flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 select-none">
+        <div className="h-dvh w-screen overflow-hidden flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 select-none">
             {/* Top Navigation Bar: Clean, dark professional header */}
-            <header className="h-16 px-4 sm:px-6 bg-slate-900 border-b border-slate-800 flex items-center justify-between shrink-0 shadow-md z-30">
+            <header className="h-14 sm:h-16 px-3 sm:px-6 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2 shrink-0 shadow-md z-30">
                 {/* Left: Test Details */}
-                <div className="flex items-center gap-3 min-w-0">
-                    <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-1 rounded-md bg-orange-500/20 text-orange-400 border border-orange-500/30 shrink-0">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md bg-orange-500/20 text-orange-400 border border-orange-500/30 shrink-0">
                         {state.board?.code?.replace('MHT_CET_', '') || 'CET'}
                     </span>
                     <div className="min-w-0">
-                        <h1 className="text-sm sm:text-base font-bold text-white truncate leading-tight" title={state.title}>
+                        <h1 className="text-xs sm:text-base font-bold text-white truncate leading-tight" title={state.title}>
                             {state.title}
                         </h1>
                         {current.sectionName && (
-                            <p className="text-[11px] text-slate-400 font-medium truncate">
+                            <p className="hidden sm:block text-[11px] text-slate-400 font-medium truncate">
                                 Section: {current.sectionName}
                             </p>
                         )}
@@ -219,24 +222,24 @@ export default function ExamRunner() {
                 </div>
 
                 {/* Center: Real-Time Timer Badge */}
-                <div className="flex items-center justify-center">
-                    <div className={`inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full border font-mono font-bold text-sm sm:text-base shadow-inner transition-colors ${
+                <div className="flex items-center justify-center shrink-0">
+                    <div className={`inline-flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1 sm:py-1.5 rounded-full border font-mono font-bold text-xs sm:text-base shadow-inner transition-colors ${
                         isUnder15Min
                             ? 'bg-red-950/60 border-red-500/50 text-red-400 animate-pulse'
                             : 'bg-slate-800/90 border-slate-700 text-amber-400'
                     }`}>
-                        <Clock size={16} className={isUnder15Min ? 'text-red-400' : 'text-amber-400'} />
-                        <span className="tracking-wider">{formatClock(remaining)}</span>
+                        <Clock size={14} className={`sm:w-4 sm:h-4 ${isUnder15Min ? 'text-red-400' : 'text-amber-400'}`} />
+                        <span className="tracking-wide sm:tracking-wider tabular-nums">{formatClock(remaining)}</span>
                     </div>
                 </div>
 
                 {/* Right: Tools & Candidate Profile */}
-                <div className="flex items-center gap-2 sm:gap-3">
+                <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
                     {/* Questions Palette Toggle (Prominent on Mobile) */}
                     <button
                         type="button"
                         onClick={() => setPaletteOpen((open) => !open)}
-                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer border ${
+                        className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer border ${
                             paletteOpen
                                 ? 'bg-orange-500 text-white border-orange-500'
                                 : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700'
@@ -245,7 +248,7 @@ export default function ExamRunner() {
                     >
                         <Grid size={14} />
                         <span className="hidden sm:inline">Questions</span>
-                        <span>({answeredCount}/{visible.length})</span>
+                        <span className="tabular-nums">{answeredCount}/{visible.length}</span>
                     </button>
 
                     {/* Fullscreen Button */}
@@ -270,7 +273,7 @@ export default function ExamRunner() {
                         title="Leave this exam attempt"
                         className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-bold bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/30 transition-colors cursor-pointer"
                     >
-                        <LogOut size={13} />
+                        <LogOut size={14} />
                         <span className="hidden sm:inline">Leave</span>
                     </button>
 
@@ -289,11 +292,11 @@ export default function ExamRunner() {
             {/* Main Center Area: Left/Center Question Pane + Right Palette Pane */}
             <div className="flex-1 min-h-0 flex overflow-hidden relative">
                 {/* Left/Center: Question Arena */}
-                <main className="flex-1 min-w-0 flex flex-col justify-between overflow-y-auto p-4 sm:p-6 bg-slate-100 dark:bg-slate-950">
-                    <div className="max-w-4xl w-full mx-auto space-y-4">
+                <main className="flex-1 min-w-0 flex flex-col justify-between overflow-y-auto p-3 sm:p-6 bg-slate-100 dark:bg-slate-950">
+                    <div className="max-w-4xl w-full mx-auto space-y-3 sm:space-y-4 pb-2">
                         {/* Section Switcher Tabs */}
                         {sections.length > 1 && (
-                            <div className="flex items-center gap-1.5 p-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-x-auto">
+                            <div className="flex items-center gap-1.5 p-1 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs overflow-x-auto no-scrollbar">
                                 {sections.map((section) => {
                                     const isActive = section.sectionName === current.sectionName;
                                     return (
@@ -301,7 +304,7 @@ export default function ExamRunner() {
                                             key={section.sectionName}
                                             type="button"
                                             onClick={() => jump(section.id)}
-                                            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+                                            className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0 ${
                                                 isActive
                                                     ? 'bg-orange-500 text-white shadow-xs'
                                                     : 'text-slate-600 dark:text-slate-400 hover:text-orange-500'
@@ -315,46 +318,49 @@ export default function ExamRunner() {
                         )}
 
                         {notice && (
-                            <div className="flex items-center gap-2 p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300 font-medium">
+                            <div className="flex items-center gap-2 p-2.5 sm:p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl text-xs text-amber-800 dark:text-amber-300 font-medium">
                                 <AlertCircle size={15} className="shrink-0" />
                                 <span>{notice}</span>
                             </div>
                         )}
 
                         {error && (
-                            <div className="flex items-center gap-2 p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-xl text-xs text-red-600 dark:text-red-400 font-medium">
+                            <div className="flex items-center gap-2 p-2.5 sm:p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-xl text-xs text-red-600 dark:text-red-400 font-medium">
                                 <AlertCircle size={15} className="shrink-0" />
                                 <span>{error}</span>
                             </div>
                         )}
 
                         {/* Question Content Card */}
-                        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-5 sm:p-7 space-y-6">
+                        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-4 sm:p-7 space-y-4 sm:space-y-6">
                             {/* Question Meta Header */}
-                            <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-xs sm:text-sm font-black text-orange-600 dark:text-orange-400">
+                            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
+                                <div className="flex items-center gap-1.5 min-w-0">
+                                    <span className="text-xs sm:text-sm font-black text-orange-600 dark:text-orange-400 shrink-0">
                                         Question {current.sortOrder}
                                     </span>
+                                    <span className="text-[11px] font-bold text-slate-400 sm:hidden shrink-0">
+                                        / {visible.length}
+                                    </span>
                                     {current.sectionName && (
-                                        <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">
+                                        <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 truncate">
                                             · {current.sectionName}
                                         </span>
                                     )}
                                 </div>
-                                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800">
+                                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800 shrink-0">
                                     +{current.marks || 1} Mark · No Negative
                                 </span>
                             </div>
 
                             {/* Question Stem Text */}
-                            <div className="text-sm sm:text-base font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
+                            <div className="text-[15px] sm:text-base font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
                                 <QuizMathText text={content?.stem || ''} />
                             </div>
 
                             {/* Stem Image (if any) */}
                             {content?.image && (
-                                <div className="p-3 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-center">
+                                <div className="p-2.5 sm:p-3 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-center">
                                     <img
                                         src={
                                             content.image.startsWith('/') || content.image.startsWith('http')
@@ -362,14 +368,14 @@ export default function ExamRunner() {
                                                 : `/media/exam_images/${content.image.split('/').pop()}`
                                         }
                                         alt={`Question ${current.sortOrder} diagram`}
-                                        className="max-h-72 object-contain rounded-lg"
+                                        className="max-h-64 sm:max-h-72 object-contain rounded-lg"
                                         loading="lazy"
                                     />
                                 </div>
                             )}
 
                             {/* Multiple Choice Options List */}
-                            <div className="space-y-3 pt-2">
+                            <div className="space-y-2.5 sm:space-y-3 pt-1">
                                 {(content?.options || []).map((option) => {
                                     const isSelected = draftKey === option.key;
                                     return (
@@ -378,13 +384,13 @@ export default function ExamRunner() {
                                             role="button"
                                             tabIndex={0}
                                             onClick={() => setDraftKey(isSelected ? null : option.key)}
-                                            className={`group relative flex items-center justify-between p-3.5 sm:p-4 rounded-xl border-2 transition-all cursor-pointer ${
+                                            className={`group relative flex items-center justify-between p-3 sm:p-4 rounded-xl border-2 transition-all cursor-pointer active:scale-[0.99] ${
                                                 isSelected
                                                     ? 'bg-orange-50/80 dark:bg-orange-950/30 border-orange-500 shadow-xs'
                                                     : 'bg-white dark:bg-slate-850 border-slate-200 dark:border-slate-800 hover:border-orange-300 dark:hover:border-orange-500/50'
                                             }`}
                                         >
-                                            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                                            <div className="flex items-center gap-3 min-w-0 flex-1">
                                                 <div className={`w-8 h-8 rounded-lg font-black text-xs flex items-center justify-center shrink-0 transition-colors ${
                                                     isSelected
                                                         ? 'bg-orange-500 text-white shadow-xs'
@@ -393,7 +399,7 @@ export default function ExamRunner() {
                                                     {option.key}
                                                 </div>
 
-                                                <div className="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 flex-1 min-w-0">
+                                                <div className="text-[13.5px] sm:text-sm font-semibold text-slate-800 dark:text-slate-100 flex-1 min-w-0 break-words">
                                                     {option.image && (
                                                         <img
                                                             src={
@@ -411,7 +417,7 @@ export default function ExamRunner() {
                                             </div>
 
                                             {/* Radio Circle */}
-                                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-3 transition-colors ${
+                                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ml-2.5 sm:ml-3 transition-colors ${
                                                 isSelected
                                                     ? 'border-orange-500 bg-orange-500'
                                                     : 'border-slate-300 dark:border-slate-600'
@@ -436,7 +442,7 @@ export default function ExamRunner() {
                 )}
 
                 {/* Right: Question Palette Sidebar */}
-                <aside className={`fixed lg:static top-16 bottom-18 lg:bottom-0 right-0 w-80 lg:w-88 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col z-50 transition-transform duration-200 ${
+                <aside className={`fixed lg:static inset-y-0 right-0 w-[85vw] max-w-xs lg:w-88 bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 flex flex-col z-50 transition-transform duration-200 shadow-2xl lg:shadow-none ${
                     paletteOpen ? 'translate-x-0' : 'translate-x-full lg:translate-x-0'
                 }`}>
                     {/* Palette Header */}
@@ -450,9 +456,10 @@ export default function ExamRunner() {
                         <button
                             type="button"
                             onClick={() => setPaletteOpen(false)}
-                            className="lg:hidden w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
+                            className="lg:hidden w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
+                            aria-label="Close Question Palette"
                         >
-                            <X size={15} />
+                            <X size={16} />
                         </button>
                     </div>
 
@@ -467,7 +474,7 @@ export default function ExamRunner() {
                     </div>
 
                     {/* Question Numbers Grid with Clean High-Contrast Buttons */}
-                    <div className="flex-1 overflow-y-auto p-3.5 custom-scrollbar-thin">
+                    <div className="flex-1 overflow-y-auto p-3.5 pb-6 custom-scrollbar-thin">
                         <div className="grid grid-cols-5 gap-2">
                             {visible.map((question) => {
                                 const isCurrent = question.id === current.id;
@@ -478,7 +485,7 @@ export default function ExamRunner() {
                                         key={question.id}
                                         type="button"
                                         onClick={() => jump(question.id)}
-                                        className={`h-9 rounded-xl font-bold text-xs flex items-center justify-center transition-all cursor-pointer ${statusClass} ${
+                                        className={`h-10 sm:h-9 rounded-xl font-bold text-xs flex items-center justify-center transition-all cursor-pointer ${statusClass} ${
                                             isCurrent ? 'ring-2 ring-orange-500 ring-offset-2 font-black shadow-sm' : ''
                                         }`}
                                     >
@@ -492,46 +499,111 @@ export default function ExamRunner() {
             </div>
 
             {/* Bottom Actions Bar */}
-            <footer className="h-18 px-4 sm:px-6 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 shadow-sm z-30">
-                {/* Left Actions */}
-                <div className="flex items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={() => send('clear')}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer border border-slate-200 dark:border-slate-700"
-                    >
-                        <RotateCcw size={13} />
-                        <span>Clear Response</span>
-                    </button>
+            <footer className="px-3 py-2.5 sm:px-6 sm:py-3 pb-[max(0.625rem,env(safe-area-inset-bottom))] bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0 shadow-[0_-4px_16px_rgba(0,0,0,0.04)] z-30">
+                {/* Mobile 2-Row Thumb-Ergonomic Footer */}
+                <div className="flex flex-col gap-2 sm:hidden">
+                    {/* Secondary Utility Row */}
+                    <div className="grid grid-cols-3 gap-2">
+                        <button
+                            type="button"
+                            onClick={() => send('clear')}
+                            className="h-9 px-2 rounded-xl text-[11px] font-bold text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer active:scale-[0.98]"
+                        >
+                            <RotateCcw size={12} className="shrink-0" />
+                            <span>Clear</span>
+                        </button>
 
-                    <button
-                        type="button"
-                        onClick={() => send('mark_next')}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/40 transition-colors cursor-pointer border border-purple-200/80 dark:border-purple-800"
-                    >
-                        <Bookmark size={13} />
-                        <span>Mark for Review &amp; Next</span>
-                    </button>
+                        <button
+                            type="button"
+                            onClick={() => send('mark_next')}
+                            className="h-9 px-2 rounded-xl text-[11px] font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 border border-purple-200/80 dark:border-purple-800 inline-flex items-center justify-center gap-1 whitespace-nowrap cursor-pointer active:scale-[0.98]"
+                        >
+                            <Bookmark size={12} className="shrink-0" />
+                            <span>Mark &amp; Next</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setConfirm(true)}
+                            className="h-9 px-2 rounded-xl text-[11px] font-bold text-white bg-slate-900 hover:bg-slate-800 dark:bg-slate-700 inline-flex items-center justify-center whitespace-nowrap cursor-pointer active:scale-[0.98]"
+                        >
+                            <span>Submit Test</span>
+                        </button>
+                    </div>
+
+                    {/* Primary Navigation Row */}
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            disabled={!prevQuestion}
+                            onClick={() => prevQuestion && jump(prevQuestion.id)}
+                            className="h-11 px-3.5 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 inline-flex items-center justify-center gap-1 whitespace-nowrap disabled:opacity-40 cursor-pointer active:scale-[0.98]"
+                        >
+                            <ChevronLeft size={16} />
+                            <span>Prev</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => send('save_next')}
+                            className="flex-1 h-11 px-4 rounded-xl text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 shadow-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer active:scale-[0.99]"
+                        >
+                            <span>Save &amp; Next</span>
+                            <ArrowRight size={16} />
+                        </button>
+                    </div>
                 </div>
 
-                {/* Right Actions */}
-                <div className="flex items-center gap-2">
-                    <button
-                        type="button"
-                        onClick={() => send('save_next')}
-                        className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 shadow-sm transition-colors cursor-pointer"
-                    >
-                        <span>Save &amp; Next</span>
-                        <ArrowRight size={14} />
-                    </button>
+                {/* Desktop 1-Row Footer */}
+                <div className="hidden sm:flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => send('clear')}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer border border-slate-200 dark:border-slate-700 whitespace-nowrap"
+                        >
+                            <RotateCcw size={13} />
+                            <span>Clear Response</span>
+                        </button>
 
-                    <button
-                        type="button"
-                        onClick={() => setConfirm(true)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                    >
-                        <span>Submit Test</span>
-                    </button>
+                        <button
+                            type="button"
+                            onClick={() => send('mark_next')}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-purple-700 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 hover:bg-purple-100 dark:hover:bg-purple-900/40 transition-colors cursor-pointer border border-purple-200/80 dark:border-purple-800 whitespace-nowrap"
+                        >
+                            <Bookmark size={13} />
+                            <span>Mark for Review &amp; Next</span>
+                        </button>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            disabled={!prevQuestion}
+                            onClick={() => prevQuestion && jump(prevQuestion.id)}
+                            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                            <ChevronLeft size={14} />
+                            <span>Prev</span>
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => send('save_next')}
+                            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 shadow-sm transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                            <span>Save &amp; Next</span>
+                            <ArrowRight size={14} />
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setConfirm(true)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                            <span>Submit Test</span>
+                        </button>
+                    </div>
                 </div>
             </footer>
 
