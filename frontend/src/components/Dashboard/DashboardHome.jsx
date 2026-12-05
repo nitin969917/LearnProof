@@ -265,23 +265,23 @@ const DashboardHome = () => {
                 {/* 1. HERO SEARCH BANNER */}
                 <DashboardHeroBanner user={user} />
                 {/* 2. SERVICES/FEATURES GRID - DESKTOP VIEW ONLY */}
-                <div className="hidden lg:grid grid-cols-2 xl:grid-cols-4 gap-4">
+                <div className="hidden lg:grid grid-cols-2 2xl:grid-cols-4 gap-4">
                     {/* Learning Hub Card */}
                     <div
                         role="button"
                         tabIndex={0}
                         onClick={() => navigate('/dashboard/library')}
-                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[170px]"
+                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[170px] min-w-0 overflow-hidden"
                     >
-                        <div>
-                            <div className="flex items-center gap-3">
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-3 min-w-0">
                                 <div className="w-10 h-10 rounded-full bg-red-100/70 dark:bg-red-950/40 text-red-500 flex items-center justify-center shrink-0">
                                     <svg viewBox="0 0 24 24" className="w-4.5 h-4.5 text-red-600 fill-red-600 shrink-0" xmlns="http://www.w3.org/2000/svg">
                                         <path d="M23.498 6.163a3.003 3.003 0 0 0-2.11-2.107C19.522 3.5 12 3.5 12 3.5s-7.522 0-9.388.556a3.003 3.003 0 0 0-2.11 2.107C0 8.029 0 12 0 12s0 3.971.502 5.837a3.003 3.003 0 0 0 2.11 2.107C4.478 20.5 12 20.5 12 20.5s7.522 0 9.388-.556a3.003 3.003 0 0 0 2.11-2.107C24 15.971 24 12 24 12s0-3.971-.502-5.837z" />
                                         <polygon points="9.545 15.568 15.818 12 9.545 8.432" fill="white" />
                                     </svg>
                                 </div>
-                                <h3 className="text-base font-bold text-gray-900 dark:text-white leading-tight">
+                                <h3 className="text-[15px] font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words">
                                     Learning Hub
                                 </h3>
                             </div>
@@ -289,8 +289,8 @@ const DashboardHome = () => {
                                 Learn from YouTube videos, study AI notes, and view roadmaps.
                             </p>
                         </div>
-                        <div className="flex items-center justify-between mt-4 pt-2">
-                            <span className="text-xs font-bold text-orange-600 dark:text-orange-400 bg-orange-100/70 dark:bg-orange-950/50 px-3 py-1 rounded-full">
+                        <div className="flex items-center justify-between gap-2 mt-4 pt-2">
+                            <span className="text-[11px] font-bold text-orange-600 dark:text-orange-400 bg-orange-100/70 dark:bg-orange-950/50 px-2.5 py-1 rounded-full whitespace-nowrap truncate">
                                 {playlists.length + videos.length > 0 ? `${playlists.length + videos.length} Courses` : "17 Courses"}
                             </span>
                             <div className="w-8 h-8 rounded-full bg-[#F97316] text-white flex items-center justify-center shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform shrink-0">
@@ -306,14 +306,14 @@ const DashboardHome = () => {
                         onMouseEnter={() => examApi.prefetch()}
                         onTouchStart={() => examApi.prefetch()}
                         onClick={() => navigate('/exam')}
-                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[170px]"
+                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[170px] min-w-0 overflow-hidden"
                     >
-                        <div>
-                            <div className="flex items-center gap-3">
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-3 min-w-0">
                                 <div className="w-10 h-10 rounded-full bg-orange-100/80 dark:bg-orange-950/50 text-orange-600 flex items-center justify-center shrink-0">
                                     <FileCheck2 className="w-5 h-5 text-orange-600" strokeWidth={2.2} />
                                 </div>
-                                <h3 className="text-base font-bold text-gray-900 dark:text-white leading-tight">
+                                <h3 className="text-[15px] font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words">
                                     Competitive Exams
                                 </h3>
                             </div>
@@ -321,8 +321,8 @@ const DashboardHome = () => {
                                 Official shift papers &amp; chapter PYQs for MHT-CET, JEE &amp; NEET.
                             </p>
                         </div>
-                        <div className="flex items-center justify-between mt-4 pt-2">
-                            <span className="text-xs font-bold text-orange-600 dark:text-orange-400 bg-orange-100/70 dark:bg-orange-950/50 px-3 py-1 rounded-full">
+                        <div className="flex items-center justify-between gap-2 mt-4 pt-2">
+                            <span className="text-[11px] font-bold text-orange-600 dark:text-orange-400 bg-orange-100/70 dark:bg-orange-950/50 px-2.5 py-1 rounded-full whitespace-nowrap truncate">
                                 CET · JEE · NEET
                             </span>
                             <div className="w-8 h-8 rounded-full bg-[#F97316] text-white flex items-center justify-center shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform shrink-0">
@@ -336,10 +336,10 @@ const DashboardHome = () => {
                         role="button"
                         tabIndex={0}
                         onClick={() => navigate('/dashboard/live-rooms')}
-                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[170px]"
+                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[170px] min-w-0 overflow-hidden"
                     >
-                        <div>
-                            <div className="flex items-center gap-3">
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-3 min-w-0">
                                 <div className="w-10 h-10 rounded-full bg-blue-100/70 dark:bg-blue-950/40 text-blue-500 flex items-center justify-center shrink-0">
                                     <svg className="w-5 h-5 text-blue-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
                                         <path d="M4.9 19.1C1.2 15.4 1.2 8.6 4.9 4.9" />
@@ -349,7 +349,7 @@ const DashboardHome = () => {
                                         <path d="M19.1 4.9c3.7 3.7 3.7 10.5 0 14.2" />
                                     </svg>
                                 </div>
-                                <h3 className="text-base font-bold text-gray-900 dark:text-white leading-tight">
+                                <h3 className="text-[15px] font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words">
                                     Live Rooms
                                 </h3>
                             </div>
@@ -357,8 +357,8 @@ const DashboardHome = () => {
                                 Join audio/video study rooms and interact with others in real-time.
                             </p>
                         </div>
-                        <div className="flex items-center justify-between mt-4 pt-2">
-                            <span className="text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-100/70 dark:bg-blue-950/50 px-3 py-1 rounded-full">
+                        <div className="flex items-center justify-between gap-2 mt-4 pt-2">
+                            <span className="text-[11px] font-bold text-blue-600 dark:text-blue-400 bg-blue-100/70 dark:bg-blue-950/50 px-2.5 py-1 rounded-full whitespace-nowrap truncate">
                                 Interact
                             </span>
                             <div className="w-8 h-8 rounded-full bg-[#2563EB] text-white flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform shrink-0">
@@ -372,14 +372,14 @@ const DashboardHome = () => {
                         role="button"
                         tabIndex={0}
                         onClick={() => navigate('/dashboard/social')}
-                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[170px]"
+                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[170px] min-w-0 overflow-hidden"
                     >
-                        <div>
-                            <div className="flex items-center gap-3">
+                        <div className="min-w-0">
+                            <div className="flex items-center gap-3 min-w-0">
                                 <div className="w-10 h-10 rounded-full bg-emerald-100/70 dark:bg-emerald-950/40 text-emerald-500 flex items-center justify-center shrink-0">
                                     <Users2 className="w-5 h-5 text-emerald-600" strokeWidth={2.2} />
                                 </div>
-                                <h3 className="text-base font-bold text-gray-900 dark:text-white leading-tight">
+                                <h3 className="text-[15px] font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words">
                                     Social Hub
                                 </h3>
                             </div>
@@ -387,8 +387,8 @@ const DashboardHome = () => {
                                 Interact with study partners, send messages, and share updates.
                             </p>
                         </div>
-                        <div className="flex items-center justify-between mt-4 pt-2">
-                            <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-950/50 px-3 py-1 rounded-full">
+                        <div className="flex items-center justify-between gap-2 mt-4 pt-2">
+                            <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-950/50 px-2.5 py-1 rounded-full whitespace-nowrap truncate">
                                 Connect
                             </span>
                             <div className="w-8 h-8 rounded-full bg-[#059669] text-white flex items-center justify-center shadow-md shadow-emerald-500/20 group-hover:scale-105 transition-transform shrink-0">
@@ -450,14 +450,14 @@ const DashboardHome = () => {
                             onMouseEnter={() => examApi.prefetch()}
                             onTouchStart={() => examApi.prefetch()}
                             onClick={() => navigate('/exam')}
-                            className="bg-[#FFF9F5] dark:bg-gray-800/90 border border-[#FED7AA] dark:border-gray-700/80 rounded-2xl p-2.5 sm:p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all cursor-pointer group select-none min-h-[72px] sm:min-h-[78px]"
+                            className="bg-[#FFF9F5] dark:bg-gray-800/90 border border-[#FED7AA] dark:border-gray-700/80 rounded-2xl p-2.5 sm:p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all cursor-pointer group select-none min-h-[72px] sm:min-h-[78px] min-w-0 overflow-hidden"
                         >
                             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
                                 <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-orange-100 dark:bg-orange-950/40 flex items-center justify-center shrink-0">
                                     <FileCheck2 className="w-5 h-5 text-orange-600" strokeWidth={2.2} />
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                    <h3 className="text-[13.5px] sm:text-[14px] font-bold text-gray-900 dark:text-white leading-tight">
+                                    <h3 className="text-[13px] sm:text-[14px] font-bold text-gray-900 dark:text-white leading-tight break-words">
                                         Competitive Exams
                                     </h3>
                                     <p className="text-[11px] sm:text-xs text-orange-600 dark:text-orange-400 font-semibold leading-snug mt-0.5 line-clamp-1">
