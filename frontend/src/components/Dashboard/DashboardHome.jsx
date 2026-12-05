@@ -8,8 +8,7 @@ import {
     Search,
     BookOpen, 
     GraduationCap, 
-    Video, 
-    Users2,
+    Video,
     Library, 
     Share2, 
     ArrowRight, 
@@ -264,14 +263,14 @@ const DashboardHome = () => {
             <div className="flex-1 min-w-0 space-y-4">
                 {/* 1. HERO SEARCH BANNER */}
                 <DashboardHeroBanner user={user} />
-                {/* 2. SERVICES/FEATURES GRID - DESKTOP VIEW ONLY */}
-                <div className="hidden lg:grid grid-cols-2 2xl:grid-cols-4 gap-4">
+                {/* 2. SERVICES/FEATURES GRID - DESKTOP VIEW ONLY (3 cards in one row) */}
+                <div className="hidden lg:grid grid-cols-3 gap-4">
                     {/* Learning Hub Card */}
                     <div
                         role="button"
                         tabIndex={0}
                         onClick={() => navigate('/dashboard/library')}
-                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[170px] min-w-0 overflow-hidden"
+                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-4 xl:p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[168px] min-w-0 overflow-hidden"
                     >
                         <div className="min-w-0">
                             <div className="flex items-center gap-3 min-w-0">
@@ -281,7 +280,7 @@ const DashboardHome = () => {
                                         <polygon points="9.545 15.568 15.818 12 9.545 8.432" fill="white" />
                                     </svg>
                                 </div>
-                                <h3 className="text-[15px] font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words">
+                                <h3 className="text-[14.5px] xl:text-[15.5px] font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words">
                                     Learning Hub
                                 </h3>
                             </div>
@@ -306,14 +305,14 @@ const DashboardHome = () => {
                         onMouseEnter={() => examApi.prefetch()}
                         onTouchStart={() => examApi.prefetch()}
                         onClick={() => navigate('/exam')}
-                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[170px] min-w-0 overflow-hidden"
+                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-4 xl:p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[168px] min-w-0 overflow-hidden"
                     >
                         <div className="min-w-0">
                             <div className="flex items-center gap-3 min-w-0">
                                 <div className="w-10 h-10 rounded-full bg-orange-100/80 dark:bg-orange-950/50 text-orange-600 flex items-center justify-center shrink-0">
                                     <FileCheck2 className="w-5 h-5 text-orange-600" strokeWidth={2.2} />
                                 </div>
-                                <h3 className="text-[15px] font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words">
+                                <h3 className="text-[14.5px] xl:text-[15.5px] font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words">
                                     Competitive Exams
                                 </h3>
                             </div>
@@ -336,7 +335,7 @@ const DashboardHome = () => {
                         role="button"
                         tabIndex={0}
                         onClick={() => navigate('/dashboard/live-rooms')}
-                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[170px] min-w-0 overflow-hidden"
+                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-4 xl:p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[168px] min-w-0 overflow-hidden"
                     >
                         <div className="min-w-0">
                             <div className="flex items-center gap-3 min-w-0">
@@ -349,7 +348,7 @@ const DashboardHome = () => {
                                         <path d="M19.1 4.9c3.7 3.7 3.7 10.5 0 14.2" />
                                     </svg>
                                 </div>
-                                <h3 className="text-[15px] font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words">
+                                <h3 className="text-[14.5px] xl:text-[15.5px] font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words">
                                     Live Rooms
                                 </h3>
                             </div>
@@ -362,36 +361,6 @@ const DashboardHome = () => {
                                 Interact
                             </span>
                             <div className="w-8 h-8 rounded-full bg-[#2563EB] text-white flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform shrink-0">
-                                <ArrowRight className="w-4 h-4 text-white" strokeWidth={2.5} />
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Social Hub Card */}
-                    <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => navigate('/dashboard/social')}
-                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[170px] min-w-0 overflow-hidden"
-                    >
-                        <div className="min-w-0">
-                            <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-10 h-10 rounded-full bg-emerald-100/70 dark:bg-emerald-950/40 text-emerald-500 flex items-center justify-center shrink-0">
-                                    <Users2 className="w-5 h-5 text-emerald-600" strokeWidth={2.2} />
-                                </div>
-                                <h3 className="text-[15px] font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words">
-                                    Social Hub
-                                </h3>
-                            </div>
-                            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mt-3 leading-relaxed line-clamp-2">
-                                Interact with study partners, send messages, and share updates.
-                            </p>
-                        </div>
-                        <div className="flex items-center justify-between gap-2 mt-4 pt-2">
-                            <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-100/70 dark:bg-emerald-950/50 px-2.5 py-1 rounded-full whitespace-nowrap truncate">
-                                Connect
-                            </span>
-                            <div className="w-8 h-8 rounded-full bg-[#059669] text-white flex items-center justify-center shadow-md shadow-emerald-500/20 group-hover:scale-105 transition-transform shrink-0">
                                 <ArrowRight className="w-4 h-4 text-white" strokeWidth={2.5} />
                             </div>
                         </div>
@@ -416,113 +385,96 @@ const DashboardHome = () => {
                         </button>
                     </div>
 
-                    {/* 2-Column Grid Side-by-Side (4 cards) */}
-                    <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-                        {/* Learning Hub Card */}
-                        <div
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => navigate('/dashboard/library')}
-                            className="bg-[#FFFDFB] dark:bg-gray-800/90 border border-[#FDE8D7] dark:border-gray-700/80 rounded-2xl p-2.5 sm:p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all cursor-pointer group select-none min-h-[72px] sm:min-h-[78px]"
-                        >
-                            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
-                                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#FFF2E8] dark:bg-orange-950/40 flex items-center justify-center shrink-0">
-                                    <GraduationCap className="w-5 h-5 text-[#F97316]" strokeWidth={2.2} />
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                    <h3 className="text-[13.5px] sm:text-[14px] font-bold text-gray-900 dark:text-white leading-tight">
-                                        Learning Hub
-                                    </h3>
-                                    <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium leading-snug mt-0.5 line-clamp-1">
-                                        Courses &amp; notes
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="w-7 h-7 rounded-full bg-[#F97316] text-white flex items-center justify-center shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform shrink-0 ml-1.5">
-                                <ArrowRight className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
-                            </div>
-                        </div>
-
-                        {/* MHT-CET Exams Card */}
+                    {/* Row 1: Dedicated Competitive Exams Card + Row 2: Learning Hub & Live Rooms */}
+                    <div className="space-y-2.5 sm:space-y-3">
+                        {/* Competitive Exams Featured Row */}
                         <div
                             role="button"
                             tabIndex={0}
                             onMouseEnter={() => examApi.prefetch()}
                             onTouchStart={() => examApi.prefetch()}
                             onClick={() => navigate('/exam')}
-                            className="bg-[#FFF9F5] dark:bg-gray-800/90 border border-[#FED7AA] dark:border-gray-700/80 rounded-2xl p-2.5 sm:p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all cursor-pointer group select-none min-h-[72px] sm:min-h-[78px] min-w-0 overflow-hidden"
+                            className="bg-gradient-to-r from-[#FFF7ED] to-[#FFFDFB] dark:from-gray-800 dark:to-gray-800/95 border border-[#FED7AA] dark:border-orange-900/40 rounded-2xl p-3 sm:p-3.5 flex items-center justify-between gap-2 shadow-sm hover:shadow-md transition-all cursor-pointer group select-none min-w-0 overflow-hidden"
                         >
-                            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
-                                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-orange-100 dark:bg-orange-950/40 flex items-center justify-center shrink-0">
+                            <div className="flex items-center gap-3 min-w-0 flex-1">
+                                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-orange-100 dark:bg-orange-950/50 flex items-center justify-center shrink-0">
                                     <FileCheck2 className="w-5 h-5 text-orange-600" strokeWidth={2.2} />
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                    <h3 className="text-[13px] sm:text-[14px] font-bold text-gray-900 dark:text-white leading-tight break-words">
-                                        Competitive Exams
-                                    </h3>
-                                    <p className="text-[11px] sm:text-xs text-orange-600 dark:text-orange-400 font-semibold leading-snug mt-0.5 line-clamp-1">
-                                        CET · JEE · NEET PYQs
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <h3 className="text-[14.5px] sm:text-[15.5px] font-bold text-gray-900 dark:text-white leading-tight truncate">
+                                            Competitive Exams
+                                        </h3>
+                                        <span className="text-[10px] font-bold text-orange-700 dark:text-orange-300 bg-orange-100/90 dark:bg-orange-950/70 px-2 py-0.5 rounded-full shrink-0">
+                                            CET · JEE · NEET
+                                        </span>
+                                    </div>
+                                    <p className="text-[11.5px] sm:text-xs text-gray-600 dark:text-gray-300 font-medium leading-snug mt-0.5 truncate">
+                                        Official shift papers &amp; chapter PYQs
                                     </p>
                                 </div>
                             </div>
-                            <div className="w-7 h-7 rounded-full bg-[#F97316] text-white flex items-center justify-center shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform shrink-0 ml-1.5">
-                                <ArrowRight className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
+                            <div className="w-8 h-8 rounded-full bg-[#F97316] text-white flex items-center justify-center shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform shrink-0">
+                                <ArrowRight className="w-4 h-4 text-white" strokeWidth={2.5} />
                             </div>
                         </div>
 
-                        {/* Live Rooms Card */}
-                        <div
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => navigate('/dashboard/live-rooms')}
-                            className="bg-[#F0F7FF] dark:bg-gray-800/90 border border-[#DBEAFE] dark:border-gray-700/80 rounded-2xl p-2.5 sm:p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all cursor-pointer group select-none min-h-[72px] sm:min-h-[78px]"
-                        >
-                            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
-                                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#E1EFFF] dark:bg-blue-950/40 flex items-center justify-center shrink-0">
-                                    <svg className="w-5 h-5 text-[#2563EB]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
-                                        <path d="M4.9 19.1C1.2 15.4 1.2 8.6 4.9 4.9" />
-                                        <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.4" />
-                                        <circle cx="12" cy="12" r="2.2" fill="currentColor" />
-                                        <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.4" />
-                                        <path d="M19.1 4.9c3.7 3.7 3.7 10.5 0 14.2" />
-                                    </svg>
+                        {/* Row 2: Learning Hub & Live Rooms Side-by-Side */}
+                        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
+                            {/* Learning Hub Card */}
+                            <div
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => navigate('/dashboard/library')}
+                                className="bg-[#FFFDFB] dark:bg-gray-800/90 border border-[#FDE8D7] dark:border-gray-700/80 rounded-2xl p-2.5 sm:p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all cursor-pointer group select-none min-h-[70px] sm:min-h-[76px] min-w-0 overflow-hidden"
+                            >
+                                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+                                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#FFF2E8] dark:bg-orange-950/40 flex items-center justify-center shrink-0">
+                                        <GraduationCap className="w-5 h-5 text-[#F97316]" strokeWidth={2.2} />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <h3 className="text-[13.5px] sm:text-[14px] font-bold text-gray-900 dark:text-white leading-tight truncate">
+                                            Learning Hub
+                                        </h3>
+                                        <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium leading-snug mt-0.5 truncate">
+                                            Courses &amp; notes
+                                        </p>
+                                    </div>
                                 </div>
-                                <div className="min-w-0 flex-1">
-                                    <h3 className="text-[13.5px] sm:text-[14px] font-bold text-gray-900 dark:text-white leading-tight">
-                                        Live Rooms
-                                    </h3>
-                                    <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium leading-snug mt-0.5 line-clamp-1">
-                                        Audio &amp; video study
-                                    </p>
+                                <div className="w-7 h-7 rounded-full bg-[#F97316] text-white flex items-center justify-center shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform shrink-0 ml-1.5">
+                                    <ArrowRight className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
                                 </div>
                             </div>
-                            <div className="w-7 h-7 rounded-full bg-[#2563EB] text-white flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform shrink-0 ml-1.5">
-                                <ArrowRight className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
-                            </div>
-                        </div>
 
-                        {/* Social Hub Card */}
-                        <div
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => navigate('/dashboard/social')}
-                            className="bg-[#F0FDF4] dark:bg-gray-800/90 border border-[#DCFCE7] dark:border-gray-700/80 rounded-2xl p-2.5 sm:p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all cursor-pointer group select-none min-h-[72px] sm:min-h-[78px]"
-                        >
-                            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
-                                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-100 dark:bg-emerald-950/40 flex items-center justify-center shrink-0">
-                                    <Users2 className="w-5 h-5 text-emerald-600" strokeWidth={2.2} />
+                            {/* Live Rooms Card */}
+                            <div
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => navigate('/dashboard/live-rooms')}
+                                className="bg-[#F0F7FF] dark:bg-gray-800/90 border border-[#DBEAFE] dark:border-gray-700/80 rounded-2xl p-2.5 sm:p-3 flex items-center justify-between shadow-sm hover:shadow-md transition-all cursor-pointer group select-none min-h-[70px] sm:min-h-[76px] min-w-0 overflow-hidden"
+                            >
+                                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+                                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#E1EFFF] dark:bg-blue-950/40 flex items-center justify-center shrink-0">
+                                        <svg className="w-5 h-5 text-[#2563EB]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+                                            <path d="M4.9 19.1C1.2 15.4 1.2 8.6 4.9 4.9" />
+                                            <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.4" />
+                                            <circle cx="12" cy="12" r="2.2" fill="currentColor" />
+                                            <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.4" />
+                                            <path d="M19.1 4.9c3.7 3.7 3.7 10.5 0 14.2" />
+                                        </svg>
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <h3 className="text-[13.5px] sm:text-[14px] font-bold text-gray-900 dark:text-white leading-tight truncate">
+                                            Live Rooms
+                                        </h3>
+                                        <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium leading-snug mt-0.5 truncate">
+                                            Audio &amp; video
+                                        </p>
+                                    </div>
                                 </div>
-                                <div className="min-w-0 flex-1">
-                                    <h3 className="text-[13.5px] sm:text-[14px] font-bold text-gray-900 dark:text-white leading-tight">
-                                        Social Hub
-                                    </h3>
-                                    <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium leading-snug mt-0.5 line-clamp-1">
-                                        Connect with peers
-                                    </p>
+                                <div className="w-7 h-7 rounded-full bg-[#2563EB] text-white flex items-center justify-center shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform shrink-0 ml-1.5">
+                                    <ArrowRight className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
                                 </div>
-                            </div>
-                            <div className="w-7 h-7 rounded-full bg-[#059669] text-white flex items-center justify-center shadow-md shadow-emerald-500/20 group-hover:scale-105 transition-transform shrink-0 ml-1.5">
-                                <ArrowRight className="w-3.5 h-3.5 text-white" strokeWidth={2.5} />
                             </div>
                         </div>
                     </div>
