@@ -1776,8 +1776,7 @@ const analyzeExamAttempt = async ({
             : `- Q${r.sortOrder} [${r.chapter || r.section || 'General'}] "${String(r.stem || '').slice(0, 180)}"`
     )).join('\n');
 
-    const prompt = `You are a senior JEE / NEET / MHT-CET academic performance mentor on LearnProof.
-Analyze this student's completed test performance and generate a practical, encouraging, ultra-specific study diagnosis.
+    const prompt = `You are a supportive JEE / NEET / MHT-CET study mentor on LearnProof talking directly to the student in 2nd person ("You", "Your").
 
 === TEST TELEMETRY ===
 Exam: ${boardName || 'Competitive Exam'}
@@ -1794,31 +1793,36 @@ ${wrongSamples.length ? `=== INCORRECT QUESTIONS SAMPLE ===\n${formatList(wrongS
 ${skippedSamples.length ? `=== SKIPPED QUESTIONS SAMPLE ===\n${formatList(skippedSamples, false)}\n` : ''}
 ${correctSamples.length ? `=== CORRECT QUESTIONS SAMPLE ===\n${formatList(correctSamples, false)}\n` : ''}
 
+STRICT WRITING RULES:
+- ALWAYS address the user directly as "You" / "Your". NEVER write "The student" or talk in 3rd person.
+- Keep every sentence concise, clear, and practical (max ~15-18 words per line).
+- NEVER write sarcastic or discouraging phrases (e.g., never say "perfect score of 0" or "lack of engagement").
+- If Correct === 0, return "strongAreas": [] (empty array, do not invent filler like "no strength identified").
+
 Return ONLY a valid JSON object matching this exact schema:
 {
-  "verdictHeadline": "Crisp 1-sentence diagnosis referencing exact score/accuracy/behavior",
-  "behaviorTag": "One of: Guessing Trap | Needs Revision | Speed Alert | Strong Grip | High Potential",
-  "behaviorSummary": "1-2 short sentences diagnosing time management, negative marks, and attempt strategy.",
+  "verdictHeadline": "Clear, encouraging 1-sentence summary directly addressing You (no 3rd person)",
+  "behaviorTag": "One of: Guessing Trap | Needs Revision | Speed Alert | Strong Grip | Unattempted",
+  "behaviorSummary": "1 concise sentence on your accuracy, pacing, or what to tackle first.",
   "weakTopics": [
     {
-      "topic": "Specific subtopic/chapter from their mistakes or skipped questions (2-6 words)",
+      "topic": "Specific subtopic/chapter to focus on (2-5 words)",
       "severity": "critical or moderate",
-      "issue": "Exact conceptual trap or mistake seen in those questions (1 sentence)",
-      "keyFormula": "Key formula or rule to memorize in clean LaTeX ($...$) or plain text",
-      "tip": "Concrete 1-sentence study action"
+      "issue": "1 short, direct sentence telling you what concept or trap to revise.",
+      "keyFormula": "Optional key formula/fact in clean LaTeX ($...$) or plain text, or empty string if conceptual"
     }
   ],
   "strongAreas": [
-    "1-2 short bullet strings noting what they handled well or mastered"
+    "Optional 1-2 short positive points ONLY when Correct > 0, else []"
   ],
   "studyPlan": [
     {
-      "step": "Step title (3-6 words)",
-      "detail": "Specific 1-sentence action referencing chapters/concepts from this test"
+      "step": "Short step title (2-5 words)",
+      "detail": "1 direct actionable sentence telling you what to revise or practice next"
     }
   ]
 }
-Keep weakTopics to 2-4 high-impact items (or 0-1 mastery challenge if wrongCount === 0), and studyPlan to exactly 3 concrete steps.`;
+Keep weakTopics to at most 3 high-impact items, and studyPlan to exactly 3 concise steps.`;
 
     const chain = [
         { type: 'gemini', model: MODELS.GEMINI_FLASH },
