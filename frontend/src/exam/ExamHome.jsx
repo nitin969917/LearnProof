@@ -626,35 +626,6 @@ export default function ExamHome() {
                                 </p>
                             </div>
                         </div>
-
-                        {/* Desktop Quick Exam Switcher Pills */}
-                        <div className="hidden lg:inline-flex items-center gap-1 bg-gray-100/90 dark:bg-gray-900 p-1 rounded-xl overflow-x-auto no-scrollbar max-w-full">
-                            {(catalog?.boards || []).map((item) => {
-                                const meta = getBoardMeta(item);
-                                const isActive = item.code === (board?.code || boardCode);
-                                return (
-                                    <button
-                                        key={item.code}
-                                        type="button"
-                                        onClick={() => chooseBoard(item.code)}
-                                        className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap text-center shrink-0 outline-none focus:outline-none ${
-                                            isActive
-                                                ? 'text-white dark:text-gray-900'
-                                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                                        }`}
-                                    >
-                                        {isActive && (
-                                            <motion.div
-                                                layoutId="examStreamPill"
-                                                className="absolute inset-0 bg-gray-900 dark:bg-white rounded-lg shadow-xs -z-10"
-                                                transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                                            />
-                                        )}
-                                        <span>{meta.desktopLabel}</span>
-                                    </button>
-                                );
-                            })}
-                        </div>
                     </div>
                     {/* Mode Navigation Tabs (Chapters | Mock Papers | History) */}
                     <div className="grid grid-cols-3 sm:flex sm:items-center sm:gap-6 border-b border-gray-200/80 dark:border-gray-800">

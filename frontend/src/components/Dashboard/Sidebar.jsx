@@ -15,7 +15,7 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
     const navigate = useNavigate();
     const location = useLocation();
     const [isDarkMode, setIsDarkMode] = useState(false);
-    const [examsMenuOpen, setExamsMenuOpen] = useState(() => location.pathname.startsWith('/exam'));
+    const [examsMenuOpen, setExamsMenuOpen] = useState(false);
     const totalUnreadCount = useSocialMessageStore((state) => state.totalUnreadCount);
     const pendingFriendCount = useSocialFeedStore((state) => state.pendingFriendCount);
     const socialUser = useSocialFeedStore((state) => state.socialUser);
@@ -24,12 +24,6 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
     const currentExamBoard = location.pathname.startsWith('/exam')
         ? new URLSearchParams(location.search).get('board') || ''
         : '';
-
-    useEffect(() => {
-        if (location.pathname.startsWith('/exam')) {
-            setExamsMenuOpen(true);
-        }
-    }, [location.pathname]);
 
     // Initialize dark mode from localStorage or system preference
     useEffect(() => {
@@ -184,8 +178,12 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                                                     onMouseEnter={item.path === '/exam' ? () => examApi.prefetch() : undefined}
                                                     onTouchStart={item.path === '/exam' ? () => examApi.prefetch() : undefined}
                                                     onClick={() => {
-                                                        if (item.subItems) setExamsMenuOpen(true);
-                                                        if (onClose) onClose();
+                                                        if (item.subItems) {
+                                                            setExamsMenuOpen((prev) =>
+                                                                location.pathname.startsWith('/exam') && !currentExamBoard ? !prev : true
+                                                            );
+                                                        }
+                                                        if (onClose && !item.subItems) onClose();
                                                     }}
                                                     className={({ isActive }) =>
                                                         `group relative flex-1 flex ${

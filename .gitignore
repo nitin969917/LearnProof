@@ -52,6 +52,7 @@ Thumbs.db
 **/media/video_notes/
 **/media/certificates/
 **/media/workspaces/
+nodejs/media/exam_images/ex_*.webp
 *.pdf
 
 # Synapse Local

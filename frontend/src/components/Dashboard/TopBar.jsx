@@ -59,19 +59,6 @@ const TopBar = ({ onMenuClick }) => {
         { name: 'Chats', icon: MessageCircle, path: '/dashboard/social/chats', badge: totalUnreadCount > 0 ? totalUnreadCount : null },
     ];
 
-    const examSubTabs = [
-        { code: '', name: 'All Exams', path: '/exam' },
-        { code: 'MHT_CET_PCM', name: 'CET PCM', path: '/exam?board=MHT_CET_PCM' },
-        { code: 'MHT_CET_PCB', name: 'CET PCB', path: '/exam?board=MHT_CET_PCB' },
-        { code: 'JEE_MAIN', name: 'JEE Main', path: '/exam?board=JEE_MAIN' },
-        { code: 'JEE_ADV', name: 'JEE Adv', path: '/exam?board=JEE_ADV' },
-        { code: 'NEET', name: 'NEET (UG)', path: '/exam?board=NEET' },
-    ];
-
-    const currentExamBoard = isExamPortal
-        ? (new URLSearchParams(location.search).get('board') || '')
-        : '';
-
     const checkSocialSubActive = (path) => {
         const p = location.pathname;
         const s = location.search;
@@ -256,36 +243,6 @@ const TopBar = ({ onMenuClick }) => {
                                 {isActive && (
                                     <motion.div
                                         layoutId="socialActiveSubTabIndicator"
-                                        className="absolute bottom-0 left-0 right-0 h-0.5 bg-orange-500 rounded-full"
-                                        transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                                    />
-                                )}
-                            </button>
-                        );
-                    })}
-                </div>
-            )}
-
-            {/* Competitive Exams Subsections Bar (Mobile Only: lg:hidden) */}
-            {isExamPortal && (
-                <div className="border-t border-orange-100/60 dark:border-gray-700/60 bg-white/95 dark:bg-gray-800/95 backdrop-blur-md w-full flex items-center gap-3 px-3 sm:px-6 h-11 sm:h-12 shrink-0 lg:hidden overflow-x-auto no-scrollbar select-none">
-                    {examSubTabs.map((tab) => {
-                        const isActive = location.pathname === '/exam' && currentExamBoard === tab.code;
-                        return (
-                            <button
-                                key={tab.name}
-                                type="button"
-                                onClick={() => navigate(tab.path)}
-                                className={`relative flex items-center justify-center py-2.5 px-1.5 text-xs font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer touch-manipulation outline-none active:scale-95 ${
-                                    isActive
-                                        ? 'text-orange-600 dark:text-orange-400 font-extrabold'
-                                        : 'text-gray-500 dark:text-gray-400'
-                                }`}
-                            >
-                                <span>{tab.name}</span>
-                                {isActive && (
-                                    <motion.div
-                                        layoutId="examTopBarSubTabIndicator"
                                         className="absolute bottom-0 left-0 right-0 h-0.5 bg-orange-500 rounded-full"
                                         transition={{ type: "spring", stiffness: 400, damping: 30 }}
                                     />
