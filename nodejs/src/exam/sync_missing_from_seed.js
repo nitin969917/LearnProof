@@ -122,6 +122,54 @@ async function syncMissingFromSeed() {
         insertedLocales += res.count || 0;
     }
 
+    // 3b. Sync formatting/LaTeX updates on PDF Biology imports and repaired seed entries
+    const seedByKey = new Map(payload.questions.map((q) => [q.sourceKey, q]));
+    const managedPrefixes = ['cet-pcb-pdf-'];
+    const repairedKeys = new Set(['cet-pcb-eg-mfr46luh', 'cet-pcb-eg-mfr481rq']);
+    const existingManaged = await prisma.examQuestion.findMany({
+        where: {
+            OR: [
+                ...managedPrefixes.map((p) => ({ sourceKey: { startsWith: p } })),
+                { sourceKey: { in: Array.from(repairedKeys) } },
+            ],
+        },
+        include: { locales: { where: { lang: 'en' } } },
+    });
+    let updatedLocales = 0;
+    for (const row of existingManaged) {
+        const dbLoc = row.locales[0];
+        if (!dbLoc) continue;
+        const seedItem = seedByKey.get(row.sourceKey);
+        if (!seedItem) {
+            // Non-destructively hide removed diagram-only PDF items via NOT_PLACEHOLDER_LOCALE
+            if (!dbLoc.stem.includes('[See Image]')) {
+                await prisma.examQuestionLocale.update({
+                    where: { id: dbLoc.id },
+                    data: { stem: `[See Image] ${dbLoc.stem}` },
+                });
+                updatedLocales++;
+            }
+            continue;
+        }
+        const seedLoc = (seedItem.locales || [])[0];
+        if (!seedLoc) continue;
+        if (
+            dbLoc.stem !== seedLoc.stem ||
+            dbLoc.options !== seedLoc.options ||
+            (dbLoc.solution || null) !== (seedLoc.solution || null)
+        ) {
+            await prisma.examQuestionLocale.update({
+                where: { id: dbLoc.id },
+                data: {
+                    stem: seedLoc.stem,
+                    options: seedLoc.options,
+                    solution: seedLoc.solution || null,
+                },
+            });
+            updatedLocales++;
+        }
+    }
+
     // 4. Additively restore missing paper items without touching existing paper structures or attempts
     const existingPapers = await prisma.examPaper.findMany({
         include: { sections: true },
@@ -215,9 +263,9 @@ async function syncMissingFromSeed() {
     }
 
     console.log(
-        `Additive sync complete: +${insertedQuestions} questions, +${insertedLocales} locales, +${insertedPaperItems} paper items.`
+        `Additive sync complete: +${insertedQuestions} questions, +${insertedLocales} locales, ~${updatedLocales} updated locales, +${insertedPaperItems} paper items.`
     );
-    return { insertedQuestions, insertedLocales, insertedPaperItems };
+    return { insertedQuestions, insertedLocales, updatedLocales, insertedPaperItems };
 }
 
 if (require.main === module) {

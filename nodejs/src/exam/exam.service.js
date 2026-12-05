@@ -26,6 +26,8 @@ const NOT_PLACEHOLDER_LOCALE = {
         { options: { contains: '"Option B"' } },
         { options: { contains: '"Option 1"' } },
         { stem: { contains: '…' } },
+        { stem: { contains: '[See Image]' } },
+        { stem: { contains: '\ufffc' } },
         { stem: { endsWith: '...' } },
         { stem: { endsWith: '..' } },
     ],
