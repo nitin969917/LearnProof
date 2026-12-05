@@ -72,10 +72,10 @@ export default function ExamWeakTopicsCard({ boardCode, boardName }) {
                         <Target size={16} />
                     </div>
                     <div className="min-w-0">
-                        <h3 className="text-sm font-black text-gray-900 dark:text-white leading-tight">
+                        <h3 className="text-base font-black text-gray-900 dark:text-white leading-tight">
                             {boardName || 'Exam'} Weak-Topic Radar
                         </h3>
-                        <p className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+                        <p className="text-xs sm:text-[13px] text-gray-500 dark:text-gray-400 font-medium mt-0.5">
                             {summary.totalAttempts} completed · {summary.avgAccuracy}% avg accuracy · {summary.openMistakesCount} open mistakes
                         </p>
                     </div>
@@ -116,19 +116,19 @@ export default function ExamWeakTopicsCard({ boardCode, boardName }) {
 
             {/* Top Weak Chapters */}
             {weakChapters.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                     {weakChapters.slice(0, 6).map((ch) => (
                         <button
                             key={ch.chapterId}
                             type="button"
                             onClick={() => navigate(`/exam/subject/${ch.subjectId}`)}
-                            className="text-left p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/70 dark:border-gray-700/60 hover:border-orange-300 transition-colors cursor-pointer space-y-1.5"
+                            className="text-left p-3.5 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/70 dark:border-gray-700/60 hover:border-orange-300 transition-colors cursor-pointer space-y-1.5"
                         >
                             <div className="flex items-center justify-between gap-2">
-                                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-wider truncate">
+                                <span className="text-[11px] font-bold text-gray-400 uppercase tracking-wider truncate">
                                     {ch.subjectName}
                                 </span>
-                                <span className={`text-[10px] font-black px-1.5 py-0.5 rounded-md tabular-nums shrink-0 ${
+                                <span className={`text-[11px] font-black px-2 py-0.5 rounded-md tabular-nums shrink-0 ${
                                     ch.accuracy < 45
                                         ? 'bg-red-50 text-red-600 dark:bg-red-950/50 dark:text-red-400'
                                         : 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300'
@@ -136,10 +136,10 @@ export default function ExamWeakTopicsCard({ boardCode, boardName }) {
                                     {ch.accuracy}% acc
                                 </span>
                             </div>
-                            <div className="text-xs font-extrabold text-gray-900 dark:text-white truncate">
+                            <div className="text-sm font-extrabold text-gray-900 dark:text-white truncate">
                                 {ch.chapterName}
                             </div>
-                            <div className="text-[10.5px] font-semibold text-gray-500 dark:text-gray-400 tabular-nums">
+                            <div className="text-xs font-semibold text-gray-500 dark:text-gray-400 tabular-nums">
                                 {ch.unresolvedMistakes} open · {ch.wrong} wrong / {ch.attempted} tried
                             </div>
                         </button>
@@ -149,15 +149,15 @@ export default function ExamWeakTopicsCard({ boardCode, boardName }) {
 
             {/* AI Generated Weekly Study Plan */}
             {aiPlan ? (
-                <div className="p-3.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/25 border border-indigo-200/70 dark:border-indigo-900/40 space-y-2">
-                    <div className="flex items-center gap-1.5 text-xs font-black text-indigo-700 dark:text-indigo-300">
-                        <Sparkles size={13} />
+                <div className="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/25 border border-indigo-200/70 dark:border-indigo-900/40 space-y-2.5">
+                    <div className="flex items-center gap-1.5 text-sm font-black text-indigo-700 dark:text-indigo-300">
+                        <Sparkles size={14} />
                         <span>{aiPlan.headline}</span>
                     </div>
                     {Array.isArray(aiPlan.priorityFocus) && aiPlan.priorityFocus.length > 0 ? (
-                        <ul className="space-y-1">
+                        <ul className="space-y-1.5">
                             {aiPlan.priorityFocus.map((item, i) => (
-                                <li key={i} className="text-xs text-gray-700 dark:text-gray-200 flex items-start gap-1.5">
+                                <li key={i} className="text-[13px] sm:text-sm text-gray-700 dark:text-gray-200 flex items-start gap-2 leading-relaxed">
                                     <span className="text-indigo-600 dark:text-indigo-400 font-black">{i + 1}.</span>
                                     <span>{item}</span>
                                 </li>
@@ -165,7 +165,7 @@ export default function ExamWeakTopicsCard({ boardCode, boardName }) {
                         </ul>
                     ) : null}
                     {aiPlan.dailyRoutine ? (
-                        <p className="text-[11px] font-semibold text-gray-600 dark:text-gray-300 pt-1 border-t border-indigo-200/50 dark:border-indigo-800/40">
+                        <p className="text-xs sm:text-[13px] font-semibold text-gray-600 dark:text-gray-300 pt-2 border-t border-indigo-200/50 dark:border-indigo-800/40 leading-relaxed">
                             {aiPlan.dailyRoutine}
                         </p>
                     ) : null}

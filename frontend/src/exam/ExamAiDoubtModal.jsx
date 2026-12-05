@@ -48,22 +48,25 @@ function AiMarkdownMessage({ content }) {
     }, [content]);
 
     return (
-        <div className="text-[13.5px] sm:text-sm text-gray-800 dark:text-gray-100 leading-relaxed space-y-2 break-words overflow-x-auto custom-scrollbar-thin">
+        <div className="text-[14.5px] sm:text-[15px] text-gray-800 dark:text-gray-100 leading-[1.65] space-y-2.5 break-words overflow-x-hidden">
             <ReactMarkdown
                 remarkPlugins={[remarkGfm, remarkMath]}
                 rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: false, errorColor: 'currentColor' }]]}
                 components={{
-                    p: ({ node, ...props }) => <p className="leading-relaxed mb-2 last:mb-0" {...props} />,
-                    ul: ({ node, ...props }) => <ul className="list-disc pl-4 space-y-1 my-1.5" {...props} />,
-                    ol: ({ node, ...props }) => <ol className="list-decimal pl-4 space-y-1.5 my-1.5" {...props} />,
-                    li: ({ node, ...props }) => <li className="leading-relaxed" {...props} />,
+                    p: ({ node, ...props }) => <p className="leading-[1.65] mb-2.5 last:mb-0" {...props} />,
+                    ul: ({ node, ...props }) => <ul className="list-disc pl-5 space-y-2 my-2" {...props} />,
+                    ol: ({ node, ...props }) => <ol className="list-decimal pl-5 space-y-2 my-2" {...props} />,
+                    li: ({ node, ...props }) => <li className="leading-[1.65]" {...props} />,
                     strong: ({ node, ...props }) => <strong className="font-bold text-gray-900 dark:text-white" {...props} />,
-                    h1: ({ node, ...props }) => <h4 className="font-bold text-gray-900 dark:text-white text-sm mt-2.5 mb-1" {...props} />,
-                    h2: ({ node, ...props }) => <h4 className="font-bold text-gray-900 dark:text-white text-sm mt-2.5 mb-1" {...props} />,
-                    h3: ({ node, ...props }) => <h4 className="font-bold text-gray-900 dark:text-white text-sm mt-2 mb-1" {...props} />,
+                    h1: ({ node, ...props }) => <h4 className="font-extrabold text-gray-900 dark:text-white text-[15px] sm:text-base mt-3.5 mb-1.5" {...props} />,
+                    h2: ({ node, ...props }) => <h4 className="font-extrabold text-gray-900 dark:text-white text-[15px] sm:text-base mt-3.5 mb-1.5" {...props} />,
+                    h3: ({ node, ...props }) => <h4 className="font-extrabold text-gray-900 dark:text-white text-[15px] sm:text-base mt-3 mb-1.5" {...props} />,
+                    pre: ({ node, ...props }) => (
+                        <pre className="p-3 rounded-xl bg-gray-100 dark:bg-gray-800 overflow-x-auto overflow-y-hidden text-xs sm:text-[13px] my-2" {...props} />
+                    ),
                     code: ({ node, inline, className, children, ...props }) => (
                         <code
-                            className={`px-1.5 py-0.5 rounded-md font-mono text-xs bg-gray-100 dark:bg-gray-800 text-indigo-700 dark:text-indigo-300 border border-gray-200/80 dark:border-gray-700 ${className || ''}`}
+                            className={`px-1.5 py-0.5 rounded-md font-mono text-xs sm:text-[13px] bg-gray-100 dark:bg-gray-800 text-indigo-700 dark:text-indigo-300 border border-gray-200/80 dark:border-gray-700 ${className || ''}`}
                             {...props}
                         >
                             {children}
@@ -135,12 +138,20 @@ export default function ExamAiDoubtModal({
     }, [isOpen, messages, loading]);
 
     useEffect(() => {
-        if (!isOpen) return;
+        if (!isOpen || typeof document === 'undefined') return undefined;
+        const prevBodyOverflow = document.body.style.overflow;
+        const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
+        document.body.style.overflow = 'hidden';
+        document.documentElement.style.overscrollBehavior = 'none';
         const onKeyDown = (e) => {
             if (e.key === 'Escape') onClose?.();
         };
         window.addEventListener('keydown', onKeyDown);
-        return () => window.removeEventListener('keydown', onKeyDown);
+        return () => {
+            document.body.style.overflow = prevBodyOverflow;
+            document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
+            window.removeEventListener('keydown', onKeyDown);
+        };
     }, [isOpen, onClose]);
 
     async function fetchAiReply(studentMessage, currentHistory) {
@@ -194,14 +205,14 @@ export default function ExamAiDoubtModal({
     const modalTree = (
         <AnimatePresence>
             {isOpen && question ? (
-                <div className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center sm:p-4">
+                <div className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center sm:p-4 overscroll-none">
                     {/* Backdrop */}
                     <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         onClick={onClose}
-                        className="absolute inset-0 bg-black/60 backdrop-blur-[2px]"
+                        className="absolute inset-0 bg-black/60 backdrop-blur-[2px] touch-none"
                     />
 
                     {/* Gemini-style Bottom Sheet (Mobile) / Floating Panel (Desktop) */}
@@ -211,7 +222,7 @@ export default function ExamAiDoubtModal({
                         exit={{ opacity: 0, y: 40, scale: 0.98 }}
                         transition={{ type: 'spring', damping: 28, stiffness: 320 }}
                         onClick={(e) => e.stopPropagation()}
-                        className="relative w-full sm:max-w-xl h-[86dvh] sm:h-[82dvh] max-h-[760px] bg-white dark:bg-[#1b1c1f] border-t sm:border border-gray-200/80 dark:border-white/10 rounded-t-[28px] sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden pb-[var(--sab,0px)]"
+                        className="relative w-full sm:max-w-xl h-[86dvh] sm:h-[82dvh] max-h-[760px] bg-white dark:bg-[#1b1c1f] border-t sm:border border-gray-200/80 dark:border-white/10 rounded-t-[28px] sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden overscroll-none"
                     >
                         {/* Top Drag Handle (mobile cue) */}
                         <div className="flex justify-center pt-2.5 pb-1 shrink-0 sm:hidden">
@@ -222,10 +233,10 @@ export default function ExamAiDoubtModal({
                         <div className="px-4 sm:px-5 pt-2 sm:pt-3.5 pb-2.5 flex items-center justify-between gap-2 border-b border-gray-100 dark:border-white/10 shrink-0">
                             <div className="flex items-center gap-2 min-w-0">
                                 <GeminiSparkleIcon className="w-5 h-5 shrink-0" />
-                                <span className="text-sm font-black text-gray-900 dark:text-white truncate">
+                                <span className="text-[15px] sm:text-base font-black text-gray-900 dark:text-white truncate">
                                     LearnProof AI
                                 </span>
-                                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-400/20 shrink-0">
+                                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-400/20 shrink-0">
                                     Doubt Solver
                                 </span>
                             </div>
@@ -252,31 +263,31 @@ export default function ExamAiDoubtModal({
                         </div>
 
                         {/* Collapsible Question Context Toggle */}
-                        <div className="px-4 sm:px-5 py-2 bg-gray-50/80 dark:bg-white/[0.03] border-b border-gray-100 dark:border-white/10 shrink-0">
+                        <div className="px-4 sm:px-5 py-2.5 bg-gray-50/80 dark:bg-white/[0.03] border-b border-gray-100 dark:border-white/10 shrink-0">
                             <button
                                 type="button"
                                 onClick={() => setShowQuestionPreview((v) => !v)}
                                 className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
                             >
                                 <div className="flex items-center gap-2 min-w-0">
-                                    <span className="text-[11px] font-black text-orange-600 dark:text-orange-400 shrink-0">
+                                    <span className="text-xs font-black text-orange-600 dark:text-orange-400 shrink-0">
                                         Q{question.sortOrder}
                                     </span>
-                                    <span className="text-[11px] font-semibold text-gray-600 dark:text-gray-300 truncate">
+                                    <span className="text-xs font-semibold text-gray-600 dark:text-gray-300 truncate">
                                         {question.sectionName || 'Question'} · Ans: {question.correctOptionKey}
                                         {isAnswered ? (isRight ? ' (Correct)' : ` (You: ${rawSel})`) : ' (Skipped)'}
                                     </span>
                                 </div>
-                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 shrink-0">
+                                <span className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 dark:text-indigo-400 shrink-0">
                                     <span>{showQuestionPreview ? 'Hide' : 'Question'}</span>
-                                    {showQuestionPreview ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                                    {showQuestionPreview ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                                 </span>
                             </button>
 
                             {showQuestionPreview ? (
-                                <div className="mt-2.5 pt-2.5 border-t border-gray-200/70 dark:border-white/10 max-h-44 overflow-y-auto space-y-2 text-xs text-gray-800 dark:text-gray-200">
+                                <div className="mt-2.5 pt-2.5 border-t border-gray-200/70 dark:border-white/10 max-h-44 overflow-y-auto overscroll-contain touch-pan-y space-y-2 text-[13px] text-gray-800 dark:text-gray-200">
                                     <div className="leading-relaxed">
-                                        <QuizMathText text={content?.stem || ''} className="!block" />
+                                        <QuizMathText text={content?.stem || ''} className="!block overflow-y-hidden" />
                                     </div>
                                     {content?.image ? (
                                         <img
@@ -294,7 +305,7 @@ export default function ExamAiDoubtModal({
                                             {content.options.map((opt) => (
                                                 <div
                                                     key={opt.key}
-                                                    className={`px-2 py-1.5 rounded-lg border text-[11px] flex items-start gap-1.5 ${
+                                                    className={`px-2.5 py-1.5 rounded-lg border text-xs flex items-start gap-1.5 ${
                                                         opt.key === question.correctOptionKey
                                                             ? 'border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 dark:border-emerald-800'
                                                             : opt.key === rawSel && !isRight
@@ -304,7 +315,7 @@ export default function ExamAiDoubtModal({
                                                 >
                                                     <span className="font-black shrink-0">{opt.key}.</span>
                                                     <span className="min-w-0">
-                                                        {opt.text ? <QuizMathText text={opt.text} /> : opt.image ? 'Diagram' : ''}
+                                                        {opt.text ? <QuizMathText text={opt.text} className="overflow-y-hidden" /> : opt.image ? 'Diagram' : ''}
                                                     </span>
                                                 </div>
                                             ))}
@@ -315,13 +326,17 @@ export default function ExamAiDoubtModal({
                         </div>
 
                         {/* Chat Stream */}
-                        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-5 py-4 space-y-4">
+                        <div
+                            ref={scrollRef}
+                            style={{ WebkitOverflowScrolling: 'touch' }}
+                            className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-4 sm:px-5 py-4 space-y-4"
+                        >
                             {messages.map((msg, idx) => {
                                 const isUser = msg.role === 'user';
                                 if (isUser) {
                                     return (
                                         <div key={idx} className="flex justify-end">
-                                            <div className="max-w-[84%] px-4 py-2.5 rounded-2xl rounded-tr-sm bg-gray-900 text-white dark:bg-[#2a2b30] dark:text-gray-100 text-[13.5px] font-medium leading-relaxed shadow-xs">
+                                            <div className="max-w-[84%] px-4 py-2.5 rounded-2xl rounded-tr-sm bg-gray-900 text-white dark:bg-[#2a2b30] dark:text-gray-100 text-[14.5px] font-medium leading-relaxed shadow-xs">
                                                 {msg.content}
                                             </div>
                                         </div>
@@ -329,7 +344,7 @@ export default function ExamAiDoubtModal({
                                 }
                                 return (
                                     <div key={idx} className="flex items-start gap-2.5">
-                                        <div className="w-6 h-6 rounded-full bg-indigo-50 dark:bg-indigo-500/15 flex items-center justify-center shrink-0 mt-0.5">
+                                        <div className="w-6 h-6 rounded-full bg-indigo-50 dark:bg-indigo-500/15 flex items-center justify-center shrink-0 mt-1">
                                             <GeminiSparkleIcon className="w-3.5 h-3.5" />
                                         </div>
                                         <div className="flex-1 min-w-0 space-y-2">
@@ -338,9 +353,9 @@ export default function ExamAiDoubtModal({
                                                 <button
                                                     type="button"
                                                     onClick={() => handleCopy(msg.content, idx)}
-                                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-400 hover:text-gray-700 dark:text-gray-500 dark:hover:text-gray-200 transition-colors cursor-pointer"
+                                                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-400 hover:text-gray-700 dark:text-gray-500 dark:hover:text-gray-200 transition-colors cursor-pointer"
                                                 >
-                                                    {copiedIndex === idx ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
+                                                    {copiedIndex === idx ? <Check size={13} className="text-emerald-500" /> : <Copy size={13} />}
                                                     <span>{copiedIndex === idx ? 'Copied' : 'Copy'}</span>
                                                 </button>
                                             </div>
@@ -381,7 +396,7 @@ export default function ExamAiDoubtModal({
                                     <button
                                         type="button"
                                         onClick={() => fetchAiReply(messages[messages.length - 1]?.role === 'user' ? messages[messages.length - 1].content : '', messages[messages.length - 1]?.role === 'user' ? messages : [])}
-                                        className="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                                        className="px-2.5 py-1 rounded-lg bg-red-600 text-white text-xs font-bold shrink-0 cursor-pointer"
                                     >
                                         Retry
                                     </button>
@@ -390,15 +405,15 @@ export default function ExamAiDoubtModal({
                         </div>
 
                         {/* Bottom Suggestions + Gemini Floating Composer */}
-                        <div className="px-3.5 sm:px-5 pt-1.5 pb-3.5 sm:pb-4 bg-white dark:bg-[#1b1c1f] shrink-0 space-y-2">
+                        <div className="px-3.5 sm:px-5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom,var(--sab,0px)))] sm:pb-4 bg-white dark:bg-[#1b1c1f] border-t border-gray-100/80 dark:border-white/5 shrink-0 space-y-2">
                             {messages.length > 0 && !loading ? (
-                                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
                                     {quickPrompts.map((chip) => (
                                         <button
                                             key={chip}
                                             type="button"
                                             onClick={() => handleSend(chip)}
-                                            className="px-3 py-1.5 rounded-full text-[11px] font-bold bg-gray-100 hover:bg-indigo-50 text-gray-700 hover:text-indigo-700 dark:bg-white/[0.07] dark:hover:bg-indigo-500/20 dark:text-gray-200 border border-gray-200/70 dark:border-white/10 transition-colors shrink-0 cursor-pointer"
+                                            className="px-3.5 py-1.5 rounded-full text-xs font-bold bg-gray-100 hover:bg-indigo-50 text-gray-700 hover:text-indigo-700 dark:bg-white/[0.07] dark:hover:bg-indigo-500/20 dark:text-gray-200 border border-gray-200/70 dark:border-white/10 transition-colors shrink-0 cursor-pointer"
                                         >
                                             {chip}
                                         </button>
@@ -411,7 +426,7 @@ export default function ExamAiDoubtModal({
                                 {/* Attached Question Context Chip */}
                                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white dark:bg-[#1b1c1f] border border-gray-200/80 dark:border-white/10 max-w-full">
                                     <GeminiSparkleIcon className="w-3.5 h-3.5 shrink-0" />
-                                    <span className="text-[11px] font-bold text-gray-700 dark:text-gray-200 truncate">
+                                    <span className="text-xs font-bold text-gray-700 dark:text-gray-200 truncate">
                                         Question {question.sortOrder}{question.sectionName ? ` · ${question.sectionName}` : ''}
                                     </span>
                                 </div>
@@ -429,7 +444,7 @@ export default function ExamAiDoubtModal({
                                             }
                                         }}
                                         placeholder="Ask a doubt about this question..."
-                                        className="flex-1 min-w-0 bg-transparent text-[13.5px] sm:text-sm text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 outline-none py-1"
+                                        className="flex-1 min-w-0 bg-transparent text-[14px] sm:text-[15px] text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500 outline-none py-1"
                                     />
                                     <button
                                         type="button"
