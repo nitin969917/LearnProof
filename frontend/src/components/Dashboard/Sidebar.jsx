@@ -56,7 +56,7 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                 { name: 'Quiz', icon: <BrainCircuit size={20} />, path: '/dashboard/quiz' },
                 { name: 'MHT-CET Exams', shortName: 'Exams', icon: <FileCheck2 size={20} />, path: '/exam' },
                 { name: 'Ask My Notes', shortName: 'Notes', icon: <FileText size={20} />, path: '/dashboard/ask-my-notes' },
-                { name: 'Certificates', icon: <Trophy size={20} />, path: '/dashboard/certificates' },
+                { name: 'Certificates', icon: <Trophy size={20} />, path: '/dashboard/certificates', hidden: true },
             ]
         },
         {
@@ -125,7 +125,7 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                                 </div>
                             )}
                             <div className={isExpanded ? "flex flex-col space-y-1 lg:space-y-1.5" : "flex flex-col space-y-1"}>
-                                {section.items.map((item) => (
+                                {section.items.filter((item) => !item.hidden).map((item) => (
                                     item.isExternal ? (
                                         <a
                                             key={item.name}
