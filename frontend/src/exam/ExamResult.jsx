@@ -199,14 +199,14 @@ export default function ExamResult() {
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-gray-200/70 dark:border-gray-800">
                 <div className="flex items-center gap-2">
                     <Link
-                        to="/exam"
+                        to={bCode ? `/exam?board=${bCode}` : '/exam'}
                         className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-orange-600 transition-colors shadow-xs"
                     >
                         <ArrowLeft size={14} />
-                        <span>Exams</span>
+                        <span>{streamCode}</span>
                     </Link>
                     <Link
-                        to="/exam?tab=history"
+                        to={bCode ? `/exam?board=${bCode}&tab=history` : '/exam?tab=history'}
                         className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-300 hover:text-orange-600 transition-colors shadow-xs"
                     >
                         <History size={14} />

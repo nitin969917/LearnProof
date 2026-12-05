@@ -7,6 +7,7 @@ import {
     Clock,
     Search,
     X,
+    ArrowLeft,
     ArrowRight,
     Atom,
     FlaskConical,
@@ -14,6 +15,7 @@ import {
     Dna,
     FileCheck2,
     History,
+    Layers,
 } from 'lucide-react';
 import { examApi, examError } from './examApi';
 import ExamConfirmModal from './ExamConfirmModal';
@@ -62,6 +64,7 @@ const BOARD_META = {
     MHT_CET_PCM: {
         shortLabel: 'CET PCM',
         desktopLabel: 'CET PCM',
+        category: 'Maharashtra CET · Engineering',
         subtitle: 'MHT-CET · Physics, Chemistry & Maths',
         durationTitle: '3 Hours',
         durationSub: '90 + 90 Min',
@@ -70,11 +73,14 @@ const BOARD_META = {
         negTitle: 'No -ve',
         negSub: 'Marking',
         note: 'Official MHT-CET Examination paper with 3-hour timer, strict marking and scorecard.',
+        accentBox: 'bg-orange-500 text-white',
+        accentBadge: 'bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300 border border-orange-200/70 dark:border-orange-900/50',
         isBio: false,
     },
     MHT_CET_PCB: {
         shortLabel: 'CET PCB',
         desktopLabel: 'CET PCB',
+        category: 'Maharashtra CET · Medical & Pharmacy',
         subtitle: 'MHT-CET · Physics, Chemistry & Biology',
         durationTitle: '3 Hours',
         durationSub: '90 + 90 Min',
@@ -83,11 +89,14 @@ const BOARD_META = {
         negTitle: 'No -ve',
         negSub: 'Marking',
         note: 'Official MHT-CET Examination paper with 3-hour timer, strict marking and scorecard.',
+        accentBox: 'bg-purple-600 text-white',
+        accentBadge: 'bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300 border border-purple-200/70 dark:border-purple-900/50',
         isBio: true,
     },
     JEE_MAIN: {
         shortLabel: 'JEE Main',
         desktopLabel: 'JEE Main',
+        category: 'NTA National · NITs, IIITs & CFTIs',
         subtitle: 'NTA JEE Main · Physics, Chemistry & Maths',
         durationTitle: '3 Hours',
         durationSub: '180 Minutes',
@@ -96,11 +105,14 @@ const BOARD_META = {
         negTitle: '+4 / -1',
         negSub: 'Negative Marking',
         note: 'Official JEE Main paper with 3-hour timer, +4/-1 marking, MCQ & Numerical items.',
+        accentBox: 'bg-blue-600 text-white',
+        accentBadge: 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200/70 dark:border-blue-900/50',
         isBio: false,
     },
     JEE_ADV: {
         shortLabel: 'JEE Adv',
         desktopLabel: 'JEE Advanced',
+        category: 'IIT Entrance · Paper 1 & Paper 2',
         subtitle: 'IIT JEE Advanced · Paper 1 & Paper 2',
         durationTitle: '3 Hours',
         durationSub: 'Per Paper',
@@ -109,11 +121,14 @@ const BOARD_META = {
         negTitle: 'JEE Adv',
         negSub: 'Marking Rules',
         note: 'Official JEE Advanced paper supporting Single-Choice, Multiple-Correct & Numerical questions.',
+        accentBox: 'bg-indigo-600 text-white',
+        accentBadge: 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-900/50',
         isBio: false,
     },
     NEET: {
         shortLabel: 'NEET UG',
         desktopLabel: 'NEET (UG)',
+        category: 'NTA National · Medical Entrance',
         subtitle: 'NTA NEET · Physics, Chemistry & Biology',
         durationTitle: '3 Hours',
         durationSub: '180 Minutes',
@@ -122,6 +137,8 @@ const BOARD_META = {
         negTitle: '+4 / -1',
         negSub: 'Negative Marking',
         note: 'Official NEET (UG) paper with 720-mark scoring, +4/-1 marking and instant scorecard.',
+        accentBox: 'bg-emerald-600 text-white',
+        accentBadge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-900/50',
         isBio: true,
     },
 };
@@ -132,6 +149,7 @@ function getBoardMeta(board) {
     return {
         shortLabel: board?.name || 'Exam',
         desktopLabel: board?.name || 'Exam',
+        category: 'Competitive Exam',
         subtitle: board?.name || 'Competitive Exam',
         durationTitle: '3 Hours',
         durationSub: 'Timed Exam',
@@ -140,6 +158,8 @@ function getBoardMeta(board) {
         negTitle: '+4 / -1',
         negSub: 'Marking',
         note: 'Official Previous Year Question Paper with real exam timer and scorecard.',
+        accentBox: 'bg-orange-500 text-white',
+        accentBadge: 'bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300 border border-orange-200/70 dark:border-orange-900/50',
         isBio: code.includes('PCB') || code === 'NEET',
     };
 }
@@ -147,16 +167,15 @@ function getBoardMeta(board) {
 export default function ExamHome() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
-    const initialTab = searchParams.get('tab');
-    const initialBoardParam = searchParams.get('board') || sessionStorage.getItem('lp_exam_board') || '';
+    const boardParam = searchParams.get('board') || '';
+    const tabParam = searchParams.get('tab') || '';
     const cachedCatalog = useMemo(() => examApi.getCachedCatalog(), []);
     const cachedProgress = useMemo(() => examApi.getCachedProgress(), []);
     const [catalog, setCatalog] = useState(cachedCatalog);
     const [attempts, setAttempts] = useState(cachedProgress?.attempts || []);
     const [historyLoading, setHistoryLoading] = useState(!cachedProgress);
-    const [boardCode, setBoardCode] = useState(initialBoardParam || cachedCatalog?.boards?.[0]?.code || '');
     const [view, setViewState] = useState(
-        initialTab === 'papers' || initialTab === 'history' ? initialTab : 'chapters'
+        tabParam === 'papers' || tabParam === 'history' ? tabParam : 'chapters'
     ); // 'chapters' | 'papers' | 'history'
     const [swipeDirection, setSwipeDirection] = useState(1);
     const [selectedPaperYear, setSelectedPaperYear] = useState('ALL');
@@ -168,6 +187,22 @@ export default function ExamHome() {
 
     const [reloadTick, setReloadTick] = useState(0);
     const swipeStartRef = useRef({ x: 0, y: 0, time: 0, target: null });
+
+    useEffect(() => {
+        setViewState(tabParam === 'papers' || tabParam === 'history' ? tabParam : 'chapters');
+    }, [tabParam]);
+
+    useEffect(() => {
+        setSelectedPaperYear('ALL');
+        setPaperQuery('');
+        if (boardParam) {
+            sessionStorage.setItem('lp_exam_board', boardParam);
+        }
+    }, [boardParam]);
+
+    const boardCode = boardParam;
+    const isHubHistory = !boardParam && tabParam === 'history';
+    const isHubView = !boardParam && !isHubHistory;
 
     const setView = (next) => {
         if (next === view) return;
@@ -244,10 +279,6 @@ export default function ExamHome() {
             .then((data) => {
                 if (cancelled) return;
                 setCatalog(data);
-                setBoardCode((prev) => {
-                    if (prev && data.boards?.some((b) => b.code === prev)) return prev;
-                    return data.boards?.[0]?.code || '';
-                });
             })
             .catch((err) => {
                 if (!cancelled && !examApi.getCachedCatalog()) {
@@ -298,8 +329,13 @@ export default function ExamHome() {
         return map;
     }, [attempts]);
 
-    const board = catalog?.boards?.find((item) => item.code === boardCode);
+    const board = catalog?.boards?.find((item) => item.code === boardCode)
+        || (!isHubView && !isHubHistory ? catalog?.boards?.[0] : null);
     const papers = (board?.papers || []).filter((paper) => !/sample/i.test(paper.title));
+    const boardAttempts = useMemo(
+        () => (board?.code ? attempts.filter((a) => !a.boardCode || a.boardCode === board.code) : attempts),
+        [attempts, board?.code]
+    );
 
     const paperYears = useMemo(() => {
         const years = new Set();
@@ -322,14 +358,14 @@ export default function ExamHome() {
         return list;
     }, [papers, selectedPaperYear, paperQuery]);
 
-    function chooseBoard(code) {
-        setBoardCode(code);
+    function chooseBoard(code, { resetTab = false } = {}) {
         setSelectedPaperYear('ALL');
         setPaperQuery('');
         sessionStorage.setItem('lp_exam_board', code);
         const params = new URLSearchParams(searchParams);
         params.set('board', code);
-        setSearchParams(params, { replace: true });
+        if (resetTab) params.delete('tab');
+        setSearchParams(params);
     }
 
     async function begin() {
@@ -351,80 +387,10 @@ export default function ExamHome() {
 
     return (
         <div
-            onTouchStart={handleSwipeStart}
-            onTouchEnd={handleSwipeEnd}
+            onTouchStart={isHubView || isHubHistory ? undefined : handleSwipeStart}
+            onTouchEnd={isHubView || isHubHistory ? undefined : handleSwipeEnd}
             className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-28 sm:pb-20 space-y-3.5 sm:space-y-6 select-none touch-pan-y"
         >
-            {/* Exam Switcher Header Card */}
-            <div className="bg-white dark:bg-gray-800/90 lg:bg-transparent lg:dark:bg-transparent rounded-2xl lg:rounded-none border border-orange-100/90 dark:border-gray-800 lg:border-0 lg:border-b lg:border-gray-100 lg:dark:border-gray-800 p-3 sm:px-4 lg:px-0 lg:pt-0 lg:pb-3.5 shadow-xs lg:shadow-none flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                {/* Mobile & Tablet Left Label */}
-                <div className="flex lg:hidden items-center justify-between gap-2.5 min-w-0">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-950/50 border border-orange-100 dark:border-orange-500/20 flex items-center justify-center text-orange-500 shrink-0">
-                            {isBioIcon ? <Dna size={18} /> : <Atom size={18} />}
-                        </div>
-                        <div className="min-w-0">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 leading-none">
-                                Competitive Exams
-                            </p>
-                            <p className="text-sm font-black text-gray-900 dark:text-white truncate mt-1 leading-tight">
-                                {activeMeta.subtitle}
-                            </p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Desktop Left Header */}
-                <div className="hidden lg:flex items-center gap-3 shrink-0">
-                    <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 flex items-center justify-center text-orange-600 shrink-0">
-                        <FileCheck2 size={20} className="text-orange-500" />
-                    </div>
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
-                                Competitive Exam Center
-                            </h1>
-                            <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400">
-                                {examBadge}
-                            </span>
-                        </div>
-                        <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 font-medium">
-                            Official previous year question papers &amp; chapter PYQ banks
-                        </p>
-                    </div>
-                </div>
-
-                {/* Exam Selector: Horizontally scrollable pill bar on small screens */}
-                <div className="inline-flex items-center gap-1 bg-gray-100/90 dark:bg-gray-900 p-1 rounded-xl overflow-x-auto no-scrollbar max-w-full">
-                    {(catalog?.boards || []).map((item) => {
-                        const meta = getBoardMeta(item);
-                        const isActive = item.code === boardCode;
-                        return (
-                            <button
-                                key={item.code}
-                                type="button"
-                                onClick={() => chooseBoard(item.code)}
-                                className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap text-center shrink-0 outline-none focus:outline-none ${
-                                    isActive
-                                        ? 'text-white dark:text-gray-900'
-                                        : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
-                                }`}
-                            >
-                                {isActive && (
-                                    <motion.div
-                                        layoutId="examStreamPill"
-                                        className="absolute inset-0 bg-gray-900 dark:bg-white rounded-lg shadow-xs -z-10"
-                                        transition={{ type: 'spring', stiffness: 500, damping: 35 }}
-                                    />
-                                )}
-                                <span className="sm:hidden">{meta.shortLabel}</span>
-                                <span className="hidden sm:inline">{meta.desktopLabel}</span>
-                            </button>
-                        );
-                    })}
-                </div>
-            </div>
-
             {error ? (
                 <div className="p-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 rounded-2xl text-xs text-red-600 dark:text-red-400 font-semibold flex items-center justify-between gap-3">
                     <span>{error}</span>
@@ -443,8 +409,253 @@ export default function ExamHome() {
                     <div className="w-8 h-8 border-3 border-orange-500 border-t-transparent rounded-full animate-spin mb-3" />
                     <p className="text-xs font-bold text-gray-400 dark:text-gray-500">Loading competitive exams catalog...</p>
                 </div>
-            ) : !catalog ? null : (
+            ) : !catalog ? null : isHubHistory ? (
+                /* ───────────── ALL EXAMS HISTORY VIEW ───────────── */
                 <>
+                    <div className="flex items-center justify-between gap-3 pb-3 border-b border-gray-200/70 dark:border-gray-800">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <button
+                                type="button"
+                                onClick={() => navigate('/exam')}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 hover:text-orange-600 dark:hover:text-orange-400 transition-colors cursor-pointer shrink-0"
+                            >
+                                <ArrowLeft size={14} className="text-orange-500" />
+                                <span>All Exams</span>
+                            </button>
+                            <div className="min-w-0">
+                                <h1 className="text-base sm:text-xl font-black text-gray-900 dark:text-white truncate">
+                                    Exam Attempt History
+                                </h1>
+                                <p className="text-xs text-gray-400 dark:text-gray-500 hidden sm:block">
+                                    All practice &amp; full-length test scorecards across competitive exams
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                    <ExamHistoryList
+                        attempts={attempts}
+                        loading={historyLoading}
+                        onStartNew={() => navigate('/exam')}
+                        onRetake={(cfg) => {
+                            setModalError('');
+                            setPending(cfg);
+                        }}
+                    />
+                </>
+            ) : isHubView ? (
+                /* ───────────── COMPETITIVE EXAMS HUB (SECTION PICKER) ───────────── */
+                <>
+                    <div className="bg-white dark:bg-gray-800/90 lg:bg-transparent lg:dark:bg-transparent rounded-2xl lg:rounded-none border border-orange-100/90 dark:border-gray-800 lg:border-0 lg:border-b lg:border-gray-100 lg:dark:border-gray-800 p-3.5 sm:px-5 lg:px-0 lg:pt-0 lg:pb-4 shadow-xs lg:shadow-none flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 flex items-center justify-center text-orange-600 shrink-0">
+                                <FileCheck2 size={20} className="text-orange-500" />
+                            </div>
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                    <h1 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white tracking-tight truncate">
+                                        Competitive Exams
+                                    </h1>
+                                    <span className="hidden sm:inline-block text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400">
+                                        {(catalog?.boards || []).length} Exams
+                                    </span>
+                                </div>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium truncate">
+                                    Choose an exam section for chapter-wise PYQs &amp; official papers
+                                </p>
+                            </div>
+                        </div>
+
+                        {attempts.length > 0 ? (
+                            <button
+                                type="button"
+                                onClick={() => setSearchParams({ tab: 'history' })}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 hover:border-orange-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors cursor-pointer shrink-0 outline-none focus:outline-none"
+                            >
+                                <History size={14} className="text-orange-500" />
+                                <span className="hidden sm:inline">My History</span>
+                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 leading-none">
+                                    {attempts.length}
+                                </span>
+                            </button>
+                        ) : null}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+                        {(catalog?.boards || []).map((item) => {
+                            const meta = getBoardMeta(item);
+                            const officialCount = (item.papers || []).filter((p) => !/sample/i.test(p.title)).length;
+                            const totalQuestions = (item.subjects || []).reduce(
+                                (sum, sub) => sum + (sub.chapters || []).reduce((s2, ch) => s2 + (ch.questionCount || 0), 0),
+                                0
+                            );
+                            const boardAttemptCount = attempts.filter((a) => a.boardCode === item.code).length;
+                            const IconComp = meta.isBio ? Dna : item.code === 'JEE_ADV' ? Layers : Atom;
+
+                            return (
+                                <div
+                                    key={item.code}
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={() => chooseBoard(item.code, { resetTab: true })}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            chooseBoard(item.code, { resetTab: true });
+                                        }
+                                    }}
+                                    className="group bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 hover:border-orange-300 dark:hover:border-orange-500/50 p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-xs hover:shadow-md transition-all cursor-pointer select-none active:scale-[0.99] outline-none focus:outline-none"
+                                >
+                                    <div className="space-y-3">
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${meta.accentBox}`}>
+                                                <IconComp size={21} />
+                                            </div>
+                                            <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${meta.accentBadge}`}>
+                                                {meta.category}
+                                            </span>
+                                        </div>
+
+                                        <div>
+                                            <h2 className="text-lg font-black text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+                                                {item.name}
+                                            </h2>
+                                            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mt-0.5">
+                                                {meta.subtitle}
+                                            </p>
+                                        </div>
+
+                                        {/* Subject tags */}
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            {(item.subjects || []).map((sub) => (
+                                                <span
+                                                    key={sub.id}
+                                                    className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-gray-50 dark:bg-gray-900/70 text-gray-600 dark:text-gray-300 border border-gray-200/60 dark:border-gray-700/60"
+                                                >
+                                                    {sub.name} ({sub.chapters?.length || 0})
+                                                </span>
+                                            ))}
+                                        </div>
+
+                                        {/* Live PYQ & Paper stats strip */}
+                                        <div className="grid grid-cols-3 gap-2 pt-1 text-center">
+                                            <div className="p-2 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60">
+                                                <div className="text-xs font-black text-gray-900 dark:text-white tabular-nums">
+                                                    {totalQuestions.toLocaleString()}
+                                                </div>
+                                                <div className="text-[10px] font-semibold text-gray-400">PYQs</div>
+                                            </div>
+                                            <div className="p-2 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60">
+                                                <div className="text-xs font-black text-gray-900 dark:text-white tabular-nums">
+                                                    {officialCount}
+                                                </div>
+                                                <div className="text-[10px] font-semibold text-gray-400">Papers</div>
+                                            </div>
+                                            <div className="p-2 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60">
+                                                <div className="text-xs font-black text-orange-600 dark:text-orange-400">
+                                                    {meta.negTitle}
+                                                </div>
+                                                <div className="text-[10px] font-semibold text-gray-400">Scheme</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-700/60">
+                                        <span className="text-xs font-bold text-orange-600 dark:text-orange-400 group-hover:underline">
+                                            {boardAttemptCount > 0 ? `${boardAttemptCount} Attempt${boardAttemptCount === 1 ? '' : 's'} · Open` : 'Explore Chapters & Papers'}
+                                        </span>
+                                        <div className="w-8 h-8 rounded-full bg-orange-500 text-white flex items-center justify-center shadow-xs group-hover:translate-x-0.5 transition-transform shrink-0">
+                                            <ArrowRight size={15} />
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </>
+            ) : (
+                /* ───────────── DETAILED EXAM VIEW ───────────── */
+                <>
+                    {/* Detailed Exam Header + Back to All Exams */}
+                    <div className="bg-white dark:bg-gray-800/90 lg:bg-transparent lg:dark:bg-transparent rounded-2xl lg:rounded-none border border-orange-100/90 dark:border-gray-800 lg:border-0 lg:border-b lg:border-gray-100 lg:dark:border-gray-800 p-3 sm:px-4 lg:px-0 lg:pt-0 lg:pb-3.5 shadow-xs lg:shadow-none flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                        {/* Mobile & Tablet Left Label */}
+                        <div className="flex lg:hidden items-center justify-between gap-2.5 min-w-0">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                                <button
+                                    type="button"
+                                    onClick={() => navigate('/exam')}
+                                    aria-label="Back to All Exams"
+                                    className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-950/50 border border-orange-100 dark:border-orange-500/20 flex items-center justify-center text-orange-600 shrink-0 cursor-pointer active:scale-95"
+                                >
+                                    <ArrowLeft size={17} />
+                                </button>
+                                <div className="min-w-0">
+                                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 leading-none">
+                                        {board?.name || examBadge}
+                                    </p>
+                                    <p className="text-sm font-black text-gray-900 dark:text-white truncate mt-1 leading-tight">
+                                        {activeMeta.subtitle}
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Desktop Left Header with Back Button */}
+                        <div className="hidden lg:flex items-center gap-3 shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => navigate('/exam')}
+                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 hover:border-orange-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors cursor-pointer shrink-0 outline-none focus:outline-none"
+                            >
+                                <ArrowLeft size={14} className="text-orange-500" />
+                                <span>All Exams</span>
+                            </button>
+                            <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 flex items-center justify-center text-orange-600 shrink-0">
+                                {isBioIcon ? <Dna size={20} className="text-orange-500" /> : <FileCheck2 size={20} className="text-orange-500" />}
+                            </div>
+                            <div>
+                                <div className="flex items-center gap-2">
+                                    <h1 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
+                                        {board?.name || examBadge}
+                                    </h1>
+                                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400">
+                                        {papers.length} Papers
+                                    </span>
+                                </div>
+                                <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 font-medium">
+                                    {activeMeta.subtitle}
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Desktop Quick Exam Switcher Pills */}
+                        <div className="hidden lg:inline-flex items-center gap-1 bg-gray-100/90 dark:bg-gray-900 p-1 rounded-xl overflow-x-auto no-scrollbar max-w-full">
+                            {(catalog?.boards || []).map((item) => {
+                                const meta = getBoardMeta(item);
+                                const isActive = item.code === (board?.code || boardCode);
+                                return (
+                                    <button
+                                        key={item.code}
+                                        type="button"
+                                        onClick={() => chooseBoard(item.code)}
+                                        className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap text-center shrink-0 outline-none focus:outline-none ${
+                                            isActive
+                                                ? 'text-white dark:text-gray-900'
+                                                : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                                        }`}
+                                    >
+                                        {isActive && (
+                                            <motion.div
+                                                layoutId="examStreamPill"
+                                                className="absolute inset-0 bg-gray-900 dark:bg-white rounded-lg shadow-xs -z-10"
+                                                transition={{ type: 'spring', stiffness: 500, damping: 35 }}
+                                            />
+                                        )}
+                                        <span>{meta.desktopLabel}</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    </div>
                     {/* Mode Navigation Tabs (Chapters | Mock Papers | History) */}
                     <div className="grid grid-cols-3 sm:flex sm:items-center sm:gap-6 border-b border-gray-200/80 dark:border-gray-800">
                         <button
@@ -507,13 +718,13 @@ export default function ExamHome() {
                         >
                             <History size={15} className="shrink-0" />
                             <span>History</span>
-                            {attempts.length > 0 ? (
+                            {boardAttempts.length > 0 ? (
                                 <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none ${
                                     view === 'history'
                                         ? 'bg-orange-500 text-white'
                                         : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
                                 }`}>
-                                    {attempts.length}
+                                    {boardAttempts.length}
                                 </span>
                             ) : null}
                             {view === 'history' && (
@@ -710,6 +921,9 @@ export default function ExamHome() {
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                     {filteredPapers.map((paper) => {
                                         const paperStat = paperStatsById.get(paper.id);
+                                        const paperMaxMarks = (board?.code || '').startsWith('MHT_CET')
+                                            ? 200
+                                            : (paper.questionCount || 0) * 4;
                                         return (
                                             <div
                                                 key={paper.id}
@@ -720,6 +934,7 @@ export default function ExamHome() {
                                                         note: activeMeta.note,
                                                         durationSeconds: paper.durationSeconds,
                                                         questionCount: paper.questionCount,
+                                                        maxMarks: paperMaxMarks,
                                                         body: {
                                                             mode: 'FULL_MOCK',
                                                             paperId: paper.id,
@@ -738,14 +953,14 @@ export default function ExamHome() {
                                                             {paperStat ? (
                                                                 <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-900/40">
                                                                     {paperStat.bestScore !== null
-                                                                        ? `Best ${paperStat.bestScore}/${paperStat.maxScore || 200} (${paperStat.count}x)`
+                                                                        ? `Best ${paperStat.bestScore}/${paperStat.maxScore || paperMaxMarks} (${paperStat.count}x)`
                                                                         : `Attempted ${paperStat.count}x`}
                                                                 </span>
                                                             ) : null}
                                                         </div>
                                                         <div className="flex items-center gap-1 text-[11px] text-gray-400 font-medium shrink-0">
                                                             <Clock size={12} className="text-orange-500" />
-                                                            <span>3 Hours</span>
+                                                            <span>{formatExamDuration(paper.durationSeconds)}</span>
                                                         </div>
                                                     </div>
 
@@ -756,7 +971,7 @@ export default function ExamHome() {
 
                                                 <div className="flex items-center justify-between mt-3 pt-2.5 sm:mt-4 sm:pt-3 border-t border-gray-100 dark:border-gray-700/60 gap-2">
                                                     <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                                                        {paper.questionCount} Questions · 200 Marks
+                                                        {paper.questionCount} Questions · {paperMaxMarks} Marks
                                                     </p>
                                                     <button
                                                         type="button"
@@ -775,7 +990,7 @@ export default function ExamHome() {
                     ) : (
                         /* ───────────── VIEW 3: EXAM HISTORY ───────────── */
                         <ExamHistoryList
-                            attempts={attempts}
+                            attempts={boardAttempts}
                             loading={historyLoading}
                             onStartNew={() => setView('papers')}
                             onRetake={(cfg) => {
@@ -821,7 +1036,9 @@ export default function ExamHome() {
                         <div>
                             <span className="text-[10px] font-bold text-gray-400 block">Max Marks</span>
                             <span className="text-xs font-black text-gray-900 dark:text-white">
-                                {pending.body.mode === 'FULL_MOCK' ? '200' : (pending.questionCount || '100')}
+                                {pending.maxMarks || (pending.body.mode === 'FULL_MOCK'
+                                    ? ((boardCode || '').startsWith('MHT_CET') ? '200' : (pending.questionCount ? pending.questionCount * 4 : '—'))
+                                    : (pending.questionCount || '100'))}
                             </span>
                         </div>
                     </div>

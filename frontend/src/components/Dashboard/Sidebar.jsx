@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { NavLink, useNavigate } from 'react-router-dom';
-import { Home, GraduationCap, Trophy, LogOut, BrainCircuit, Compass, Moon, Sun, X, FileText, HelpCircle, Menu, Users2, Radio, Gift, Crown, FileCheck2 } from 'lucide-react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Home, GraduationCap, Trophy, LogOut, BrainCircuit, Compass, Moon, Sun, X, FileText, HelpCircle, Menu, Users2, Radio, Gift, Crown, FileCheck2, ChevronDown, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { useSocialMessageStore } from '../../store/socialMessageStore';
@@ -13,11 +13,23 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
     const { user, logout } = useAuth();
     const { confirm } = useModal();
     const navigate = useNavigate();
+    const location = useLocation();
     const [isDarkMode, setIsDarkMode] = useState(false);
+    const [examsMenuOpen, setExamsMenuOpen] = useState(() => location.pathname.startsWith('/exam'));
     const totalUnreadCount = useSocialMessageStore((state) => state.totalUnreadCount);
     const pendingFriendCount = useSocialFeedStore((state) => state.pendingFriendCount);
     const socialUser = useSocialFeedStore((state) => state.socialUser);
     const totalSocialCount = totalUnreadCount + pendingFriendCount;
+
+    const currentExamBoard = location.pathname.startsWith('/exam')
+        ? new URLSearchParams(location.search).get('board') || ''
+        : '';
+
+    useEffect(() => {
+        if (location.pathname.startsWith('/exam')) {
+            setExamsMenuOpen(true);
+        }
+    }, [location.pathname]);
 
     // Initialize dark mode from localStorage or system preference
     useEffect(() => {
@@ -54,7 +66,19 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
             items: [
                 { name: 'My Learnings', shortName: 'Learnings', icon: <GraduationCap size={20} />, path: '/dashboard/library' },
                 { name: 'Quiz', icon: <BrainCircuit size={20} />, path: '/dashboard/quiz' },
-                { name: 'Competitive Exams', shortName: 'Exams', icon: <FileCheck2 size={20} />, path: '/exam' },
+                {
+                    name: 'Competitive Exams',
+                    shortName: 'Exams',
+                    icon: <FileCheck2 size={20} />,
+                    path: '/exam',
+                    subItems: [
+                        { name: 'MHT-CET PCM', boardCode: 'MHT_CET_PCM', path: '/exam?board=MHT_CET_PCM' },
+                        { name: 'MHT-CET PCB', boardCode: 'MHT_CET_PCB', path: '/exam?board=MHT_CET_PCB' },
+                        { name: 'JEE Main', boardCode: 'JEE_MAIN', path: '/exam?board=JEE_MAIN' },
+                        { name: 'JEE Advanced', boardCode: 'JEE_ADV', path: '/exam?board=JEE_ADV' },
+                        { name: 'NEET (UG)', boardCode: 'NEET', path: '/exam?board=NEET' },
+                    ],
+                },
                 { name: 'Ask My Notes', shortName: 'Notes', icon: <FileText size={20} />, path: '/dashboard/ask-my-notes' },
                 { name: 'Certificates', icon: <Trophy size={20} />, path: '/dashboard/certificates', hidden: true },
             ]
@@ -151,63 +175,108 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                                             )}
                                         </a>
                                     ) : (
-                                        <NavLink
-                                            key={item.name}
-                                            to={item.path}
-                                            end={item.path === '/dashboard'}
-                                            title={!isExpanded ? item.name : undefined}
-                                            onMouseEnter={item.path === '/exam' ? () => examApi.prefetch() : undefined}
-                                            onTouchStart={item.path === '/exam' ? () => examApi.prefetch() : undefined}
-                                            onClick={() => onClose && onClose()}
-                                             className={({ isActive }) =>
-                                                 `group relative flex ${
-                                                     isExpanded 
-                                                         ? 'flex-row items-center px-2.5 py-2 gap-3 rounded-xl' 
-                                                         : 'flex-col items-center justify-center py-1.5 px-1 rounded-xl'
-                                                 } transition-all duration-200 ${isActive
-                                                     ? isExpanded
-                                                         ? 'bg-orange-500/10 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 font-bold'
-                                                         : 'text-orange-600 dark:text-orange-400 font-bold'
-                                                     : isExpanded
-                                                         ? 'text-gray-750 dark:text-gray-300 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-500/5 dark:hover:bg-orange-500/10'
-                                                         : 'text-gray-500 dark:text-gray-400 hover:text-orange-600 dark:hover:text-orange-400'
-                                                 }`
-                                             }
-                                         >
-                                             {({ isActive }) => (
-                                                 <div
-                                                     className={`flex ${
-                                                         isExpanded ? 'flex-row items-center gap-3' : 'flex-col items-center justify-center'
-                                                     } w-full h-full relative active:scale-95 transition-transform duration-100`}
-                                                 >
-                                                     <div className={`relative flex items-center justify-center shrink-0 transition-all duration-200 ${
-                                                         isExpanded
-                                                             ? `w-8 h-8 rounded-lg ${isActive ? 'bg-orange-500 text-white shadow-xs shadow-orange-500/30' : 'bg-gray-100/80 dark:bg-gray-700/60 text-gray-500 dark:text-gray-400 group-hover:bg-orange-50 dark:group-hover:bg-gray-700 group-hover:text-orange-600'}`
-                                                             : `w-9 h-9 rounded-xl ${isActive ? 'bg-orange-500 text-white shadow-md shadow-orange-500/30' : 'bg-gray-100/60 dark:bg-gray-800/60 text-gray-500 dark:text-gray-400 group-hover:bg-orange-50 dark:group-hover:bg-gray-700 group-hover:text-orange-600'}`
-                                                     }`}>
-                                                         {React.cloneElement(item.icon, {
-                                                             size: isExpanded ? 16 : 18,
-                                                             strokeWidth: isActive ? 2.2 : 1.75,
-                                                             className: 'transition-transform'
-                                                         })}
-                                                         {item.name === 'Social Hub' && totalSocialCount > 0 && (
-                                                             <span className="absolute -top-1 -right-1 bg-orange-600 text-white text-[8px] font-black rounded-full min-w-[15px] h-[15px] px-0.5 flex items-center justify-center border-2 border-white dark:border-gray-800 z-20 shadow-xs">
-                                                                 {totalSocialCount > 99 ? '99+' : totalSocialCount}
-                                                             </span>
-                                                         )}
-                                                     </div>
-                                                     {isExpanded ? (
-                                                         <span className={`text-[13.5px] text-left transition-colors whitespace-nowrap ${isActive ? 'font-bold text-orange-600 dark:text-orange-400' : 'font-medium'}`}>
-                                                             {item.name}
-                                                         </span>
-                                                     ) : (
-                                                         <span className={`text-[8.5px] mt-0.5 tracking-tight leading-none text-center transition-all duration-200 ${isActive ? 'text-orange-600 dark:text-orange-400 font-bold' : 'text-gray-500 dark:text-gray-400 font-medium'}`}>
-                                                             {item.shortName || item.name}
-                                                         </span>
-                                                     )}
-                                                 </div>
-                                             )}
-                                         </NavLink>
+                                        <div key={item.name} className="flex flex-col">
+                                            <div className="relative flex items-center">
+                                                <NavLink
+                                                    to={item.path}
+                                                    end={item.path === '/dashboard'}
+                                                    title={!isExpanded ? item.name : undefined}
+                                                    onMouseEnter={item.path === '/exam' ? () => examApi.prefetch() : undefined}
+                                                    onTouchStart={item.path === '/exam' ? () => examApi.prefetch() : undefined}
+                                                    onClick={() => {
+                                                        if (item.subItems) setExamsMenuOpen(true);
+                                                        if (onClose) onClose();
+                                                    }}
+                                                    className={({ isActive }) =>
+                                                        `group relative flex-1 flex ${
+                                                            isExpanded 
+                                                                ? `flex-row items-center px-2.5 ${item.subItems ? 'pr-8' : ''} py-2 gap-3 rounded-xl` 
+                                                                : 'flex-col items-center justify-center py-1.5 px-1 rounded-xl'
+                                                        } transition-all duration-200 ${isActive
+                                                            ? isExpanded
+                                                                ? 'bg-orange-500/10 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 font-bold'
+                                                                : 'text-orange-600 dark:text-orange-400 font-bold'
+                                                            : isExpanded
+                                                                ? 'text-gray-750 dark:text-gray-300 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-500/5 dark:hover:bg-orange-500/10'
+                                                                : 'text-gray-500 dark:text-gray-400 hover:text-orange-600 dark:hover:text-orange-400'
+                                                        }`
+                                                    }
+                                                >
+                                                    {({ isActive }) => (
+                                                        <div
+                                                            className={`flex ${
+                                                                isExpanded ? 'flex-row items-center gap-3' : 'flex-col items-center justify-center'
+                                                            } w-full h-full relative active:scale-95 transition-transform duration-100`}
+                                                        >
+                                                            <div className={`relative flex items-center justify-center shrink-0 transition-all duration-200 ${
+                                                                isExpanded
+                                                                    ? `w-8 h-8 rounded-lg ${isActive ? 'bg-orange-500 text-white shadow-xs shadow-orange-500/30' : 'bg-gray-100/80 dark:bg-gray-700/60 text-gray-500 dark:text-gray-400 group-hover:bg-orange-50 dark:group-hover:bg-gray-700 group-hover:text-orange-600'}`
+                                                                    : `w-9 h-9 rounded-xl ${isActive ? 'bg-orange-500 text-white shadow-md shadow-orange-500/30' : 'bg-gray-100/60 dark:bg-gray-800/60 text-gray-500 dark:text-gray-400 group-hover:bg-orange-50 dark:group-hover:bg-gray-700 group-hover:text-orange-600'}`
+                                                            }`}>
+                                                                {React.cloneElement(item.icon, {
+                                                                    size: isExpanded ? 16 : 18,
+                                                                    strokeWidth: isActive ? 2.2 : 1.75,
+                                                                    className: 'transition-transform'
+                                                                })}
+                                                                {item.name === 'Social Hub' && totalSocialCount > 0 && (
+                                                                    <span className="absolute -top-1 -right-1 bg-orange-600 text-white text-[8px] font-black rounded-full min-w-[15px] h-[15px] px-0.5 flex items-center justify-center border-2 border-white dark:border-gray-800 z-20 shadow-xs">
+                                                                        {totalSocialCount > 99 ? '99+' : totalSocialCount}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            {isExpanded ? (
+                                                                <span className={`text-[13.5px] text-left transition-colors whitespace-nowrap ${isActive ? 'font-bold text-orange-600 dark:text-orange-400' : 'font-medium'}`}>
+                                                                    {item.name}
+                                                                </span>
+                                                            ) : (
+                                                                <span className={`text-[8.5px] mt-0.5 tracking-tight leading-none text-center transition-all duration-200 ${isActive ? 'text-orange-600 dark:text-orange-400 font-bold' : 'text-gray-500 dark:text-gray-400 font-medium'}`}>
+                                                                    {item.shortName || item.name}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </NavLink>
+                                                {isExpanded && item.subItems && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={(e) => {
+                                                            e.preventDefault();
+                                                            e.stopPropagation();
+                                                            setExamsMenuOpen((prev) => !prev);
+                                                        }}
+                                                        aria-label={examsMenuOpen ? 'Collapse exam sections' : 'Expand exam sections'}
+                                                        className="absolute right-1.5 p-1.5 rounded-lg text-gray-400 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-500/10 transition-colors cursor-pointer"
+                                                    >
+                                                        {examsMenuOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                                                    </button>
+                                                )}
+                                            </div>
+                                            {isExpanded && item.subItems && examsMenuOpen && (
+                                                <div className="mt-1 ml-6 pl-3 border-l-2 border-orange-200/70 dark:border-gray-700 flex flex-col space-y-0.5">
+                                                    {item.subItems.map((sub) => {
+                                                        const isSubActive = currentExamBoard === sub.boardCode;
+                                                        return (
+                                                            <Link
+                                                                key={sub.boardCode}
+                                                                to={sub.path}
+                                                                onMouseEnter={() => examApi.prefetch()}
+                                                                onClick={() => onClose && onClose()}
+                                                                className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-all ${
+                                                                    isSubActive
+                                                                        ? 'bg-orange-500/10 dark:bg-orange-500/20 text-orange-600 dark:text-orange-400 font-bold'
+                                                                        : 'text-gray-600 dark:text-gray-400 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-500/5 dark:hover:bg-orange-500/10 font-medium'
+                                                                }`}
+                                                            >
+                                                                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                                                    isSubActive ? 'bg-orange-500' : 'bg-gray-300 dark:bg-gray-600'
+                                                                }`} />
+                                                                <span className="truncate">{sub.name}</span>
+                                                            </Link>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
                                     )
                                 ))}
                             </div>

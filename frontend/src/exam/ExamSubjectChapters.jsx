@@ -144,7 +144,7 @@ export default function ExamSubjectChapters() {
                 <div className="p-3 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 rounded-xl text-xs text-red-600 dark:text-red-400 font-semibold">
                     {error}
                 </div>
-                <Link to="/exam" className="inline-flex items-center gap-2 text-xs font-bold text-orange-600">
+                <Link to={board?.code ? `/exam?board=${board.code}` : '/exam'} className="inline-flex items-center gap-2 text-xs font-bold text-orange-600">
                     <ArrowLeft size={16} /> Back to Competitive Exam Center
                 </Link>
             </div>
@@ -169,7 +169,7 @@ export default function ExamSubjectChapters() {
                     to="/exam"
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-orange-500 text-white"
                 >
-                    <ArrowLeft size={14} /> Return to Subjects
+                    <ArrowLeft size={14} /> Return to Exams
                 </Link>
             </div>
         );
@@ -181,11 +181,11 @@ export default function ExamSubjectChapters() {
             <div className="flex items-center justify-between gap-3 pb-2.5 sm:pb-3 border-b border-gray-100 dark:border-gray-800">
                 <button
                     type="button"
-                    onClick={() => navigate('/exam')}
+                    onClick={() => navigate(board?.code ? `/exam?board=${board.code}` : '/exam')}
                     className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 hover:text-orange-600 dark:hover:text-orange-400 transition-colors cursor-pointer"
                 >
                     <ArrowLeft size={15} className="text-orange-500" />
-                    <span>Back to Subjects</span>
+                    <span>Back to {board?.name || 'Subjects'}</span>
                 </button>
 
                 <div className="flex items-center gap-2">
