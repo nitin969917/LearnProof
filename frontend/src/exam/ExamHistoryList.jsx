@@ -10,8 +10,11 @@ import {
     MinusCircle,
     Play,
     RotateCcw,
+    Trash2,
     XCircle,
 } from 'lucide-react';
+import ExamConfirmModal from './ExamConfirmModal';
+import { examError } from './examApi';
 
 const MODE_LABELS = {
     FULL_MOCK: 'Mock Paper',
@@ -128,9 +131,33 @@ export default function ExamHistoryList({
     loading = false,
     onRetake,
     onStartNew,
+    onDeleteAttempt,
+    onClearHistory,
+    clearScopeLabel,
 }) {
     const navigate = useNavigate();
     const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'completed' | 'in_progress'
+    const [confirmTarget, setConfirmTarget] = useState(null); // { kind: 'single', row } | { kind: 'all' }
+    const [deleteBusy, setDeleteBusy] = useState(false);
+    const [deleteError, setDeleteError] = useState('');
+
+    async function handleConfirmDelete() {
+        if (!confirmTarget || deleteBusy) return;
+        setDeleteBusy(true);
+        setDeleteError('');
+        try {
+            if (confirmTarget.kind === 'single' && onDeleteAttempt) {
+                await onDeleteAttempt(confirmTarget.row.id);
+            } else if (confirmTarget.kind === 'all' && onClearHistory) {
+                await onClearHistory();
+            }
+            setConfirmTarget(null);
+        } catch (err) {
+            setDeleteError(examError(err));
+        } finally {
+            setDeleteBusy(false);
+        }
+    }
 
     const stats = useMemo(() => {
         const list = attempts || [];
@@ -214,26 +241,42 @@ export default function ExamHistoryList({
                 </div>
             </div>
 
-            {/* Filter Pills */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {[
-                    { key: 'all', label: `All (${stats.total})` },
-                    { key: 'completed', label: `Completed (${stats.completed})` },
-                    { key: 'in_progress', label: `In Progress (${stats.inProgress})` },
-                ].map((item) => (
+            {/* Filter Pills & Clear History */}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    {[
+                        { key: 'all', label: `All (${stats.total})` },
+                        { key: 'completed', label: `Completed (${stats.completed})` },
+                        { key: 'in_progress', label: `In Progress (${stats.inProgress})` },
+                    ].map((item) => (
+                        <button
+                            key={item.key}
+                            type="button"
+                            onClick={() => setStatusFilter(item.key)}
+                            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors shrink-0 cursor-pointer outline-none focus:outline-none ${
+                                statusFilter === item.key
+                                    ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-xs'
+                                    : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200/80 dark:border-gray-700 hover:text-gray-900 dark:hover:text-white'
+                            }`}
+                        >
+                            {item.label}
+                        </button>
+                    ))}
+                </div>
+
+                {onClearHistory && attempts.length > 0 ? (
                     <button
-                        key={item.key}
                         type="button"
-                        onClick={() => setStatusFilter(item.key)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors shrink-0 cursor-pointer outline-none focus:outline-none ${
-                            statusFilter === item.key
-                                ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-xs'
-                                : 'bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200/80 dark:border-gray-700 hover:text-gray-900 dark:hover:text-white'
-                        }`}
+                        onClick={() => {
+                            setDeleteError('');
+                            setConfirmTarget({ kind: 'all' });
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-red-600 dark:text-red-400 bg-red-50/80 hover:bg-red-100 dark:bg-red-950/40 dark:hover:bg-red-950/70 border border-red-200/70 dark:border-red-900/50 transition-colors cursor-pointer shrink-0 outline-none focus:outline-none"
                     >
-                        {item.label}
+                        <Trash2 size={13} />
+                        <span>{clearScopeLabel || 'Clear History'}</span>
                     </button>
-                ))}
+                ) : null}
             </div>
 
             {/* History Cards Grid */}
@@ -290,17 +333,34 @@ export default function ExamHistoryList({
                                             </span>
                                         </div>
 
-                                        <span
-                                            className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0 ${
-                                                isLive
-                                                    ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800'
-                                                    : isTimedOut
-                                                    ? 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                                                    : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800'
-                                            }`}
-                                        >
-                                            {isLive ? 'In Progress' : isTimedOut ? 'Timed Out' : 'Completed'}
-                                        </span>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <span
+                                                className={`text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0 ${
+                                                    isLive
+                                                        ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800'
+                                                        : isTimedOut
+                                                        ? 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                                                        : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800'
+                                                }`}
+                                            >
+                                                {isLive ? 'In Progress' : isTimedOut ? 'Timed Out' : 'Completed'}
+                                            </span>
+                                            {onDeleteAttempt ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        setDeleteError('');
+                                                        setConfirmTarget({ kind: 'single', row });
+                                                    }}
+                                                    title="Delete this attempt"
+                                                    aria-label={`Delete ${row.title}`}
+                                                    className="p-1.5 rounded-lg text-gray-400 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer outline-none focus:outline-none"
+                                                >
+                                                    <Trash2 size={14} />
+                                                </button>
+                                            ) : null}
+                                        </div>
                                     </div>
 
                                     <div>
@@ -387,6 +447,34 @@ export default function ExamHistoryList({
                     })}
                 </div>
             )}
+
+            <ExamConfirmModal
+                isOpen={Boolean(confirmTarget)}
+                type="danger"
+                iconKey="delete"
+                title={
+                    confirmTarget?.kind === 'all'
+                        ? 'Clear Exam History?'
+                        : 'Delete Exam Attempt?'
+                }
+                message={
+                    confirmTarget?.kind === 'all'
+                        ? 'This will permanently remove these attempts and scorecards from your exam history.'
+                        : `Remove "${confirmTarget?.row?.title || 'this attempt'}" and its scorecard from your exam history?`
+                }
+                error={deleteError}
+                confirmText={confirmTarget?.kind === 'all' ? 'Clear All' : 'Delete'}
+                busyText="Deleting..."
+                cancelText="Cancel"
+                busy={deleteBusy}
+                onConfirm={handleConfirmDelete}
+                onCancel={() => {
+                    if (!deleteBusy) {
+                        setDeleteError('');
+                        setConfirmTarget(null);
+                    }
+                }}
+            />
         </div>
     );
 }

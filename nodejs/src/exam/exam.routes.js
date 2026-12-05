@@ -17,6 +17,8 @@ router.post('/attempts/:id/action', exam.action);
 router.post('/attempts/:id/tab', exam.tab);
 router.post('/attempts/:id/next-group', exam.nextGroup);
 router.post('/attempts/:id/submit', exam.submit);
+router.delete('/attempts', exam.clearHistory);
+router.delete('/attempts/:id', exam.removeAttempt);
 router.post('/attempts/:id/questions/:questionId/ai', exam.askQuestionDoubt);
 router.post('/attempts/:id/ai-analysis', exam.getAttemptAnalysis);
 router.get('/weak-analysis', exam.getBoardWeakAnalysis);

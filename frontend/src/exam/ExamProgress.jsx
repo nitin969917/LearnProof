@@ -44,6 +44,16 @@ export default function ExamProgress() {
         }
     }
 
+    async function handleDeleteAttempt(attemptId) {
+        await examApi.deleteAttempt(attemptId);
+        setRows((prev) => prev.filter((row) => row.id !== attemptId));
+    }
+
+    async function handleClearHistory() {
+        await examApi.clearHistory();
+        setRows([]);
+    }
+
     return (
         <div className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-28 sm:pb-20 space-y-4 select-none">
             <div className="flex items-center justify-between gap-3 pb-3 border-b border-gray-200/80 dark:border-gray-800">
@@ -79,6 +89,8 @@ export default function ExamProgress() {
                 attempts={rows}
                 loading={loading}
                 onStartNew={() => navigate('/exam?tab=papers')}
+                onDeleteAttempt={handleDeleteAttempt}
+                onClearHistory={handleClearHistory}
                 onRetake={(cfg) => {
                     setModalError('');
                     setPending(cfg);

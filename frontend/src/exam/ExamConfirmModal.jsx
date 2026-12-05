@@ -1,12 +1,13 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { AlertCircle, FileCheck2, LogOut, Send, X } from 'lucide-react';
+import { AlertCircle, FileCheck2, LogOut, Send, Trash2, X } from 'lucide-react';
 
 const ICON_MAP = {
     start: FileCheck2,
     submit: Send,
     leave: LogOut,
+    delete: Trash2,
     warning: AlertCircle,
 };
 

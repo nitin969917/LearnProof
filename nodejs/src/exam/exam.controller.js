@@ -26,6 +26,8 @@ const action = wrap(async (req) => exam.applyAction(req.user, req.params.id, req
 const submit = wrap(async (req) => exam.submitAttempt(req.user, req.params.id));
 const nextGroup = wrap(async (req) => exam.advanceGroup(req.user, req.params.id));
 const tab = wrap(async (req) => exam.recordTabSwitch(req.user, req.params.id));
+const removeAttempt = wrap(async (req) => exam.deleteAttempt(req.user, req.params.id));
+const clearHistory = wrap(async (req) => exam.clearHistory(req.user, req.query.boardCode || req.body?.boardCode));
 
 const staffAccess = wrap(async (req) => {
     const role = await exam.staffRole(req.user);
@@ -61,6 +63,8 @@ module.exports = {
     submit,
     nextGroup,
     tab,
+    removeAttempt,
+    clearHistory,
     staffAccess,
     createQuestion,
     staffAttemptList,

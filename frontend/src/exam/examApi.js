@@ -120,6 +120,18 @@ export const examApi = {
             return res.data;
         }),
     tab: (id) => socialApi.post(`/exam/attempts/${id}/tab`).then((res) => res.data),
+    deleteAttempt: (id) =>
+        socialApi.delete(`/exam/attempts/${id}`).then((res) => {
+            apiCache.invalidate('exam:progress:');
+            clearAttemptSessionCache([id]);
+            return res.data;
+        }),
+    clearHistory: (boardCode) =>
+        socialApi.delete('/exam/attempts', { params: boardCode ? { boardCode } : undefined }).then((res) => {
+            apiCache.invalidate('exam:progress:');
+            if (!boardCode) clearAttemptSessionCache();
+            return res.data;
+        }),
     staffAccess: () => socialApi.get('/exam/staff/access').then((res) => res.data),
     createQuestion: (body) =>
         socialApi.post('/exam/staff/questions', body).then((res) => {
@@ -138,6 +150,30 @@ export const examApi = {
     weakAnalysisAi: (boardCode) =>
         socialApi.post('/exam/weak-analysis/ai', { boardCode }).then((res) => res.data),
 };
+
+export function clearAttemptSessionCache(attemptIds) {
+    if (typeof window === 'undefined') return;
+    try {
+        const ids = Array.isArray(attemptIds) ? attemptIds.map(String) : null;
+        for (let i = sessionStorage.length - 1; i >= 0; i -= 1) {
+            const key = sessionStorage.key(i);
+            if (!key) continue;
+            if (!ids) {
+                if (key.startsWith('lp_exam_ai_analysis_') || key.startsWith('lp_exam_ai_doubts_')) {
+                    sessionStorage.removeItem(key);
+                }
+            } else {
+                for (const id of ids) {
+                    if (key.startsWith(`lp_exam_ai_analysis_v2:${id}`) || key.startsWith(`lp_exam_ai_analysis_v3:${id}`) || key.startsWith(`lp_exam_ai_doubts_v1:${id}:`)) {
+                        sessionStorage.removeItem(key);
+                    }
+                }
+            }
+        }
+    } catch {
+        // Ignore storage errors
+    }
+}
 
 export function examError(error) {
     return error?.response?.data?.error || error?.message || 'Something went wrong.';

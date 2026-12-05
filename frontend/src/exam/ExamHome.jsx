@@ -318,17 +318,6 @@ export default function ExamHome() {
         return map;
     }, [attempts]);
 
-    const subjectStatsById = useMemo(() => {
-        const map = new Map();
-        for (const a of attempts) {
-            if (!a.subjectId) continue;
-            const prev = map.get(a.subjectId) || { count: 0 };
-            prev.count += 1;
-            map.set(a.subjectId, prev);
-        }
-        return map;
-    }, [attempts]);
-
     const board = catalog?.boards?.find((item) => item.code === boardCode)
         || (!isHubView && !isHubHistory ? catalog?.boards?.[0] : null);
     const papers = (board?.papers || []).filter((paper) => !/sample/i.test(paper.title));
@@ -378,6 +367,20 @@ export default function ExamHome() {
         } catch (err) {
             setModalError(examError(err));
             setBusy(false);
+        }
+    }
+
+    async function handleDeleteAttempt(attemptId) {
+        await examApi.deleteAttempt(attemptId);
+        setAttempts((prev) => prev.filter((a) => a.id !== attemptId));
+    }
+
+    async function handleClearHistory(targetBoardCode) {
+        await examApi.clearHistory(targetBoardCode);
+        if (targetBoardCode) {
+            setAttempts((prev) => prev.filter((a) => a.boardCode && a.boardCode !== targetBoardCode));
+        } else {
+            setAttempts([]);
         }
     }
 
@@ -494,6 +497,8 @@ export default function ExamHome() {
                         attempts={attempts}
                         loading={historyLoading}
                         onStartNew={() => navigate('/exam')}
+                        onDeleteAttempt={handleDeleteAttempt}
+                        onClearHistory={() => handleClearHistory()}
                         onRetake={(cfg) => {
                             setModalError('');
                             setPending(cfg);
@@ -711,7 +716,6 @@ export default function ExamHome() {
                                     const style = SUBJECT_STYLES[item.code] || SUBJECT_STYLES.PHY;
                                     const IconComponent = SUBJECT_ICON[item.code] || BookOpen;
 
-                                    const subjectAttempts = subjectStatsById.get(item.id)?.count || 0;
                                     return (
                                         <div
                                             key={item.id}
@@ -741,7 +745,6 @@ export default function ExamHome() {
                                                     </div>
                                                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 font-medium">
                                                         {totalQ.toLocaleString()} Practice Questions
-                                                        {subjectAttempts > 0 ? ` · ${subjectAttempts} Attempt${subjectAttempts === 1 ? '' : 's'}` : ''}
                                                     </p>
                                                 </div>
                                             </div>
@@ -952,6 +955,8 @@ export default function ExamHome() {
                                 attempts={boardAttempts}
                                 loading={historyLoading}
                                 onStartNew={() => setView('papers')}
+                                onDeleteAttempt={handleDeleteAttempt}
+                                onClearHistory={() => handleClearHistory(board?.code || boardCode)}
                                 onRetake={(cfg) => {
                                     setModalError('');
                                     setPending(cfg);

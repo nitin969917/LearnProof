@@ -1478,6 +1478,44 @@ async function getBoardWeakAnalysis(user, boardCode, withAi = false) {
     return { summary, weakChapters, aiPlan };
 }
 
+async function deleteAttempt(user, attemptId) {
+    const userId = userIdOf(user);
+    const id = Number(attemptId);
+    if (!Number.isInteger(id) || id <= 0) {
+        throw new ExamError(400, 'Invalid attempt ID.');
+    }
+
+    const attempt = await prisma.examAttempt.findUnique({
+        where: { id },
+        select: { id: true, userId: true },
+    });
+    if (!attempt || attempt.userId !== userId) {
+        throw new ExamError(404, 'Exam attempt not found.');
+    }
+
+    await prisma.examAttempt.delete({ where: { id } });
+    return { deletedId: id };
+}
+
+async function clearHistory(user, boardCode) {
+    const userId = userIdOf(user);
+    const where = { userId };
+
+    if (boardCode) {
+        const board = await prisma.examBoard.findUnique({
+            where: { code: String(boardCode).toUpperCase() },
+            select: { id: true },
+        });
+        if (!board) {
+            return { deletedCount: 0 };
+        }
+        where.boardId = board.id;
+    }
+
+    const result = await prisma.examAttempt.deleteMany({ where });
+    return { deletedCount: result.count };
+}
+
 module.exports = {
     ExamError,
     staffRole,
@@ -1493,6 +1531,8 @@ module.exports = {
     advanceGroup,
     submitAttempt,
     recordTabSwitch,
+    deleteAttempt,
+    clearHistory,
     createQuestion,
     staffAttempts,
     addStaff,
