@@ -691,17 +691,17 @@ export default function ExamResult() {
                                     </div>
 
                                     {/* Ask AI Solution & Doubt Solver Trigger */}
-                                    <div className="pt-1 flex items-center justify-between gap-2">
+                                    <div className="pt-1 flex items-center justify-end gap-2">
                                         <button
                                             type="button"
                                             onClick={() => setAiQuestion(question)}
-                                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50/80 hover:bg-indigo-100/90 text-indigo-700 dark:bg-indigo-950/40 dark:hover:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 transition-colors cursor-pointer active:scale-[0.99] outline-none focus:outline-none"
+                                            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50/90 hover:bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:hover:bg-indigo-950/80 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 transition-colors cursor-pointer active:scale-[0.98] outline-none focus:outline-none"
                                         >
-                                            <Sparkles size={14} className="text-indigo-500 dark:text-indigo-400 shrink-0" />
+                                            <Sparkles size={13} className="text-indigo-500 dark:text-indigo-400 shrink-0" />
                                             <span>
                                                 {(aiChats[question.id]?.length || 0) > 0
-                                                    ? 'View AI Solution & Doubts'
-                                                    : 'AI Solution & Ask Doubt'}
+                                                    ? 'View AI Solution'
+                                                    : 'AI Solution & Doubt'}
                                             </span>
                                             {(aiChats[question.id]?.length || 0) > 0 ? (
                                                 <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-indigo-500 text-white leading-none">

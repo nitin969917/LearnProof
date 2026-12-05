@@ -240,6 +240,15 @@ export const formatQuizMath = (text) => {
   processed = processed.replace(/```[\s\S]*?```/g, protectCode);
   processed = processed.replace(/`[^`\n]+`/g, protectCode);
 
+  // Repair HTML-scraped math fragments like "10$^{$-$3}$", "A$_{2}$", "AB$_{(g)}$", "527$^{o}$C", "$\rightleftharpoons$"
+  processed = processed.replace(/\$([_^]\{)([^}\n]+)\}\$/g, (m, p, inner) => `${p}${inner.replace(/\$/g, '')}}`);
+  processed = processed.replace(/\$(\\rightleftharpoons|\\leftrightharpoons|\\times|\\cdot)\$/g, '$1');
+  processed = processed.replace(/([0-9]+(?:\.[0-9]+)?)\s*\^\{?o\}?\s*([CF])\b/g, '$1^{\\circ}\\text{$2}');
+  processed = processed.replace(/\b([0-9]+(?:\.[0-9]+)?)\s*\\times\s*10\^(\{?-?[0-9]+\}?)/g, (m, n, exp) => {
+    const cleanExp = exp.replace(/^\{|\}$/g, '');
+    return `$${n} \\times 10^{${cleanExp}}$`;
+  });
+
   // Repair formulas that were glued together, including ones already wrapped in $...$.
   processed = processed.replace(/\$\$([\s\S]*?)\$\$|\$(?!\$)([^$\n]+?)\$(?!\$)/g, (full, display, inline) => {
     const inner = braceGluedPowers(display ?? inline);
@@ -520,12 +529,17 @@ export const formatQuizMath = (text) => {
   sentence = sentence.replace(/(f\^\{[^}]+\}\([^)]+\))/g, (m, g1) => protect(`$${g1}$`));
   sentence = sentence.replace(/\(([a-zA-Z0-9]+-[a-zA-Z0-9]+)\)\^([a-zA-Z0-9{}]+)/g, (m, g1, g2) => protect(`$(${g1})^${g2}$`));
 
-  // Subscripts: ONLY for short mathematical identifiers (e.g. a_n, x_i, v_0, T_1, R_1, R_2, B_1, B_2)
-  sentence = sentence.replace(/\b([a-zA-Z]{1,2})\_([0-9a-zA-Z{}]+)\b/g, (m, g1, g2) => protect(`$${g1}_${g2}$`));
+  // Chemical ions & multi-atom subscripts (e.g. H_3O^{+}, NH_4^+, SO_4^{2-}, a_n, K_{c}, A_{2}(g), B_{2(g)}, SO_{3(g)})
+  sentence = sentence.replace(/\b([A-Za-z]+_[0-9]+(?:[A-Za-z]+(?:_[0-9]+)?)*\^\{?[+-0-9]+\}?)/g, (m) => protect(`$${m}$`));
+  sentence = sentence.replace(/\b([0-9]*[a-zA-Z]{1,3})_(\{(?:[0-9a-zA-Z]+(?:\((?:g|l|s|aq)\))?|\((?:g|l|s|aq)\))\}|[0-9]+[a-zA-Z]*|[a-zA-Z])(?:\((g|l|s|aq)\))?/g, (m, base, sub, state) => {
+    const suffix = state ? `(${state})` : '';
+    return protect(`$${base}_${sub}${suffix}$`);
+  });
+  sentence = sentence.replace(/([0-9]+(?:\.[0-9]+)?\^\{\\circ\}\\text\{[CF]\})/g, (m) => protect(`$${m}$`));
   sentence = sentence.replace(/\b([fg]\([a-zA-Z]\))/g, (m, g1) => protect(`$${g1}$`));
   sentence = sentence.replace(/\b([fg]'\([a-zA-Z]\))/g, (m, g1) => protect(`$${g1}$`));
   sentence = sentence.replace(/(?:\\)?\b(sin|cos|tan|cot|sec|csc|log|ln)(?:\(([a-zA-Z0-9.]+)\)|\s+([a-zA-Z0-9]+))/g, (m, g1, g2, g3) => protect(`$\\${g1}(${g2 || g3})$`));
-  sentence = sentence.replace(/\b([a-zA-Z])\s*=\s*([0-9]+(?:\.[0-9]+)?)\b/g, (m, g1, g2) => protect(`$${g1} = ${g2}$`));
+  sentence = sentence.replace(/\b([a-zA-Z])\s*=\s*([0-9]+(?:\.[0-9]+)?)(?![0-9.])/g, (m, g1, g2) => protect(`$${g1} = ${g2}$`));
   sentence = sentence.replace(/\(([a-zA-Z0-9]+\s*-\s*[a-zA-Z0-9]+)\)/g, (m, g1) => protect(`$(${g1})$`));
 
   // Greek Phi symbols with subscripts or standalone
@@ -534,11 +548,11 @@ export const formatQuizMath = (text) => {
   // Resistance with Omega: e.g. R\,\Omega or 50\,\Omega
   sentence = sentence.replace(/\b([a-zA-Z0-9]+)\s*\\,\\Omega/g, (m, v) => protect(`$${v}\\,\\Omega$`));
 
-  // Merge adjacent protected math blocks connected by +, -, =, >, <, \ge, \le cleanly onto one baseline
+  // Merge adjacent protected math blocks connected by +, -, =, >, <, \ge, \le, or chemical reaction arrows
   let prevMerge;
   do {
     prevMerge = sentence;
-    sentence = sentence.replace(/___MATH_BLOCK_(\d+)___\s*([+\-=><]|\\ge|\\le|\\gg|\\ll)\s*___MATH_BLOCK_(\d+)___/g, (m, id1, op, id2) => {
+    sentence = sentence.replace(/___MATH_BLOCK_(\d+)___\s*([+\-=><]|\\ge|\\le|\\gg|\\ll|\\rightleftharpoons|\\leftrightharpoons|\\to|\\rightarrow)\s*___MATH_BLOCK_(\d+)___/g, (m, id1, op, id2) => {
       const a = mathBlocks[parseInt(id1, 10)];
       const b = mathBlocks[parseInt(id2, 10)];
       if (a.startsWith('$$') || b.startsWith('$$')) return m;
