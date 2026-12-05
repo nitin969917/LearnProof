@@ -5,6 +5,7 @@ import { Play, ChevronLeft, ChevronRight, Video, ArrowRight } from 'lucide-react
 import { motion } from 'framer-motion';
 import toast from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
+import MediaCardRowSkeleton from "./MediaCardRowSkeleton";
 
 const VideosSection = ({ data: videos = [], loading = true }) => {
     const { token } = useAuth();
@@ -23,20 +24,7 @@ const VideosSection = ({ data: videos = [], loading = true }) => {
     };
 
     if (loading) {
-        return (
-            <div className="space-y-2 mb-2">
-                <div className="h-6 w-48 bg-gray-200 dark:bg-gray-700 rounded animate-pulse"></div>
-                <div className="flex overflow-x-auto gap-4 pb-2 snap-x snap-mandatory hide-scrollbar">
-                    {Array.from({ length: 4 }).map((_, i) => (
-                        <div key={i} className="flex-shrink-0 w-[280px] sm:w-[320px] bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm p-4 animate-pulse space-y-4">
-                            <div className="aspect-video bg-gray-200 dark:bg-gray-700 rounded-lg"></div>
-                            <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-3/4"></div>
-                            <div className="h-2 bg-gray-200 dark:bg-gray-700 rounded w-full"></div>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        );
+        return <MediaCardRowSkeleton titleWidth="w-44" />;
     }
 
     if (videos.length === 0) {

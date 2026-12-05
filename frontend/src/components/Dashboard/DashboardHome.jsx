@@ -31,6 +31,7 @@ import DailyTasksCard from "./DailyTasksCard";
 import ScreenTimeCard from "./ScreenTimeCard";
 import YourProgressCard from "./YourProgressCard";
 import DashboardHeroBanner from "./DashboardHeroBanner";
+import MediaCardRowSkeleton from "./MediaCardRowSkeleton";
 
 const DashboardHome = () => {
     const { token, user } = useAuth();
@@ -482,13 +483,7 @@ const DashboardHome = () => {
 
                 {/* 4. LEARNING CONTENT SECTION: PLAYLISTS & INDIVIDUAL LESSONS */}
                 {loadingLearnings ? (
-                    <div className="space-y-4 animate-pulse">
-                        <div className="h-5 bg-gray-200 dark:bg-gray-700 rounded w-32"></div>
-                        <div className="flex gap-4 overflow-hidden">
-                            <div className="w-[210px] sm:w-[290px] h-[160px] bg-gray-100 dark:bg-gray-800 rounded-2xl shrink-0"></div>
-                            <div className="w-[210px] sm:w-[290px] h-[160px] bg-gray-100 dark:bg-gray-800 rounded-2xl shrink-0"></div>
-                        </div>
-                    </div>
+                    <MediaCardRowSkeleton titleWidth="w-36" />
                 ) : (playlists.length === 0 && videos.length === 0) ? (
                     /* EMPTY STATE: Shown ONLY when user has neither playlists nor individual lessons */
                     <div className="space-y-3">
