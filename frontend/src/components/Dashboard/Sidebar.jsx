@@ -54,7 +54,7 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
             items: [
                 { name: 'My Learnings', shortName: 'Learnings', icon: <GraduationCap size={20} />, path: '/dashboard/library' },
                 { name: 'Quiz', icon: <BrainCircuit size={20} />, path: '/dashboard/quiz' },
-                { name: 'MHT-CET Exams', shortName: 'Exams', icon: <FileCheck2 size={20} />, path: '/exam' },
+                { name: 'Competitive Exams', shortName: 'Exams', icon: <FileCheck2 size={20} />, path: '/exam' },
                 { name: 'Ask My Notes', shortName: 'Notes', icon: <FileText size={20} />, path: '/dashboard/ask-my-notes' },
                 { name: 'Certificates', icon: <Trophy size={20} />, path: '/dashboard/certificates', hidden: true },
             ]

@@ -58,16 +58,103 @@ const TAB_SLIDE_VARIANTS = {
     exit: (dir) => ({ opacity: 0, x: dir >= 0 ? -24 : 24 }),
 };
 
+const BOARD_META = {
+    MHT_CET_PCM: {
+        shortLabel: 'CET PCM',
+        desktopLabel: 'CET PCM',
+        subtitle: 'MHT-CET · Physics, Chemistry & Maths',
+        durationTitle: '3 Hours',
+        durationSub: '90 + 90 Min',
+        marksTitle: '200 Marks',
+        marksSub: '150 Questions',
+        negTitle: 'No -ve',
+        negSub: 'Marking',
+        note: 'Official MHT-CET Examination paper with 3-hour timer, strict marking and scorecard.',
+        isBio: false,
+    },
+    MHT_CET_PCB: {
+        shortLabel: 'CET PCB',
+        desktopLabel: 'CET PCB',
+        subtitle: 'MHT-CET · Physics, Chemistry & Biology',
+        durationTitle: '3 Hours',
+        durationSub: '90 + 90 Min',
+        marksTitle: '200 Marks',
+        marksSub: '200 Questions',
+        negTitle: 'No -ve',
+        negSub: 'Marking',
+        note: 'Official MHT-CET Examination paper with 3-hour timer, strict marking and scorecard.',
+        isBio: true,
+    },
+    JEE_MAIN: {
+        shortLabel: 'JEE Main',
+        desktopLabel: 'JEE Main',
+        subtitle: 'NTA JEE Main · Physics, Chemistry & Maths',
+        durationTitle: '3 Hours',
+        durationSub: '180 Minutes',
+        marksTitle: '300 Marks',
+        marksSub: '75 Questions',
+        negTitle: '+4 / -1',
+        negSub: 'Negative Marking',
+        note: 'Official JEE Main paper with 3-hour timer, +4/-1 marking, MCQ & Numerical items.',
+        isBio: false,
+    },
+    JEE_ADV: {
+        shortLabel: 'JEE Adv',
+        desktopLabel: 'JEE Advanced',
+        subtitle: 'IIT JEE Advanced · Paper 1 & Paper 2',
+        durationTitle: '3 Hours',
+        durationSub: 'Per Paper',
+        marksTitle: 'Mixed',
+        marksSub: 'SCQ · Multi · Num',
+        negTitle: 'JEE Adv',
+        negSub: 'Marking Rules',
+        note: 'Official JEE Advanced paper supporting Single-Choice, Multiple-Correct & Numerical questions.',
+        isBio: false,
+    },
+    NEET: {
+        shortLabel: 'NEET UG',
+        desktopLabel: 'NEET (UG)',
+        subtitle: 'NTA NEET · Physics, Chemistry & Biology',
+        durationTitle: '3 Hours',
+        durationSub: '180 Minutes',
+        marksTitle: '720 Marks',
+        marksSub: '180 Questions',
+        negTitle: '+4 / -1',
+        negSub: 'Negative Marking',
+        note: 'Official NEET (UG) paper with 720-mark scoring, +4/-1 marking and instant scorecard.',
+        isBio: true,
+    },
+};
+
+function getBoardMeta(board) {
+    const code = board?.code || '';
+    if (BOARD_META[code]) return BOARD_META[code];
+    return {
+        shortLabel: board?.name || 'Exam',
+        desktopLabel: board?.name || 'Exam',
+        subtitle: board?.name || 'Competitive Exam',
+        durationTitle: '3 Hours',
+        durationSub: 'Timed Exam',
+        marksTitle: 'Full Test',
+        marksSub: 'Mock Paper',
+        negTitle: '+4 / -1',
+        negSub: 'Marking',
+        note: 'Official Previous Year Question Paper with real exam timer and scorecard.',
+        isBio: code.includes('PCB') || code === 'NEET',
+    };
+}
+
 export default function ExamHome() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const initialTab = searchParams.get('tab');
+    const initialBoardParam = searchParams.get('board') || sessionStorage.getItem('lp_exam_board') || '';
     const cachedCatalog = useMemo(() => examApi.getCachedCatalog(), []);
     const cachedProgress = useMemo(() => examApi.getCachedProgress(), []);
     const [catalog, setCatalog] = useState(cachedCatalog);
     const [attempts, setAttempts] = useState(cachedProgress?.attempts || []);
     const [historyLoading, setHistoryLoading] = useState(!cachedProgress);
-    const [boardCode, setBoardCode] = useState(cachedCatalog?.boards?.[0]?.code || '');
+    const [boardCode, setBoardCode] = useState(initialBoardParam || cachedCatalog?.boards?.[0]?.code || '');
     const [view, setViewState] = useState(
         initialTab === 'papers' || initialTab === 'history' ? initialTab : 'chapters'
     ); // 'chapters' | 'papers' | 'history'
@@ -157,7 +244,10 @@ export default function ExamHome() {
             .then((data) => {
                 if (cancelled) return;
                 setCatalog(data);
-                setBoardCode((prev) => prev || data.boards[0]?.code || '');
+                setBoardCode((prev) => {
+                    if (prev && data.boards?.some((b) => b.code === prev)) return prev;
+                    return data.boards?.[0]?.code || '';
+                });
             })
             .catch((err) => {
                 if (!cancelled && !examApi.getCachedCatalog()) {
@@ -214,10 +304,10 @@ export default function ExamHome() {
     const paperYears = useMemo(() => {
         const years = new Set();
         for (const p of papers) {
-            const m = p.title.match(/\b(20\d\d)\b/);
+            const m = p.title.match(/\b((?:19|20)\d\d)\b/);
             if (m) years.add(m[1]);
         }
-        return ['ALL', ...Array.from(years).sort((a, b) => b - a)];
+        return ['ALL', ...Array.from(years).sort((a, b) => Number(b) - Number(a))];
     }, [papers]);
 
     const filteredPapers = useMemo(() => {
@@ -234,6 +324,12 @@ export default function ExamHome() {
 
     function chooseBoard(code) {
         setBoardCode(code);
+        setSelectedPaperYear('ALL');
+        setPaperQuery('');
+        sessionStorage.setItem('lp_exam_board', code);
+        const params = new URLSearchParams(searchParams);
+        params.set('board', code);
+        setSearchParams(params, { replace: true });
     }
 
     async function begin() {
@@ -249,8 +345,9 @@ export default function ExamHome() {
         }
     }
 
-    const isPCB = boardCode.includes('PCB');
-    const streamName = isPCB ? 'PCB' : 'PCM';
+    const activeMeta = getBoardMeta(board);
+    const isBioIcon = activeMeta.isBio;
+    const examBadge = activeMeta.desktopLabel;
 
     return (
         <div
@@ -258,35 +355,37 @@ export default function ExamHome() {
             onTouchEnd={handleSwipeEnd}
             className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-28 sm:pb-20 space-y-3.5 sm:space-y-6 select-none touch-pan-y"
         >
-            {/* Stream Header Card: Compact stream selector on mobile, full header on desktop */}
-            <div className="bg-white dark:bg-gray-800/90 lg:bg-transparent lg:dark:bg-transparent rounded-2xl lg:rounded-none border border-orange-100/90 dark:border-gray-800 lg:border-0 lg:border-b lg:border-gray-100 lg:dark:border-gray-800 p-3 sm:px-4 lg:px-0 lg:pt-0 lg:pb-3.5 shadow-xs lg:shadow-none flex items-center justify-between gap-3">
+            {/* Exam Switcher Header Card */}
+            <div className="bg-white dark:bg-gray-800/90 lg:bg-transparent lg:dark:bg-transparent rounded-2xl lg:rounded-none border border-orange-100/90 dark:border-gray-800 lg:border-0 lg:border-b lg:border-gray-100 lg:dark:border-gray-800 p-3 sm:px-4 lg:px-0 lg:pt-0 lg:pb-3.5 shadow-xs lg:shadow-none flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 {/* Mobile & Tablet Left Label */}
-                <div className="flex lg:hidden items-center gap-2.5 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-950/50 border border-orange-100 dark:border-orange-500/20 flex items-center justify-center text-orange-500 shrink-0">
-                        {isPCB ? <Dna size={18} /> : <Atom size={18} />}
-                    </div>
-                    <div className="min-w-0">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 leading-none">
-                            Exam Stream
-                        </p>
-                        <p className="text-sm font-black text-gray-900 dark:text-white truncate mt-1 leading-tight">
-                            {isPCB ? 'PCB · Biology' : 'PCM · Maths'}
-                        </p>
+                <div className="flex lg:hidden items-center justify-between gap-2.5 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-950/50 border border-orange-100 dark:border-orange-500/20 flex items-center justify-center text-orange-500 shrink-0">
+                            {isBioIcon ? <Dna size={18} /> : <Atom size={18} />}
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 leading-none">
+                                Competitive Exams
+                            </p>
+                            <p className="text-sm font-black text-gray-900 dark:text-white truncate mt-1 leading-tight">
+                                {activeMeta.subtitle}
+                            </p>
+                        </div>
                     </div>
                 </div>
 
                 {/* Desktop Left Header */}
-                <div className="hidden lg:flex items-center gap-3">
+                <div className="hidden lg:flex items-center gap-3 shrink-0">
                     <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 flex items-center justify-center text-orange-600 shrink-0">
                         <FileCheck2 size={20} className="text-orange-500" />
                     </div>
                     <div>
                         <div className="flex items-center gap-2">
                             <h1 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
-                                MHT-CET Exam Center
+                                Competitive Exam Center
                             </h1>
                             <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400">
-                                {streamName}
+                                {examBadge}
                             </span>
                         </div>
                         <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 font-medium">
@@ -295,17 +394,17 @@ export default function ExamHome() {
                     </div>
                 </div>
 
-                {/* Stream Toggle: Compact dark-slate segmented pill to distinguish from primary tabs */}
-                <div className="inline-flex items-center gap-1 bg-gray-100/90 dark:bg-gray-900 p-1 rounded-xl shrink-0">
+                {/* Exam Selector: Horizontally scrollable pill bar on small screens */}
+                <div className="inline-flex items-center gap-1 bg-gray-100/90 dark:bg-gray-900 p-1 rounded-xl overflow-x-auto no-scrollbar max-w-full">
                     {(catalog?.boards || []).map((item) => {
-                        const code = item.name.replace('MHT-CET ', '').trim();
+                        const meta = getBoardMeta(item);
                         const isActive = item.code === boardCode;
                         return (
                             <button
                                 key={item.code}
                                 type="button"
                                 onClick={() => chooseBoard(item.code)}
-                                className={`relative z-10 px-3.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap text-center outline-none focus:outline-none ${
+                                className={`relative z-10 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap text-center shrink-0 outline-none focus:outline-none ${
                                     isActive
                                         ? 'text-white dark:text-gray-900'
                                         : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
@@ -318,10 +417,8 @@ export default function ExamHome() {
                                         transition={{ type: 'spring', stiffness: 500, damping: 35 }}
                                     />
                                 )}
-                                <span className="sm:hidden">{code}</span>
-                                <span className="hidden sm:inline">
-                                    {code} ({code === 'PCM' ? 'Maths' : 'Biology'})
-                                </span>
+                                <span className="sm:hidden">{meta.shortLabel}</span>
+                                <span className="hidden sm:inline">{meta.desktopLabel}</span>
                             </button>
                         );
                     })}
@@ -344,7 +441,7 @@ export default function ExamHome() {
             {!catalog && !error ? (
                 <div className="flex flex-col items-center justify-center min-h-[40vh] py-16 text-center">
                     <div className="w-8 h-8 border-3 border-orange-500 border-t-transparent rounded-full animate-spin mb-3" />
-                    <p className="text-xs font-bold text-gray-400 dark:text-gray-500">Loading MHT-CET catalog...</p>
+                    <p className="text-xs font-bold text-gray-400 dark:text-gray-500">Loading competitive exams catalog...</p>
                 </div>
             ) : !catalog ? null : (
                 <>
@@ -517,10 +614,10 @@ export default function ExamHome() {
                                             </span>
                                         </div>
                                         <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
-                                            Sit a Complete MHT-CET {streamName} Paper
+                                            Sit a Complete {board?.name || examBadge} Paper
                                         </h3>
                                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">
-                                            Official 3-hour shift papers with section timer and instant scorecard.
+                                            {activeMeta.note}
                                         </p>
                                     </div>
                                     <div className="w-9 h-9 rounded-full bg-orange-500 text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -530,20 +627,20 @@ export default function ExamHome() {
 
                                 <div className="bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 rounded-2xl p-4 sm:p-5 flex flex-col justify-center">
                                     <p className="text-[11px] font-black uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-2.5">
-                                        MHT-CET {streamName} Exam Pattern
+                                        {board?.name || examBadge} Exam Pattern
                                     </p>
                                     <div className="grid grid-cols-3 gap-2 text-center">
                                         <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60">
-                                            <div className="text-xs sm:text-sm font-black text-gray-900 dark:text-white">3 Hours</div>
-                                            <div className="text-[10px] font-semibold text-gray-400 mt-0.5">90 + 90 Min</div>
+                                            <div className="text-xs sm:text-sm font-black text-gray-900 dark:text-white">{activeMeta.durationTitle}</div>
+                                            <div className="text-[10px] font-semibold text-gray-400 mt-0.5">{activeMeta.durationSub}</div>
                                         </div>
                                         <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60">
-                                            <div className="text-xs sm:text-sm font-black text-gray-900 dark:text-white">200 Marks</div>
-                                            <div className="text-[10px] font-semibold text-gray-400 mt-0.5">150 Questions</div>
+                                            <div className="text-xs sm:text-sm font-black text-gray-900 dark:text-white">{activeMeta.marksTitle}</div>
+                                            <div className="text-[10px] font-semibold text-gray-400 mt-0.5">{activeMeta.marksSub}</div>
                                         </div>
                                         <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50">
-                                            <div className="text-xs sm:text-sm font-black text-emerald-700 dark:text-emerald-400">No -ve</div>
-                                            <div className="text-[10px] font-semibold text-emerald-600/80 dark:text-emerald-400/70 mt-0.5">Marking</div>
+                                            <div className="text-xs sm:text-sm font-black text-emerald-700 dark:text-emerald-400">{activeMeta.negTitle}</div>
+                                            <div className="text-[10px] font-semibold text-emerald-600/80 dark:text-emerald-400/70 mt-0.5">{activeMeta.negSub}</div>
                                         </div>
                                     </div>
                                 </div>
@@ -620,7 +717,7 @@ export default function ExamHome() {
                                                     setModalError('');
                                                     setPending({
                                                         title: paper.title,
-                                                        note: `Official MHT-CET Examination paper with 3-hour timer, strict marking and scorecard.`,
+                                                        note: activeMeta.note,
                                                         durationSeconds: paper.durationSeconds,
                                                         questionCount: paper.questionCount,
                                                         body: {

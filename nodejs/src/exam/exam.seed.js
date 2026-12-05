@@ -2,10 +2,11 @@ const prisma = require('../lib/prisma');
 const { markingFor } = require('./exam.marking');
 
 const BOARDS = [
-    { code: 'JEE_MAIN', name: 'JEE Main', skin: 'NTA', languages: 'en,hi' },
-    { code: 'NEET', name: 'NEET (UG)', skin: 'NTA', languages: 'en,hi' },
     { code: 'MHT_CET_PCM', name: 'MHT-CET PCM', skin: 'CET', languages: 'en,mr,ur' },
     { code: 'MHT_CET_PCB', name: 'MHT-CET PCB', skin: 'CET', languages: 'en,mr,ur' },
+    { code: 'JEE_MAIN', name: 'JEE Main', skin: 'NTA', languages: 'en' },
+    { code: 'JEE_ADV', name: 'JEE Advanced', skin: 'NTA', languages: 'en' },
+    { code: 'NEET', name: 'NEET (UG)', skin: 'NTA', languages: 'en' },
 ];
 
 const SUBJECTS = {

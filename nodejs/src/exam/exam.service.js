@@ -1,7 +1,7 @@
 const prisma = require('../lib/prisma');
 const translate = require('google-translate-api-x');
 const { ensureSampleBank } = require('./exam.seed');
-const { markingFor, splitLanguages } = require('./exam.marking');
+const { BOARD_ORDER, markingFor, splitLanguages, unpackLocaleOptions, evaluateAnswer } = require('./exam.marking');
 
 class ExamError extends Error {
     constructor(status, message) {
@@ -84,18 +84,13 @@ function requireStaff(role, allowed) {
 }
 
 function parseOptions(raw) {
-    try {
-        const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
-        if (!Array.isArray(value)) return [];
-        return value;
-    } catch (error) {
-        return [];
-    }
+    return unpackLocaleOptions(raw);
 }
 
 function paletteStatus(response) {
     if (!response || !response.visited) return 'not_visited';
-    const saved = Boolean(response.saved && response.selectedKey);
+    const hasKey = response.selectedKey !== undefined && response.selectedKey !== null && String(response.selectedKey).trim() !== '';
+    const saved = Boolean(response.saved && hasKey);
     if (response.markedForReview && saved) return 'answered_marked';
     if (response.markedForReview) return 'marked';
     if (saved) return 'answered';
@@ -147,17 +142,21 @@ async function loadLocales(questionIds, withSolution) {
     const map = new Map();
     for (const row of rows) {
         if (!map.has(row.questionId)) map.set(row.questionId, {});
+        const { questionType, options } = parseOptions(row.options);
         map.get(row.questionId)[row.lang] = {
             stem: row.stem,
-            options: parseOptions(row.options),
+            questionType,
+            options,
             ...(withSolution ? { solution: row.solution || '' } : {}),
         };
     }
     return map;
 }
 
-function publicQuestion(item, locales, attempt, reviewKey) {
+function publicQuestion(item, locales, attempt, reviewKey, responseRow) {
     const state = groupState(attempt, item);
+    const locMap = locales.get(item.questionId) || {};
+    const qType = locMap.en?.questionType || Object.values(locMap)[0]?.questionType || 'mcq';
     const base = {
         id: item.questionId,
         sortOrder: item.sortOrder,
@@ -168,15 +167,21 @@ function publicQuestion(item, locales, attempt, reviewKey) {
         marksPerCorrect: item.marksPerCorrect,
         negativePerWrong: item.negativePerWrong,
         groupState: state,
+        questionType: qType,
     };
     if (state === 'future' || state === 'closed') {
         return { ...base, hidden: true };
     }
+    const correctKey = reviewKey ? (reviewKey.get(item.questionId) || null) : null;
+    const isAnswered = Boolean(responseRow?.saved && responseRow?.selectedKey !== undefined && responseRow?.selectedKey !== null && String(responseRow.selectedKey).trim() !== '');
+    const isCorrect = reviewKey
+        ? (isAnswered && evaluateAnswer(responseRow.selectedKey, correctKey, qType))
+        : undefined;
     return {
         ...base,
         hidden: false,
-        locales: locales.get(item.questionId) || {},
-        ...(reviewKey ? { correctOptionKey: reviewKey.get(item.questionId) || null } : {}),
+        locales: locMap,
+        ...(reviewKey ? { correctOptionKey: correctKey, isCorrect } : {}),
     };
 }
 
@@ -258,8 +263,8 @@ async function presentAttempt(attempt, { review = false } = {}) {
         },
         counts: countsFor(attempt.items, attempt.responses, attempt),
         questions: attempt.items.map((item) => {
-            const question = publicQuestion(item, locales, review ? { ...attempt, sectionLock: 'NONE' } : attempt, keys);
             const response = responses.get(item.questionId);
+            const question = publicQuestion(item, locales, review ? { ...attempt, sectionLock: 'NONE' } : attempt, keys, response);
             return {
                 ...question,
                 response: {
@@ -285,9 +290,14 @@ async function finalize(attempt, status) {
     const questionIds = fresh.items.map((item) => item.questionId);
     const questions = await prisma.examQuestion.findMany({
         where: { id: { in: questionIds } },
-        select: { id: true, correctOptionKey: true },
+        select: {
+            id: true,
+            correctOptionKey: true,
+            locales: { where: { lang: 'en' }, select: { options: true } },
+        },
     });
     const keys = new Map(questions.map((question) => [question.id, question.correctOptionKey]));
+    const qTypes = new Map(questions.map((question) => [question.id, parseOptions(question.locales?.[0]?.options).questionType]));
     const responses = responseMap(fresh.responses);
 
     let score = 0;
@@ -301,12 +311,13 @@ async function finalize(attempt, status) {
     for (const item of fresh.items) {
         maxScore += item.marksPerCorrect;
         const response = responses.get(item.questionId);
-        const saved = Boolean(response?.saved && response.selectedKey);
+        const hasKey = response?.selectedKey !== undefined && response?.selectedKey !== null && String(response.selectedKey).trim() !== '';
+        const saved = Boolean(response?.saved && hasKey);
         if (!saved) {
             unansweredCount += 1;
             continue;
         }
-        if (response.selectedKey === keys.get(item.questionId)) {
+        if (evaluateAnswer(response.selectedKey, keys.get(item.questionId), qTypes.get(item.questionId))) {
             score += item.marksPerCorrect;
             correctCount += 1;
             mistakeWrites.push({ questionId: item.questionId, correct: true });
@@ -459,7 +470,7 @@ async function startAttempt(user, body) {
     const userId = userIdOf(user);
     const mode = String(body.mode || '').toUpperCase();
     const board = await prisma.examBoard.findUnique({ where: { code: body.boardCode } });
-    if (!board || !board.code.startsWith('MHT_CET')) throw new ExamError(404, 'Only MHT-CET is available right now.');
+    if (!board) throw new ExamError(404, 'Exam board not found.');
     const language = body.lang || 'en';
 
     if (mode === 'FULL_MOCK') {
@@ -589,11 +600,12 @@ async function applyAction(user, attemptId, body) {
     } else if (action === 'clear') {
         data = { visited: true, selectedKey: null, saved: false };
     } else if (action === 'save_next' || action === 'mark_next') {
-        const selectedKey = body.selectedKey ? String(body.selectedKey) : null;
+        const rawKey = body.selectedKey !== undefined && body.selectedKey !== null ? String(body.selectedKey).trim() : '';
+        const selectedKey = rawKey !== '' ? rawKey : null;
         data = {
             visited: true,
             selectedKey,
-            saved: Boolean(selectedKey),
+            saved: selectedKey !== null,
             markedForReview: action === 'mark_next',
         };
     } else {
@@ -678,7 +690,6 @@ async function catalog() {
         await ensureBank();
         const [boards, chapterCounts] = await Promise.all([
             prisma.examBoard.findMany({
-                where: { code: { startsWith: 'MHT_CET' } },
                 orderBy: { id: 'asc' },
                 include: {
                     subjects: {
@@ -700,12 +711,17 @@ async function catalog() {
                 by: ['chapterId'],
                 where: {
                     chapterId: { not: null },
-                    board: { code: { startsWith: 'MHT_CET' } },
                     locales: { some: NOT_PLACEHOLDER_LOCALE },
                 },
                 _count: { _all: true },
             }),
         ]);
+
+        boards.sort((a, b) => {
+            const ia = BOARD_ORDER.indexOf(a.code);
+            const ib = BOARD_ORDER.indexOf(b.code);
+            return (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+        });
 
         const countByChapterId = new Map(
             chapterCounts.map((row) => [row.chapterId, row._count?._all || 0])
@@ -880,7 +896,7 @@ async function createQuestion(user, body) {
     requireStaff(await staffRole(user), ['AUTHOR', 'EXAM_ADMIN']);
     await ensureBank();
     const board = await prisma.examBoard.findUnique({ where: { code: body.boardCode } });
-    if (!board || !board.code.startsWith('MHT_CET')) throw new ExamError(404, 'Only MHT-CET is available right now.');
+    if (!board) throw new ExamError(404, 'Exam board not found.');
     const subject = await prisma.examSubject.findUnique({
         where: { boardId_code: { boardId: board.id, code: String(body.subjectCode || '').toUpperCase() } },
     });

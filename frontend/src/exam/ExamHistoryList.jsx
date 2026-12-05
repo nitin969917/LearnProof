@@ -243,7 +243,18 @@ export default function ExamHistoryList({
                     {filtered.map((row) => {
                         const isLive = row.status === 'IN_PROGRESS';
                         const isTimedOut = row.status === 'TIMED_OUT';
-                        const streamCode = (row.boardCode || '').includes('PCB') ? 'PCB' : 'PCM';
+                        const streamCode =
+                            row.boardCode === 'MHT_CET_PCB'
+                                ? 'MHT-CET PCB'
+                                : row.boardCode === 'MHT_CET_PCM'
+                                ? 'MHT-CET PCM'
+                                : row.boardCode === 'JEE_MAIN'
+                                ? 'JEE Main'
+                                : row.boardCode === 'JEE_ADV'
+                                ? 'JEE Adv'
+                                : row.boardCode === 'NEET'
+                                ? 'NEET (UG)'
+                                : row.boardCode || 'Exam';
                         const modeLabel = MODE_LABELS[row.mode] || 'Exam';
                         const pct = row.maxScore ? Math.round(((row.score || 0) / row.maxScore) * 100) : 0;
                         const timeTaken = formatTimeTaken(row.startedAt, row.submittedAt);

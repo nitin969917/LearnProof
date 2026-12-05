@@ -145,7 +145,7 @@ export default function ExamSubjectChapters() {
                     {error}
                 </div>
                 <Link to="/exam" className="inline-flex items-center gap-2 text-xs font-bold text-orange-600">
-                    <ArrowLeft size={16} /> Back to MHT-CET Exam Center
+                    <ArrowLeft size={16} /> Back to Competitive Exam Center
                 </Link>
             </div>
         );
@@ -190,7 +190,7 @@ export default function ExamSubjectChapters() {
 
                 <div className="flex items-center gap-2">
                     <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400">
-                        {board?.name?.replace('MHT-CET ', '') || 'MHT-CET'}
+                        {board?.name || 'Competitive Exam'}
                     </span>
                 </div>
             </div>

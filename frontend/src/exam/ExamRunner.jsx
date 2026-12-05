@@ -275,6 +275,44 @@ export default function ExamRunner() {
         }
     };
 
+    const shortBoardLabel = (code) => {
+        if (!code) return 'EXAM';
+        if (code === 'JEE_MAIN') return 'JEE Main';
+        if (code === 'JEE_ADV') return 'JEE Adv';
+        if (code === 'NEET') return 'NEET UG';
+        return code.replace('MHT_CET_', 'CET ');
+    };
+
+    const currentType = content?.questionType || current?.questionType || ((content?.options?.length || 0) > 0 ? 'mcq' : 'integer');
+    const selectedMultiSet = new Set(
+        draftKey ? String(draftKey).toUpperCase().split(',').map((s) => s.trim()).filter(Boolean) : []
+    );
+
+    const toggleMultiOption = (key) => {
+        const next = new Set(selectedMultiSet);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        const joined = Array.from(next).sort().join(',');
+        setDraftKey(joined || null);
+    };
+
+    const appendNumPad = (token) => {
+        const cur = draftKey === null || draftKey === undefined ? '' : String(draftKey);
+        if (token === 'CLR') {
+            setDraftKey(null);
+            return;
+        }
+        if (token === 'BKSP') {
+            const nxt = cur.slice(0, -1);
+            setDraftKey(nxt === '' ? null : nxt);
+            return;
+        }
+        if (token === '-' && cur.length > 0) return;
+        if (token === '.' && cur.includes('.')) return;
+        if (cur.length >= 14) return;
+        setDraftKey(cur + token);
+    };
+
     return (
         <div className="h-dvh w-screen overflow-hidden flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 select-none">
             {/* Top Navigation Bar: Theme-aware header respecting iOS/Android safe area inset */}
@@ -283,7 +321,7 @@ export default function ExamRunner() {
                     {/* Left: Test Details */}
                     <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                         <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md bg-orange-50 text-orange-600 border border-orange-200/80 dark:bg-orange-500/20 dark:text-orange-400 dark:border-orange-500/30 shrink-0">
-                            {state.board?.code?.replace('MHT_CET_', '') || 'CET'}
+                            {shortBoardLabel(state.board?.code)}
                         </span>
                         <div className="min-w-0">
                             <h1 className="text-xs sm:text-base font-bold text-gray-900 dark:text-white truncate leading-tight" title={state.title}>
@@ -443,9 +481,21 @@ export default function ExamRunner() {
                                         </span>
                                     )}
                                 </div>
-                                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800 shrink-0">
-                                    +{current.marks || 1} Mark · No Negative
-                                </span>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                    {currentType === 'mcqm' && (
+                                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800">
+                                            Multi Correct
+                                        </span>
+                                    )}
+                                    {currentType === 'integer' && (
+                                        <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800">
+                                            Numerical
+                                        </span>
+                                    )}
+                                    <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800">
+                                        +{current.marksPerCorrect ?? current.marks ?? 1} · {current.negativePerWrong ? `-${current.negativePerWrong} Negative` : 'No Negative'}
+                                    </span>
+                                </div>
                             </div>
 
                             {/* Question Stem Text */}
@@ -469,60 +519,103 @@ export default function ExamRunner() {
                                 </div>
                             )}
 
-                            {/* Multiple Choice Options List */}
-                            <div className="space-y-2.5 sm:space-y-3 pt-1">
-                                {(content?.options || []).map((option) => {
-                                    const isSelected = draftKey === option.key;
-                                    return (
-                                        <div
-                                            key={option.key}
-                                            role="button"
-                                            tabIndex={0}
-                                            onClick={() => setDraftKey(isSelected ? null : option.key)}
-                                            className={`group relative flex items-center justify-between gap-3 px-3.5 py-3 sm:p-4 min-h-[54px] rounded-xl border-2 transition-all cursor-pointer active:scale-[0.99] outline-none focus:outline-none ${
-                                                isSelected
-                                                    ? 'bg-orange-50/80 dark:bg-orange-950/30 border-orange-500 shadow-xs'
-                                                    : 'bg-white dark:bg-slate-850 border-slate-200 dark:border-slate-800 hover:border-orange-300 dark:hover:border-orange-500/50'
-                                            }`}
-                                        >
-                                            <div className="flex items-center gap-3 min-w-0 flex-1">
-                                                <div className={`w-8 h-8 rounded-lg font-black text-xs leading-none flex items-center justify-center shrink-0 transition-colors ${
+                            {/* Interactive Answer Area: Numerical vs Multiple-Correct vs Single-Choice MCQ */}
+                            {currentType === 'integer' ? (
+                                <div className="space-y-3 pt-1">
+                                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                                        <input
+                                            type="text"
+                                            inputMode="decimal"
+                                            value={draftKey === null || draftKey === undefined ? '' : draftKey}
+                                            onChange={(e) => {
+                                                const v = e.target.value.replace(/[^0-9.\-]/g, '');
+                                                setDraftKey(v === '' ? null : v);
+                                            }}
+                                            placeholder="Enter numerical answer (e.g. 4 or 1.25)"
+                                            className="w-full sm:max-w-xs px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-base font-mono font-bold text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+                                        />
+                                        <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">
+                                            Type or use keypad below
+                                        </span>
+                                    </div>
+                                    <div className="grid grid-cols-4 gap-1.5 max-w-xs">
+                                        {['7', '8', '9', 'BKSP', '4', '5', '6', 'CLR', '1', '2', '3', '-', '0', '.'].map((k) => (
+                                            <button
+                                                key={k}
+                                                type="button"
+                                                onClick={() => appendNumPad(k)}
+                                                className={`py-2.5 rounded-xl text-xs font-black border transition-colors cursor-pointer active:scale-95 ${
+                                                    k === 'CLR' || k === 'BKSP'
+                                                        ? 'bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 border-orange-200/80 dark:border-orange-800/60'
+                                                        : 'bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'
+                                                } ${k === '0' ? 'col-span-2' : ''}`}
+                                            >
+                                                {k === 'BKSP' ? '⌫' : k === 'CLR' ? 'Clear' : k}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            ) : (
+                                <div className="space-y-2.5 sm:space-y-3 pt-1">
+                                    {currentType === 'mcqm' && (
+                                        <p className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                                            Select one or more correct options
+                                        </p>
+                                    )}
+                                    {(content?.options || []).map((option) => {
+                                        const isMulti = currentType === 'mcqm';
+                                        const isSelected = isMulti ? selectedMultiSet.has(option.key) : draftKey === option.key;
+                                        return (
+                                            <div
+                                                key={option.key}
+                                                role="button"
+                                                tabIndex={0}
+                                                onClick={() => isMulti ? toggleMultiOption(option.key) : setDraftKey(isSelected ? null : option.key)}
+                                                className={`group relative flex items-center justify-between gap-3 px-3.5 py-3 sm:p-4 min-h-[54px] rounded-xl border-2 transition-all cursor-pointer active:scale-[0.99] outline-none focus:outline-none ${
                                                     isSelected
-                                                        ? 'bg-orange-500 text-white shadow-xs'
-                                                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                                                        ? 'bg-orange-50/80 dark:bg-orange-950/30 border-orange-500 shadow-xs'
+                                                        : 'bg-white dark:bg-slate-850 border-slate-200 dark:border-slate-800 hover:border-orange-300 dark:hover:border-orange-500/50'
+                                                }`}
+                                            >
+                                                <div className="flex items-center gap-3 min-w-0 flex-1">
+                                                    <div className={`w-8 h-8 rounded-lg font-black text-xs leading-none flex items-center justify-center shrink-0 transition-colors ${
+                                                        isSelected
+                                                            ? 'bg-orange-500 text-white shadow-xs'
+                                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                                                    }`}>
+                                                        {option.key}
+                                                    </div>
+
+                                                    <div className="flex flex-col justify-center gap-1.5 flex-1 min-w-0 text-sm sm:text-[15px] font-medium leading-snug text-slate-800 dark:text-slate-100 break-words">
+                                                        {option.image && (
+                                                            <img
+                                                                src={
+                                                                    option.image.startsWith('/') || option.image.startsWith('http')
+                                                                        ? option.image
+                                                                        : `/media/exam_images/${option.image.split('/').pop()}`
+                                                                }
+                                                                alt={`Option ${option.key}`}
+                                                                className="max-h-24 object-contain rounded self-start"
+                                                                loading="lazy"
+                                                            />
+                                                        )}
+                                                        {option.text ? <QuizMathText text={option.text} className="!block leading-snug" /> : null}
+                                                    </div>
+                                                </div>
+
+                                                {/* Radio Circle (SCQ) or Square Checkbox (MCQM) */}
+                                                <div className={`w-5 h-5 ${isMulti ? 'rounded-md' : 'rounded-full'} border-2 flex items-center justify-center shrink-0 transition-colors ${
+                                                    isSelected
+                                                        ? 'border-orange-500 bg-orange-500'
+                                                        : 'border-slate-300 dark:border-slate-600'
                                                 }`}>
-                                                    {option.key}
-                                                </div>
-
-                                                <div className="flex flex-col justify-center gap-1.5 flex-1 min-w-0 text-sm sm:text-[15px] font-medium leading-snug text-slate-800 dark:text-slate-100 break-words">
-                                                    {option.image && (
-                                                        <img
-                                                            src={
-                                                                option.image.startsWith('/') || option.image.startsWith('http')
-                                                                    ? option.image
-                                                                    : `/media/exam_images/${option.image.split('/').pop()}`
-                                                            }
-                                                            alt={`Option ${option.key}`}
-                                                            className="max-h-24 object-contain rounded self-start"
-                                                            loading="lazy"
-                                                        />
-                                                    )}
-                                                    {option.text ? <QuizMathText text={option.text} className="!block leading-snug" /> : null}
+                                                    {isSelected && (isMulti ? <span className="text-[11px] font-black text-white leading-none">✓</span> : <div className="w-2 h-2 rounded-full bg-white" />)}
                                                 </div>
                                             </div>
-
-                                            {/* Radio Circle */}
-                                            <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
-                                                isSelected
-                                                    ? 'border-orange-500 bg-orange-500'
-                                                    : 'border-slate-300 dark:border-slate-600'
-                                            }`}>
-                                                {isSelected && <div className="w-2 h-2 rounded-full bg-white" />}
-                                            </div>
-                                        </div>
-                                    );
-                                })}
-                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
 
                             {/* Secondary Card Actions: Clear & Mark for Review */}
                             <div className="pt-3 mt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">

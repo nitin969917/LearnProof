@@ -145,8 +145,8 @@ const TopBar = ({ onMenuClick }) => {
                         <div className="flex lg:hidden items-center gap-3 px-2 sm:px-4 min-w-0">
                             <div className="border-l border-gray-200 dark:border-gray-700 h-8"></div>
                             <div className="min-w-0">
-                                <h1 className="text-sm sm:text-base font-black text-gray-900 dark:text-white leading-tight">MHT-CET</h1>
-                                <p className="text-[9px] text-gray-400 dark:text-gray-500 uppercase tracking-widest font-black">Exams &amp; Mock Tests</p>
+                                <h1 className="text-sm sm:text-base font-black text-gray-900 dark:text-white leading-tight">Competitive Exams</h1>
+                                <p className="text-[9px] text-gray-400 dark:text-gray-500 uppercase tracking-widest font-black">CET · JEE · NEET</p>
                             </div>
                         </div>
                     )}

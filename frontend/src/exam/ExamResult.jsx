@@ -94,10 +94,12 @@ export default function ExamResult() {
             const marks = q.marksPerCorrect || 1;
             const neg = q.negativePerWrong || 0;
             entry.maxScore += marks;
-            const isAnswered = Boolean(q.response?.saved && q.response?.selectedKey);
+            const rawSel = q.response?.selectedKey;
+            const isAnswered = Boolean(q.response?.saved && rawSel !== undefined && rawSel !== null && String(rawSel).trim() !== '');
+            const isRight = isAnswered && (q.isCorrect !== undefined ? Boolean(q.isCorrect) : rawSel === q.correctOptionKey);
             if (!isAnswered) {
                 entry.skipped += 1;
-            } else if (q.response.selectedKey === q.correctOptionKey) {
+            } else if (isRight) {
                 entry.correct += 1;
                 entry.score += marks;
             } else {
@@ -112,9 +114,10 @@ export default function ExamResult() {
     const filteredQuestions = useMemo(() => {
         if (!state?.questions) return [];
         return state.questions.filter((question) => {
-            const isAnswered = Boolean(question.response?.saved && question.response?.selectedKey);
-            const isCorrect = isAnswered && question.response.selectedKey === question.correctOptionKey;
-            const isWrong = isAnswered && question.response.selectedKey !== question.correctOptionKey;
+            const rawSel = question.response?.selectedKey;
+            const isAnswered = Boolean(question.response?.saved && rawSel !== undefined && rawSel !== null && String(rawSel).trim() !== '');
+            const isCorrect = isAnswered && (question.isCorrect !== undefined ? Boolean(question.isCorrect) : rawSel === question.correctOptionKey);
+            const isWrong = isAnswered && !isCorrect;
 
             if (filter === 'correct') return isCorrect;
             if (filter === 'wrong') return isWrong;
@@ -184,7 +187,8 @@ export default function ExamResult() {
     }
 
     const retakeConfig = buildRetakeConfig(state);
-    const streamCode = (state.board?.code || '').includes('PCB') ? 'PCB' : 'PCM';
+    const bCode = state.board?.code || '';
+    const streamCode = bCode === 'JEE_MAIN' ? 'JEE Main' : bCode === 'JEE_ADV' ? 'JEE Adv' : bCode === 'NEET' ? 'NEET' : (bCode.includes('PCB') ? 'PCB' : 'PCM');
     const ringRadius = 42;
     const ringCircumference = 2 * Math.PI * ringRadius;
     const ringOffset = ringCircumference * (1 - stats.percentage / 100);
@@ -235,7 +239,7 @@ export default function ExamResult() {
                                 {streamCode}
                             </span>
                             <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400">
-                                {state.board?.name || 'MHT-CET'}
+                                {state.board?.name || 'Competitive Exam'}
                             </span>
                         </div>
                         <span
@@ -476,10 +480,18 @@ export default function ExamResult() {
                     <div className="space-y-3">
                         {filteredQuestions.map((question) => {
                             const content = question.locales?.en;
-                            const chosen = content?.options?.find((option) => option.key === question.response.selectedKey);
-                            const correct = content?.options?.find((option) => option.key === question.correctOptionKey);
-                            const isAnswered = Boolean(question.response.saved && question.response.selectedKey);
-                            const isRight = isAnswered && question.response.selectedKey === question.correctOptionKey;
+                            const qType = content?.questionType || question.questionType || ((content?.options?.length || 0) > 0 ? 'mcq' : 'integer');
+                            const rawSel = question.response?.selectedKey;
+                            const isAnswered = Boolean(question.response?.saved && rawSel !== undefined && rawSel !== null && String(rawSel).trim() !== '');
+                            const isRight = isAnswered && (question.isCorrect !== undefined ? Boolean(question.isCorrect) : rawSel === question.correctOptionKey);
+                            const chosen = qType === 'mcq' ? content?.options?.find((option) => option.key === rawSel) : null;
+                            const correct = qType === 'mcq' ? content?.options?.find((option) => option.key === question.correctOptionKey) : null;
+                            const chosenList = qType === 'mcqm'
+                                ? String(rawSel || '').split(',').map((k) => k.trim()).filter(Boolean).map((k) => content?.options?.find((o) => o.key === k) || { key: k, text: '' })
+                                : [];
+                            const correctList = qType === 'mcqm'
+                                ? String(question.correctOptionKey || '').split(',').map((k) => k.trim()).filter(Boolean).map((k) => content?.options?.find((o) => o.key === k) || { key: k, text: '' })
+                                : [];
 
                             return (
                                 <article
@@ -553,7 +565,32 @@ export default function ExamResult() {
                                             <div className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-1.5">
                                                 Your Answer
                                             </div>
-                                            {chosen ? (
+                                            {qType === 'integer' ? (
+                                                isAnswered ? (
+                                                    <span className={`text-sm font-mono font-black ${isRight ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-600 dark:text-red-400'}`}>
+                                                        {rawSel}
+                                                    </span>
+                                                ) : (
+                                                    <span className="text-xs font-semibold text-gray-400 dark:text-gray-500">Not answered</span>
+                                                )
+                                            ) : qType === 'mcqm' ? (
+                                                chosenList.length > 0 ? (
+                                                    <div className="space-y-1.5">
+                                                        {chosenList.map((ch) => (
+                                                            <div key={ch.key} className="flex items-center gap-2">
+                                                                <span className={`w-6 h-6 rounded-md font-black text-[11px] flex items-center justify-center shrink-0 ${isRight ? 'bg-emerald-500 text-white' : 'bg-red-500 text-white'}`}>
+                                                                    {ch.key}
+                                                                </span>
+                                                                <span className="text-xs font-semibold text-gray-800 dark:text-gray-100">
+                                                                    {ch.text ? <QuizMathText text={ch.text} /> : null}
+                                                                </span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-xs font-semibold text-gray-400 dark:text-gray-500">Not answered</span>
+                                                )
+                                            ) : chosen ? (
                                                 <div className="flex items-center gap-2.5">
                                                     <span
                                                         className={`w-7 h-7 rounded-lg font-black text-xs leading-none flex items-center justify-center shrink-0 ${
@@ -589,7 +626,24 @@ export default function ExamResult() {
                                             <div className="text-[10px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-1.5">
                                                 Correct Answer
                                             </div>
-                                            {correct ? (
+                                            {qType === 'integer' ? (
+                                                <span className="text-sm font-mono font-black text-emerald-700 dark:text-emerald-300">
+                                                    {question.correctOptionKey}
+                                                </span>
+                                            ) : qType === 'mcqm' ? (
+                                                <div className="space-y-1.5">
+                                                    {correctList.map((cr) => (
+                                                        <div key={cr.key} className="flex items-center gap-2">
+                                                            <span className="w-6 h-6 rounded-md font-black text-[11px] flex items-center justify-center shrink-0 bg-emerald-500 text-white">
+                                                                {cr.key}
+                                                            </span>
+                                                            <span className="text-xs font-semibold text-gray-800 dark:text-gray-100">
+                                                                {cr.text ? <QuizMathText text={cr.text} /> : null}
+                                                            </span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            ) : correct ? (
                                                 <div className="flex items-center gap-2.5">
                                                     <span className="w-7 h-7 rounded-lg font-black text-xs leading-none flex items-center justify-center shrink-0 bg-emerald-500 text-white">
                                                         {correct.key}
@@ -617,6 +671,17 @@ export default function ExamResult() {
                                             )}
                                         </div>
                                     </div>
+
+                                    {content?.solution ? (
+                                        <div className="rounded-xl p-3 sm:p-3.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700/60 space-y-1">
+                                            <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                                Solution
+                                            </div>
+                                            <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                                                <QuizMathText text={content.solution} className="!block leading-relaxed" />
+                                            </div>
+                                        </div>
+                                    ) : null}
                                 </article>
                             );
                         })}

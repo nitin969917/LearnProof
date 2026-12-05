@@ -314,16 +314,16 @@ const DashboardHome = () => {
                                     <FileCheck2 className="w-5 h-5 text-orange-600" strokeWidth={2.2} />
                                 </div>
                                 <h3 className="text-base font-bold text-gray-900 dark:text-white leading-tight">
-                                    MHT-CET Exams
+                                    Competitive Exams
                                 </h3>
                             </div>
                             <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mt-3 leading-relaxed line-clamp-2">
-                                Official shift question papers &amp; chapter PYQs with real 3-hr timer.
+                                Official shift papers &amp; chapter PYQs for MHT-CET, JEE &amp; NEET.
                             </p>
                         </div>
                         <div className="flex items-center justify-between mt-4 pt-2">
                             <span className="text-xs font-bold text-orange-600 dark:text-orange-400 bg-orange-100/70 dark:bg-orange-950/50 px-3 py-1 rounded-full">
-                                PCM &amp; PCB
+                                CET · JEE · NEET
                             </span>
                             <div className="w-8 h-8 rounded-full bg-[#F97316] text-white flex items-center justify-center shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform shrink-0">
                                 <ArrowRight className="w-4 h-4 text-white" strokeWidth={2.5} />
@@ -458,10 +458,10 @@ const DashboardHome = () => {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                     <h3 className="text-[13.5px] sm:text-[14px] font-bold text-gray-900 dark:text-white leading-tight">
-                                        MHT-CET
+                                        Competitive Exams
                                     </h3>
                                     <p className="text-[11px] sm:text-xs text-orange-600 dark:text-orange-400 font-semibold leading-snug mt-0.5 line-clamp-1">
-                                        Mock papers &amp; PYQs
+                                        CET · JEE · NEET PYQs
                                     </p>
                                 </div>
                             </div>

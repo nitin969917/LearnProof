@@ -112,6 +112,9 @@ function StaffDesk() {
                     <select value={form.boardCode} onChange={(event) => setForm({ ...form, boardCode: event.target.value })}>
                         <option value="MHT_CET_PCM">MHT-CET PCM</option>
                         <option value="MHT_CET_PCB">MHT-CET PCB</option>
+                        <option value="JEE_MAIN">JEE Main</option>
+                        <option value="JEE_ADV">JEE Advanced</option>
+                        <option value="NEET">NEET (UG)</option>
                     </select>
                     <select value={form.subjectCode} onChange={(event) => setForm({ ...form, subjectCode: event.target.value })}>
                         <option value="PHY">Physics</option>
