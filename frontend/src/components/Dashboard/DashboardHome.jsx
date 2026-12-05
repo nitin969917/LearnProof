@@ -305,26 +305,26 @@ const DashboardHome = () => {
                         onMouseEnter={() => examApi.prefetch()}
                         onTouchStart={() => examApi.prefetch()}
                         onClick={() => navigate('/exam')}
-                        className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700/80 p-4 xl:p-5 flex flex-col justify-between shadow-sm hover:shadow-md transition-all group cursor-pointer select-none min-h-[168px] min-w-0 overflow-hidden"
+                        className="bg-gradient-to-br from-[#EEF2FF] via-[#F5F3FF] to-white dark:from-indigo-950/45 dark:via-violet-950/25 dark:to-gray-800 rounded-3xl border border-indigo-200/90 dark:border-indigo-700/60 p-4 xl:p-5 flex flex-col justify-between shadow-sm shadow-indigo-500/10 hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-600 transition-all group cursor-pointer select-none min-h-[168px] min-w-0 overflow-hidden"
                     >
                         <div className="min-w-0">
                             <div className="flex items-center gap-3 min-w-0">
-                                <div className="w-10 h-10 rounded-full bg-orange-100/80 dark:bg-orange-950/50 text-orange-600 flex items-center justify-center shrink-0">
-                                    <FileCheck2 className="w-5 h-5 text-orange-600" strokeWidth={2.2} />
+                                <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                    <FileCheck2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" strokeWidth={2.2} />
                                 </div>
                                 <h3 className="text-[14.5px] xl:text-[15.5px] font-bold text-gray-900 dark:text-white leading-tight min-w-0 break-words">
                                     Competitive Exams
                                 </h3>
                             </div>
-                            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mt-3 leading-relaxed line-clamp-2">
+                            <p className="text-xs text-gray-600 dark:text-gray-300 font-medium mt-3 leading-relaxed line-clamp-2">
                                 Official shift papers &amp; chapter PYQs for MHT-CET, JEE &amp; NEET.
                             </p>
                         </div>
                         <div className="flex items-center justify-between gap-2 mt-4 pt-2">
-                            <span className="text-[11px] font-bold text-orange-600 dark:text-orange-400 bg-orange-100/70 dark:bg-orange-950/50 px-2.5 py-1 rounded-full whitespace-nowrap truncate">
+                            <span className="text-[11px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-100/90 dark:bg-indigo-950/70 px-2.5 py-1 rounded-full whitespace-nowrap truncate">
                                 CET · JEE · NEET
                             </span>
-                            <div className="w-8 h-8 rounded-full bg-[#F97316] text-white flex items-center justify-center shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform shrink-0">
+                            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/25 group-hover:scale-105 transition-transform shrink-0">
                                 <ArrowRight className="w-4 h-4 text-white" strokeWidth={2.5} />
                             </div>
                         </div>
@@ -394,18 +394,18 @@ const DashboardHome = () => {
                             onMouseEnter={() => examApi.prefetch()}
                             onTouchStart={() => examApi.prefetch()}
                             onClick={() => navigate('/exam')}
-                            className="bg-gradient-to-r from-[#FFF7ED] to-[#FFFDFB] dark:from-gray-800 dark:to-gray-800/95 border border-[#FED7AA] dark:border-orange-900/40 rounded-2xl p-3 sm:p-3.5 flex items-center justify-between gap-2 shadow-sm hover:shadow-md transition-all cursor-pointer group select-none min-w-0 overflow-hidden"
+                            className="bg-gradient-to-r from-[#EEF2FF] via-[#F5F3FF] to-white dark:from-indigo-950/50 dark:via-violet-950/30 dark:to-gray-800 border border-[#C7D2FE] dark:border-indigo-700/60 rounded-2xl p-3 sm:p-3.5 flex items-center justify-between gap-2 shadow-sm shadow-indigo-500/10 hover:shadow-md transition-all cursor-pointer group select-none min-w-0 overflow-hidden"
                         >
                             <div className="flex items-center gap-3 min-w-0 flex-1">
-                                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-orange-100 dark:bg-orange-950/50 flex items-center justify-center shrink-0">
-                                    <FileCheck2 className="w-5 h-5 text-orange-600" strokeWidth={2.2} />
+                                <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-indigo-100 dark:bg-indigo-900/60 flex items-center justify-center shrink-0">
+                                    <FileCheck2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" strokeWidth={2.2} />
                                 </div>
                                 <div className="min-w-0 flex-1">
                                     <div className="flex items-center gap-2 min-w-0">
                                         <h3 className="text-[14.5px] sm:text-[15.5px] font-bold text-gray-900 dark:text-white leading-tight truncate">
                                             Competitive Exams
                                         </h3>
-                                        <span className="text-[10px] font-bold text-orange-700 dark:text-orange-300 bg-orange-100/90 dark:bg-orange-950/70 px-2 py-0.5 rounded-full shrink-0">
+                                        <span className="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-100/95 dark:bg-indigo-950/80 px-2 py-0.5 rounded-full shrink-0">
                                             CET · JEE · NEET
                                         </span>
                                     </div>
@@ -414,7 +414,7 @@ const DashboardHome = () => {
                                     </p>
                                 </div>
                             </div>
-                            <div className="w-8 h-8 rounded-full bg-[#F97316] text-white flex items-center justify-center shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform shrink-0">
+                            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-500/25 group-hover:scale-105 transition-transform shrink-0">
                                 <ArrowRight className="w-4 h-4 text-white" strokeWidth={2.5} />
                             </div>
                         </div>

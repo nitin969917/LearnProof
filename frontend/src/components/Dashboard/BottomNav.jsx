@@ -1,9 +1,10 @@
 import React from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Home, GraduationCap, Users2, Radio, User } from 'lucide-react';
+import { Home, GraduationCap, FileCheck2, Users2, User } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useSocialMessageStore } from '../../store/socialMessageStore';
 import { useSocialFeedStore } from '../../store/socialFeedStore';
+import { examApi } from '../../exam/examApi';
 import UserAvatar from '../Common/UserAvatar.jsx';
 
 const BottomNav = () => {
@@ -22,12 +23,12 @@ const BottomNav = () => {
         return null;
     }
 
-    // 5 Constant Sections: Home, Learn, Social, Rooms, Profile
+    // 5 Constant Sections: Home, Learn, Exams, Social, Profile
     const navItems = [
         { name: 'Home', icon: Home, path: '/dashboard' },
         { name: 'Learn', icon: GraduationCap, path: '/dashboard/library' },
+        { name: 'Exams', icon: FileCheck2, path: '/exam' },
         { name: 'Social', icon: Users2, path: '/dashboard/social/feed', badge: totalSocialCount > 0 ? totalSocialCount : null },
-        { name: 'Rooms', icon: Radio, path: '/dashboard/live-rooms' },
         { name: 'Profile', icon: User, path: '/dashboard/social/profile' },
     ];
 
@@ -45,9 +46,11 @@ const BottomNav = () => {
                 currentPath.startsWith('/dashboard/ask-my-notes') ||
                 currentPath.startsWith('/dashboard/playlist') ||
                 currentPath.startsWith('/dashboard/roadmap') ||
-                currentPath.startsWith('/dashboard/certificates') ||
-                currentPath.startsWith('/exam')
+                currentPath.startsWith('/dashboard/certificates')
             );
+        }
+        if (path === '/exam') {
+            return currentPath.startsWith('/exam');
         }
         if (path === '/dashboard/social/profile' || path === '/dashboard/social?tab=profile') {
             return currentSearch.includes('tab=profile') || currentPath.includes('/social/profile');
@@ -58,9 +61,6 @@ const BottomNav = () => {
                 !currentSearch.includes('tab=profile') &&
                 !currentPath.includes('/social/profile')
             );
-        }
-        if (path === '/dashboard/live-rooms') {
-            return currentPath.startsWith('/dashboard/live-rooms');
         }
         return currentPath.startsWith(path);
     };
@@ -75,6 +75,9 @@ const BottomNav = () => {
             navigate('/dashboard/social/feed');
         } else if (item.name === 'Learn') {
             navigate('/dashboard/library');
+        } else if (item.name === 'Exams') {
+            examApi.prefetch();
+            navigate('/exam');
         } else {
             navigate(item.path);
         }
@@ -86,9 +89,11 @@ const BottomNav = () => {
                 {navItems.map((item) => {
                     const isActive = checkActive(item.path);
                     return (
-                        <button
+                            <button
                             key={item.name}
                             type="button"
+                            onTouchStart={() => item.name === 'Exams' && examApi.prefetch()}
+                            onMouseEnter={() => item.name === 'Exams' && examApi.prefetch()}
                             onClick={(e) => handleItemClick(e, item)}
                             className="relative flex flex-col items-center justify-center flex-1 h-full py-1.5 no-underline touch-manipulation select-none outline-none border-none focus:outline-none focus:ring-0 focus-visible:outline-none active:outline-none cursor-pointer bg-transparent"
                         >
