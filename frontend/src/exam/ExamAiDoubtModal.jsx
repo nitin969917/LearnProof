@@ -37,26 +37,126 @@ function GeminiSparkleIcon({ className = 'w-5 h-5' }) {
     );
 }
 
+function sanitizeAiMarkdown(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    let s = raw.trim();
+    // Strip dangling bold marker if odd number of "**" pairs
+    const boldMarkers = s.match(/\*\*/g);
+    if (boldMarkers && boldMarkers.length % 2 !== 0) {
+        s = s.replace(/\*\*\s*$/, '').trim();
+    }
+    return preprocessMath(s);
+}
+
+function ExamAiThinkingLoader({ isInitialSolve, sortOrder, sectionName }) {
+    const [stage, setStage] = useState(0);
+    const [elapsedMs, setElapsedMs] = useState(0);
+
+    const steps = useMemo(() => (
+        isInitialSolve
+            ? [
+                `Reading Question ${sortOrder} & official key`,
+                `Analyzing ${sectionName || 'core'} concepts & formulas`,
+                'Writing complete step-by-step solution',
+            ]
+            : [
+                'Understanding your doubt',
+                'Checking steps & calculations',
+                'Preparing clear explanation',
+            ]
+    ), [isInitialSolve, sortOrder, sectionName]);
+
+    useEffect(() => {
+        setStage(0);
+        setElapsedMs(0);
+        const start = Date.now();
+        const timer = setInterval(() => {
+            const diff = Date.now() - start;
+            setElapsedMs(diff);
+            if (diff > 2400) setStage(2);
+            else if (diff > 1000) setStage(1);
+        }, 200);
+        return () => clearInterval(timer);
+    }, [isInitialSolve, sortOrder]);
+
+    const secText = `${(elapsedMs / 1000).toFixed(1)}s`;
+
+    return (
+        <div className="flex items-start gap-3">
+            <div className="relative w-7 h-7 rounded-full bg-indigo-50 dark:bg-indigo-500/15 flex items-center justify-center shrink-0 mt-0.5">
+                <div className="absolute inset-0 rounded-full border-2 border-indigo-400/40 border-t-indigo-600 animate-spin" />
+                <GeminiSparkleIcon className="w-3.5 h-3.5 animate-pulse" />
+            </div>
+
+            <div className="flex-1 min-w-0 p-3.5 rounded-2xl bg-indigo-50/50 dark:bg-white/[0.04] border border-indigo-100/80 dark:border-white/10 space-y-2.5 max-w-lg">
+                <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold text-indigo-700 dark:text-indigo-300">
+                        LearnProof AI is solving...
+                    </span>
+                    <span className="text-[11px] font-mono font-bold text-indigo-500/80 dark:text-indigo-400 tabular-nums">
+                        {secText}
+                    </span>
+                </div>
+
+                <div className="space-y-1.5">
+                    {steps.map((label, idx) => {
+                        const done = idx < stage;
+                        const active = idx === stage;
+                        return (
+                            <div
+                                key={label}
+                                className={`flex items-center gap-2 text-xs transition-opacity duration-300 ${
+                                    done
+                                        ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                                        : active
+                                        ? 'text-gray-900 dark:text-white font-bold'
+                                        : 'text-gray-400 dark:text-gray-500 opacity-60'
+                                }`}
+                            >
+                                {done ? (
+                                    <span className="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                        <Check size={10} strokeWidth={3} />
+                                    </span>
+                                ) : active ? (
+                                    <span className="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin shrink-0" />
+                                ) : (
+                                    <span className="w-4 h-4 rounded-full border border-gray-300 dark:border-gray-600 shrink-0" />
+                                )}
+                                <span className="truncate">{label}</span>
+                            </div>
+                        );
+                    })}
+                </div>
+
+                <div className="space-y-1.5 pt-1">
+                    <div className="h-2 rounded-full bg-indigo-100/80 dark:bg-white/10 animate-pulse w-11/12" />
+                    <div className="h-2 rounded-full bg-indigo-100/70 dark:bg-white/10 animate-pulse w-3/4" />
+                </div>
+            </div>
+        </div>
+    );
+}
+
 function AiMarkdownMessage({ content }) {
     const formatted = useMemo(() => {
         if (!content || typeof content !== 'string') return '';
         try {
-            return preprocessMath(content);
+            return sanitizeAiMarkdown(content);
         } catch {
             return content;
         }
     }, [content]);
 
     return (
-        <div className="text-[14.5px] sm:text-[15px] text-gray-800 dark:text-gray-100 leading-[1.65] space-y-2.5 break-words overflow-x-hidden">
+        <div className="text-[14.5px] sm:text-[15.5px] text-gray-800 dark:text-gray-100 leading-[1.7] space-y-2.5 break-words overflow-x-hidden [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-2 [&_.katex-display]:my-2 [&_.katex-display]:px-3 [&_.katex-display]:rounded-xl [&_.katex-display]:bg-gray-50 dark:[&_.katex-display]:bg-white/[0.04]">
             <ReactMarkdown
                 remarkPlugins={[remarkGfm, remarkMath]}
                 rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: false, errorColor: 'currentColor' }]]}
                 components={{
-                    p: ({ node, ...props }) => <p className="leading-[1.65] mb-2.5 last:mb-0" {...props} />,
+                    p: ({ node, ...props }) => <p className="leading-[1.7] mb-2.5 last:mb-0" {...props} />,
                     ul: ({ node, ...props }) => <ul className="list-disc pl-5 space-y-2 my-2" {...props} />,
                     ol: ({ node, ...props }) => <ol className="list-decimal pl-5 space-y-2 my-2" {...props} />,
-                    li: ({ node, ...props }) => <li className="leading-[1.65]" {...props} />,
+                    li: ({ node, ...props }) => <li className="leading-[1.7]" {...props} />,
                     strong: ({ node, ...props }) => <strong className="font-bold text-gray-900 dark:text-white" {...props} />,
                     h1: ({ node, ...props }) => <h4 className="font-extrabold text-gray-900 dark:text-white text-[15px] sm:text-base mt-3.5 mb-1.5" {...props} />,
                     h2: ({ node, ...props }) => <h4 className="font-extrabold text-gray-900 dark:text-white text-[15px] sm:text-base mt-3.5 mb-1.5" {...props} />,
@@ -222,7 +322,7 @@ export default function ExamAiDoubtModal({
                         exit={{ opacity: 0, y: 40, scale: 0.98 }}
                         transition={{ type: 'spring', damping: 28, stiffness: 320 }}
                         onClick={(e) => e.stopPropagation()}
-                        className="relative w-full sm:max-w-xl h-[86dvh] sm:h-[82dvh] max-h-[760px] bg-white dark:bg-[#1b1c1f] border-t sm:border border-gray-200/80 dark:border-white/10 rounded-t-[28px] sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden overscroll-none"
+                        className="relative w-full sm:max-w-2xl md:max-w-3xl lg:max-w-4xl h-[88dvh] sm:h-[85dvh] max-h-[860px] bg-white dark:bg-[#1b1c1f] border-t sm:border border-gray-200/80 dark:border-white/10 rounded-t-[28px] sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden overscroll-none"
                     >
                         {/* Top Drag Handle (mobile cue) */}
                         <div className="flex justify-center pt-2.5 pb-1 shrink-0 sm:hidden">
@@ -370,21 +470,11 @@ export default function ExamAiDoubtModal({
                             })}
 
                             {loading ? (
-                                <div className="flex items-start gap-2.5">
-                                    <div className="w-6 h-6 rounded-full bg-indigo-50 dark:bg-indigo-500/15 flex items-center justify-center shrink-0 mt-0.5 animate-pulse">
-                                        <GeminiSparkleIcon className="w-3.5 h-3.5" />
-                                    </div>
-                                    <div className="flex-1 space-y-2 py-1">
-                                        <div className="flex items-center gap-2 text-xs font-semibold text-gray-500 dark:text-gray-400">
-                                            <span>{messages.length === 0 ? `Solving Question ${question.sortOrder}...` : 'Thinking...'}</span>
-                                        </div>
-                                        <div className="space-y-1.5 max-w-sm">
-                                            <div className="h-2.5 rounded-full bg-gray-100 dark:bg-white/10 animate-pulse w-full" />
-                                            <div className="h-2.5 rounded-full bg-gray-100 dark:bg-white/10 animate-pulse w-5/6" />
-                                            <div className="h-2.5 rounded-full bg-gray-100 dark:bg-white/10 animate-pulse w-2/3" />
-                                        </div>
-                                    </div>
-                                </div>
+                                <ExamAiThinkingLoader
+                                    isInitialSolve={messages.length === 0}
+                                    sortOrder={question.sortOrder}
+                                    sectionName={question.sectionName}
+                                />
                             ) : null}
 
                             {error ? (

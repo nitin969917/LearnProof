@@ -150,7 +150,7 @@ export const preprocessMath = (text) => {
       let t = token;
 
       // Auto-wrap unwrapped \frac{...}{...} outside math delimiters
-      t = t.replace(/(^|[^$])\\frac\{([^{}]+)\}\{([^{}]+)\}(?!\$)/g, (m, prefix, g1, g2) => `${prefix}$ \\frac{${g1}}{${g2}} $`);
+      t = t.replace(/(^|[^$])\\frac\{([^{}]+)\}\{([^{}]+)\}(?!\$)/g, (m, prefix, g1, g2) => `${prefix}$\\frac{${g1}}{${g2}}$`);
 
       // Auto-wrap unwrapped standalone Greek letters and math symbols
       const symbolsToWrap = [
@@ -257,7 +257,6 @@ export const formatQuizMath = (text) => {
     .replace(/∫/g, '\\int ')
     .replace(/∑/g, '\\sum ')
     .replace(/∏/g, '\\prod ')
-    .replace(/√/g, '\\sqrt ')
     .replace(/∞/g, '\\infty ')
     .replace(/≠/g, '\\neq ')
     .replace(/≤/g, '\\le ')
@@ -276,24 +275,38 @@ export const formatQuizMath = (text) => {
     .replace(/Δ/g, '\\Delta ')
     .replace(/ε/g, '\\epsilon ');
 
-  // Normalize multi-digit positive and negative unicode superscript runs (e.g. 10¹⁷ -> 10^{17}, 10⁻³ -> 10^{-3})
-  const supMap = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', 'ⁿ': 'n' };
+  // Convert √(...) cleanly to \sqrt{...} before parenthesized exponents are processed
+  processed = processed.replace(/√\s*\(([^()]+(?:\([^()]*\)[^()]*)*)\)/g, '\\sqrt{$1}');
+  processed = processed.replace(/√([0-9a-zA-Z]+)/g, '\\sqrt{$1}');
+  processed = processed.replace(/√/g, '\\sqrt ');
+
+  // Normalize multi-digit positive and negative unicode superscript runs EVERYWHERE (with or without leading base)
+  // Fixes "⁴⁷C_4" -> "^{47}C_4" instead of "^4^7C_4"
+  const supMap = {
+    '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4',
+    '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9',
+    'ⁿ': 'n', 'ʳ': 'r', 'ⁱ': 'i', '⁺': '+',
+  };
   const toAsciiSup = (s) => s.split('').map(c => supMap[c] ?? c).join('');
-  processed = processed.replace(/([0-9a-zA-Z_})\]]+)⁻([⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]+|[0-9]+)/g, (m, b, exp) => `${b}^{-${toAsciiSup(exp)}}`);
-  processed = processed.replace(/⁻([⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]+|[0-9]+)/g, (m, exp) => `^{-${toAsciiSup(exp)}}`);
-  processed = processed.replace(/([0-9a-zA-Z_})\]]+)([⁰¹²³⁴⁵⁶⁷⁸⁹ⁿ]{2,})/g, (m, b, exp) => `${b}^{${toAsciiSup(exp)}}`);
+  processed = processed.replace(/([0-9a-zA-Z_})\]]*)⁻([⁰¹²³⁴⁵⁶⁷⁸⁹ⁿʳⁱ⁺]+|[0-9]+)/g, (m, b, exp) => `${b}^{-${toAsciiSup(exp)}}`);
+  processed = processed.replace(/([⁰¹²³⁴⁵⁶⁷⁸⁹ⁿʳⁱ⁺]{2,})/g, (m, exp) => `^{${toAsciiSup(exp)}}`);
   processed = processed
-    .replace(/⁰/g, '^0')
-    .replace(/¹/g, '^1')
-    .replace(/²/g, '^2')
-    .replace(/³/g, '^3')
-    .replace(/⁴/g, '^4')
-    .replace(/⁵/g, '^5')
-    .replace(/⁶/g, '^6')
-    .replace(/⁷/g, '^7')
-    .replace(/⁸/g, '^8')
-    .replace(/⁹/g, '^9')
-    .replace(/ⁿ/g, '^n')
+    .replace(/⁰/g, '^{0}')
+    .replace(/¹/g, '^{1}')
+    .replace(/²/g, '^{2}')
+    .replace(/³/g, '^{3}')
+    .replace(/⁴/g, '^{4}')
+    .replace(/⁵/g, '^{5}')
+    .replace(/⁶/g, '^{6}')
+    .replace(/⁷/g, '^{7}')
+    .replace(/⁸/g, '^{8}')
+    .replace(/⁹/g, '^{9}')
+    .replace(/ⁿ/g, '^{n}')
+    .replace(/ʳ/g, '^{r}')
+    .replace(/ⁱ/g, '^{i}')
+    .replace(/⁺/g, '^{+}')
+    .replace(/⁻/g, '^{-}')
+    .replace(/([₀₁₂₃₄₅₆₇₈₉ₙ]{2,})/g, (m, sub) => `_{${sub.replace(/₀/g,'0').replace(/₁/g,'1').replace(/₂/g,'2').replace(/₃/g,'3').replace(/₄/g,'4').replace(/₅/g,'5').replace(/₆/g,'6').replace(/₇/g,'7').replace(/₈/g,'8').replace(/₉/g,'9').replace(/ₙ/g,'n')}}`)
     .replace(/₀/g, '_0')
     .replace(/₁/g, '_1')
     .replace(/₂/g, '_2')
@@ -306,6 +319,30 @@ export const formatQuizMath = (text) => {
     .replace(/₉/g, '_9')
     .replace(/ₙ/g, '_n');
 
+  // Summation / Product parenthesized lower limits: Σ_(j = 1)^{5} -> \sum_{j = 1}^{5}
+  processed = processed.replace(/(?:\\Sigma|Σ|\\sum\s*)_\(\s*([^)]+)\s*\)/g, '\\sum_{$1}');
+  processed = processed.replace(/(?:\\Pi|Π|\\prod\s*)_\(\s*([^)]+)\s*\)/g, '\\prod_{$1}');
+
+  // Parenthesized exponents: e^(2x) -> e^{2x}, A^(n) -> A^{n}
+  processed = processed.replace(/([a-zA-Z0-9})\]])\^\(([^()]+)\)/g, '$1^{$2}');
+
+  // Combination & permutation notations:
+  // 1) ^{47}C_4, ^{n}C_r, ^{(52 - j)}C_3, and accidental ^{n}C_r16 -> {}^{n}C_{r} 16
+  processed = processed.replace(/(^|[\s([+=*\-/])(\^\{[0-9a-zA-Z+\-\s]+\})\s*([CP])_(\{[^}]+\}|[a-zA-Z])([0-9]+)?/g, (m, p, nExp, op, rSub, trailingNum) => {
+    const cleanR = rSub.replace(/[{}]/g, '');
+    const cleanN = nExp.slice(1); // "{47}"
+    return `${p}{}^${cleanN}${op}_{${cleanR}}${trailingNum ? ` ${trailingNum}` : ''}`;
+  });
+  processed = processed.replace(/(^|[\s([+=*\-/])(\^\{[0-9a-zA-Z+\-\s]+\})\s*([CP])_([0-9]+)/g, (m, p, nExp, op, rNum) => {
+    return `${p}{}^${nExp.slice(1)}${op}_{${rNum}}`;
+  });
+  // Parenthesized prescripts after sum/ops: (52 - j)C_3 -> {}^{52 - j}C_{3}
+  processed = processed.replace(/(\^\{[^}]+\})\s*\(\s*([^()]+?)\s*\)\s*([CP])_(\{[^}]+\}|[0-9a-zA-Z]+)/g, (m, prevExp, nExpr, op, rSub) => {
+    return `${prevExp}\\,{}^{${nExpr.trim()}}${op}_{${rSub.replace(/[{}]/g, '')}}`;
+  });
+  // Spaced combinations in equations: "15 C 4 + 15 C 5 = 19 C r" -> "{}^{15}C_{4} + ..."
+  processed = processed.replace(/\b([0-9]{1,3}|n)\s+([CP])\s+([0-9]{1,3}|[rk])(?=\s*(?:[+\-=,.;)]|\s|$))/g, '{}^{$1}$2_{$3}');
+
   // Integral bounds [a, b] -> _{a}^{b}
   processed = processed.replace(/\\int\s*\[\s*([^,\s\]]+)\s*,\s*([^\]\s]+)\s*\]/g, '\\int_{$1}^{$2} ');
   processed = processed.replace(/\\int\s*_([0-9a-zA-Z\\]+)\^([0-9a-zA-Z\\]+)/g, '\\int_{$1}^{$2} ');
@@ -316,6 +353,7 @@ export const formatQuizMath = (text) => {
   processed = processed.replace(/\b([0-9]+)\s*\/\s*([0-9]*)\\pi\b/g, '\\frac{$1}{$2\\pi}');
 
   // Trig and log functions
+  processed = processed.replace(/(?:\\)?\b(sin|cos|tan|cot|sec|csc|log|ln)\^(\{[^}]+\}|[0-9]+)\s*([0-9]*[a-zA-Z])/g, '\\$1^$2 $3');
   processed = processed.replace(/(?:\\)?\b(sin|cos|tan|cot|sec|csc|log|ln)\s*\(\s*([^)]+)\s*\)/g, '\\$1($2)');
 
   // Differentials at ends of integrals: dx, dy, dt, etc.
@@ -448,17 +486,27 @@ export const formatQuizMath = (text) => {
     return protect(`$${cleanEq}$`);
   });
 
-  // Rule 2: Summations / integrals / series with limits and terms (e.g. \sum_{n=0}^{\infty} (-1)^n x^{2n}/(2n)!)
-  const seriesRegex = /(?:\\sum|\\int|\\prod|\\lim)\s*(?:_\{[^}]*\}|_\S+)?\s*(?:\^\{[^}]*\}|\^\S+)?(?:\s*[-+0-9a-zA-Z_()^/!|{}\\.]+)+/g;
+  // Rule 2: Integrals & Summations / series with limits and terms
+  // Note: avoid swallowing trailing prose words ("is", "are", "then", "where", "and")
+  sentence = sentence.replace(/\\int(?:\s*_\{[^}]+\}|\s*_[0-9a-zA-Z]+)?(?:\s*\^\{[^}]+\}|\s*\^[0-9a-zA-Z]+)?[^,\n;]*?\\?,?d[xytzruv]\b(?:\s*=\s*[^,\n;(]+?(?=\s*,\s*|\s*;\s*|\s*\((?:where|if|when)\b|\s+(?:then|where|when|is|are)\b|$))?/gi, (match) => {
+    let m = replaceFraction(match.trim());
+    m = m.replace(/(^|[^\\])\b(log|cot|sin|cos|tan|sec|csc)\b/g, '$1\\$2');
+    return protect(`$\\displaystyle ${m}$`);
+  });
+
+  const seriesRegex = /(?:\\sum|\\prod|\\lim)\s*(?:_\{[^}]+\}|_[0-9a-zA-Z]+)?\s*(?:\^\{[^}]+\}|\^[0-9a-zA-Z]+)?(?:\s*(?:\\,|\{\}\^\{[^}]+\}[CP]_\{[^}]+\}|(?!\b(?:is|are|was|the|of|to|in|at|by|for|and|or|then|where)\b)[-0-9a-zA-Z_+()^/!|{}\\.]+))+/g;
   sentence = sentence.replace(seriesRegex, (match) => {
     let m = match.trim();
     m = replaceFraction(m);
     return protect(`$\\displaystyle ${m}$`);
   });
 
-  // Rule 3: Powers (including negative powers: 10^-3, 10^{-3}, x^2, e^x)
-  sentence = sentence.replace(/\b([a-zA-Z0-9]+)\^(\{?-?[0-9a-zA-Z]+\}?)/g, (m, g1, g2) => {
-    const exp = g2.replace(/[{}]/g, '');
+  // Rule 2b: Prescript combination / permutation terms ({}^{47}C_{4}, {}^{n}C_{r})
+  sentence = sentence.replace(/\{\}\^\{[^}]+\}[CP]_\{[^}]+\}/g, (m) => protect(`$${m}$`));
+
+  // Rule 3: Powers (including braced expressions: e^{2x}, 10^{-3}, x^{6})
+  sentence = sentence.replace(/\b([a-zA-Z0-9]+)\^(\{[^}]+\}|-?[0-9a-zA-Z]+)(?![0-9a-zA-Z_])/g, (m, g1, g2) => {
+    const exp = g2.replace(/^\{|\}$/g, '');
     return protect(`$${g1}^{${exp}}$`);
   });
 
@@ -486,12 +534,19 @@ export const formatQuizMath = (text) => {
   // Resistance with Omega: e.g. R\,\Omega or 50\,\Omega
   sentence = sentence.replace(/\b([a-zA-Z0-9]+)\s*\\,\\Omega/g, (m, v) => protect(`$${v}\\,\\Omega$`));
 
-  // Inequalities between adjacent math blocks: e.g. $R_1$ > $R_2$ -> $R_1 > R_2$
-  sentence = sentence.replace(/___MATH_BLOCK_(\d+)___\s*([><=]|\\ge|\\le|\\gg|\\ll)\s*___MATH_BLOCK_(\d+)___/g, (m, id1, op, id2) => {
-    const m1 = mathBlocks[parseInt(id1, 10)].replace(/^\$|\$$/g, '');
-    const m2 = mathBlocks[parseInt(id2, 10)].replace(/^\$|\$$/g, '');
-    return protect(`$${m1} ${op} ${m2}$`);
-  });
+  // Merge adjacent protected math blocks connected by +, -, =, >, <, \ge, \le cleanly onto one baseline
+  let prevMerge;
+  do {
+    prevMerge = sentence;
+    sentence = sentence.replace(/___MATH_BLOCK_(\d+)___\s*([+\-=><]|\\ge|\\le|\\gg|\\ll)\s*___MATH_BLOCK_(\d+)___/g, (m, id1, op, id2) => {
+      const a = mathBlocks[parseInt(id1, 10)];
+      const b = mathBlocks[parseInt(id2, 10)];
+      if (a.startsWith('$$') || b.startsWith('$$')) return m;
+      const m1 = a.slice(1, -1).trim();
+      const m2 = b.slice(1, -1).trim();
+      return protect(`$${m1} ${op} ${m2}$`);
+    });
+  } while (sentence !== prevMerge);
 
   // Rule 4: Parenthesized arithmetic/inequality expressions: e.g. (4 \le 2 * 2) or (x >= 5) or (a + b = c)
   sentence = sentence.replace(/\(([0-9a-zA-Z\s+\-*/^.]+?)\s*(\\le|\\ge|\\neq|\\to|\\iff|\\implies|[<>=])\s*([0-9a-zA-Z\s+\-*/^.]+?)\)/g, (m, left, op, right) => {

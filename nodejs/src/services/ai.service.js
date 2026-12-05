@@ -64,7 +64,8 @@ const generateGeminiContent = async (modelName, contents, config = {}) => {
                     config: {
                         maxOutputTokens: config.maxOutputTokens || 8192,
                         temperature: config.temperature,
-                        responseMimeType: config.responseMimeType
+                        responseMimeType: config.responseMimeType,
+                        ...(config.thinkingBudget !== undefined ? { thinkingConfig: { thinkingBudget: config.thinkingBudget } } : {}),
                     }
                 });
                 const vertexTimeout = new Promise((_, reject) => 
@@ -87,7 +88,8 @@ const generateGeminiContent = async (modelName, contents, config = {}) => {
                     config: {
                         maxOutputTokens: config.maxOutputTokens || 8192,
                         temperature: config.temperature,
-                        responseMimeType: config.responseMimeType
+                        responseMimeType: config.responseMimeType,
+                        ...(config.thinkingBudget !== undefined ? { thinkingConfig: { thinkingBudget: config.thinkingBudget } } : {}),
                     }
                 });
                 if (response && response.text) return response.text;
@@ -1593,8 +1595,9 @@ async function callGeminiMultimodal(modelName, promptText, imageParts = [], conf
     }
     const contents = [{ role: 'user', parts: [{ text: promptText }, ...imageParts] }];
     const genConfig = {
-        maxOutputTokens: config.maxOutputTokens || 2400,
+        maxOutputTokens: config.maxOutputTokens || 8192,
         temperature: config.temperature ?? 0.2,
+        ...(config.thinkingBudget !== undefined ? { thinkingConfig: { thinkingBudget: config.thinkingBudget } } : {}),
     };
     if (vertexAIClient) {
         try {
@@ -1658,13 +1661,12 @@ const answerExamDoubt = async ({
     const isInitialSolve = !cleanStudentMsg;
 
     const taskInstruction = isInitialSolve
-        ? `Give a crystal-clear, exam-ready solution to this question:
-- Start with **Key Concept** (1-2 concise lines naming the formula/principle).
-- Show **Step-by-Step Solution** with clean calculations and clear reasoning.
-- Format all mathematical/chemical formulas cleanly in LaTeX ($...$ inline, $$...$$ on its own line for key steps).
-${!isRight && isAnswered ? `- Briefly point out **Why Option ${selectedKey} is Incorrect** (common trap / mistake).` : ''}
-- End with **Final Answer: ${questionType === 'integer' ? correctOptionKey : `Option ${correctOptionKey}`}**.`
-        : `Answer the student's follow-up doubt directly, clearly, and concisely while staying grounded in this exact question and its official answer (${correctOptionKey}). Use LaTeX ($...$ and $$...$$) for formulas.`;
+        ? `Give a complete, crystal-clear, exam-ready solution from start to finish (do NOT stop early):
+1. **Key Concept**: 1-2 crisp lines naming the core formula or principle.
+2. **Step-by-Step Solution**: Show every algebraic/conceptual step cleanly using numbered steps (1., 2., 3.). Put standalone formulas in display LaTeX ($$...$$ on their own lines) and inline expressions in $...$ (with NO spaces right inside $ delimiters, e.g. $n=6$ not $ n=6 $). Keep bullet structure flat and clean.
+${!isRight && isAnswered ? `3. **Why Option ${selectedKey} is Incorrect**: Briefly identify the trap or calculation slip.` : ''}
+4. **Final Answer**: State clearly as **${questionType === 'integer' ? correctOptionKey : `Option ${correctOptionKey}`}**.`
+        : `Answer the student's follow-up doubt completely, clearly, and concisely while staying grounded in this question and its official answer (${correctOptionKey}). Format inline math as $...$ (no inner spaces) and display steps as $$...$$ on their own line.`;
 
     const prompt = `You are an expert ${boardName || 'Competitive Exam'} (${subjectName || 'Science'}) AI Tutor on LearnProof.
 You are helping a student review a question on their exam scorecard.
@@ -1704,8 +1706,9 @@ IMPORTANT RULES:
         try {
             if (provider.type === 'gemini') {
                 const text = await callGeminiMultimodal(provider.model, prompt, imageParts, {
-                    maxOutputTokens: 2200,
+                    maxOutputTokens: 8192,
                     temperature: 0.2,
+                    thinkingBudget: provider.model.includes('lite') ? 0 : 1024,
                 });
                 if (text && text.trim()) return text.trim();
             } else if (provider.type === 'groq') {
@@ -1836,9 +1839,10 @@ Keep weakTopics to at most 3 high-impact items, and studyPlan to exactly 3 conci
             let raw = '';
             if (provider.type === 'gemini') {
                 raw = await generateGeminiContent(provider.model, prompt, {
-                    maxOutputTokens: 1800,
+                    maxOutputTokens: 3000,
                     temperature: 0.2,
                     responseMimeType: 'application/json',
+                    thinkingBudget: provider.model.includes('lite') ? 0 : 512,
                 });
             } else if (provider.type === 'groq') {
                 raw = await callGroq(prompt, true, provider.model, 0.2);
