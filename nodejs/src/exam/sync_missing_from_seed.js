@@ -122,7 +122,7 @@ async function syncMissingFromSeed() {
         insertedLocales += res.count || 0;
     }
 
-    // 3b. Sync formatting/LaTeX updates on PDF Biology imports and repaired seed entries
+    // 3b. Sync formatting/LaTeX updates on PDF Biology imports, repaired entries, and self-hosted exam images
     const seedByKey = new Map(payload.questions.map((q) => [q.sourceKey, q]));
     const managedPrefixes = ['cet-pcb-pdf-'];
     const repairedKeys = new Set(['cet-pcb-eg-mfr46luh', 'cet-pcb-eg-mfr481rq']);
@@ -131,6 +131,20 @@ async function syncMissingFromSeed() {
             OR: [
                 ...managedPrefixes.map((p) => ({ sourceKey: { startsWith: p } })),
                 { sourceKey: { in: Array.from(repairedKeys) } },
+                {
+                    locales: {
+                        some: {
+                            OR: [
+                                { stem: { contains: 'cdn.examgoal.net' } },
+                                { options: { contains: 'cdn.examgoal.net' } },
+                                { solution: { contains: 'cdn.examgoal.net' } },
+                                { stem: { contains: 'cdn.mathpix.com' } },
+                                { options: { contains: 'cdn.mathpix.com' } },
+                                { solution: { contains: 'cdn.mathpix.com' } },
+                            ],
+                        },
+                    },
+                },
             ],
         },
         include: { locales: { where: { lang: 'en' } } },
@@ -142,7 +156,7 @@ async function syncMissingFromSeed() {
         const seedItem = seedByKey.get(row.sourceKey);
         if (!seedItem) {
             // Non-destructively hide removed diagram-only PDF items via NOT_PLACEHOLDER_LOCALE
-            if (!dbLoc.stem.includes('[See Image]')) {
+            if (row.sourceKey && row.sourceKey.startsWith('cet-pcb-pdf-') && !dbLoc.stem.includes('[See Image]')) {
                 await prisma.examQuestionLocale.update({
                     where: { id: dbLoc.id },
                     data: { stem: `[See Image] ${dbLoc.stem}` },
