@@ -17,6 +17,7 @@ router.post('/attempts/:id/action', exam.action);
 router.post('/attempts/:id/tab', exam.tab);
 router.post('/attempts/:id/next-group', exam.nextGroup);
 router.post('/attempts/:id/submit', exam.submit);
+router.post('/attempts/:id/questions/:questionId/ai', exam.askQuestionDoubt);
 router.get('/questions/:id/locale', exam.getQuestionLocale);
 
 router.get('/staff/access', exam.staffAccess);

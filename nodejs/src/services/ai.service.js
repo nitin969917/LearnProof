@@ -1549,6 +1549,177 @@ ${specializationGuidance}
     throw new Error('Unable to generate answer right now. Please try again.');
 };
 
+const EXAM_IMAGES_DIR = path.resolve(__dirname, '../../media/exam_images');
+
+function loadExamImageParts(filenames = []) {
+    const parts = [];
+    const seen = new Set();
+    const mimeByExt = {
+        '.webp': 'image/webp',
+        '.png': 'image/png',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+    };
+    for (const rawName of filenames) {
+        if (!rawName || parts.length >= 4) break;
+        const safeName = path.basename(String(rawName).split('?')[0].split('#')[0]);
+        if (!safeName || seen.has(safeName)) continue;
+        seen.add(safeName);
+        const ext = path.extname(safeName).toLowerCase();
+        const mimeType = mimeByExt[ext];
+        if (!mimeType) continue;
+        const fullPath = path.join(EXAM_IMAGES_DIR, safeName);
+        if (!fullPath.startsWith(EXAM_IMAGES_DIR)) continue;
+        try {
+            if (!fs.existsSync(fullPath)) continue;
+            const stat = fs.statSync(fullPath);
+            if (!stat.isFile() || stat.size > 2 * 1024 * 1024) continue;
+            parts.push({
+                inlineData: {
+                    mimeType,
+                    data: fs.readFileSync(fullPath).toString('base64'),
+                },
+            });
+        } catch {
+            // Skip unreadable image and continue with text context
+        }
+    }
+    return parts;
+}
+
+async function callGeminiMultimodal(modelName, promptText, imageParts = [], config = {}) {
+    if (!imageParts.length) {
+        return generateGeminiContent(modelName, promptText, config);
+    }
+    const contents = [{ role: 'user', parts: [{ text: promptText }, ...imageParts] }];
+    const genConfig = {
+        maxOutputTokens: config.maxOutputTokens || 2400,
+        temperature: config.temperature ?? 0.2,
+    };
+    if (vertexAIClient) {
+        try {
+            const call = vertexAIClient.models.generateContent({ model: modelName, contents, config: genConfig });
+            const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('Vertex AI multimodal timeout')), 15000));
+            const res = await Promise.race([call, timeout]);
+            if (res?.text) return res.text;
+        } catch (err) {
+            console.warn(`[Exam AI] Vertex multimodal ${modelName} failed:`, err.message);
+        }
+    }
+    if (aiStudioGenAIClient) {
+        const res = await aiStudioGenAIClient.models.generateContent({ model: modelName, contents, config: genConfig });
+        if (res?.text) return res.text;
+    }
+    throw new Error(`Multimodal call failed for ${modelName}`);
+}
+
+/**
+ * Interactive AI doubt solver & step-by-step tutor for competitive exam scorecard questions.
+ */
+const answerExamDoubt = async ({
+    boardName,
+    subjectName,
+    chapterName,
+    stem,
+    options = [],
+    questionType = 'mcq',
+    selectedKey = null,
+    correctOptionKey = '',
+    storedSolution = '',
+    isAnswered = false,
+    isRight = false,
+    studentMessage = '',
+    chatHistory = [],
+    imageFilenames = [],
+}) => {
+    const cleanStem = String(stem || '').replace(/!\[[^\]]*\]\([^)]+\)/g, '[Diagram attached]').trim();
+    const formattedOptions = Array.isArray(options) && options.length > 0
+        ? options.map((opt) => {
+            const label = opt.text ? String(opt.text).trim() : (opt.image ? '[Option diagram attached]' : '');
+            return `  ${opt.key}: ${label}`;
+        }).join('\n')
+        : '  (Numerical / Integer type question — no multiple-choice options)';
+
+    const statusLine = !isAnswered
+        ? 'Student skipped this question.'
+        : isRight
+        ? `Student answered CORRECTLY (${selectedKey}).`
+        : `Student answered INCORRECTLY (chosen: ${selectedKey}, official correct answer: ${correctOptionKey}).`;
+
+    const historyLines = Array.isArray(chatHistory) && chatHistory.length > 0
+        ? chatHistory
+            .slice(-10)
+            .filter((m) => m && m.content && (m.role === 'user' || m.role === 'assistant'))
+            .map((m) => `${m.role === 'user' ? 'Student' : 'AI Tutor'}: ${String(m.content).slice(0, 1800)}`)
+            .join('\n\n')
+        : '';
+
+    const cleanStudentMsg = String(studentMessage || '').trim();
+    const isInitialSolve = !cleanStudentMsg;
+
+    const taskInstruction = isInitialSolve
+        ? `Give a crystal-clear, exam-ready solution to this question:
+- Start with **Key Concept** (1-2 concise lines naming the formula/principle).
+- Show **Step-by-Step Solution** with clean calculations and clear reasoning.
+- Format all mathematical/chemical formulas cleanly in LaTeX ($...$ inline, $$...$$ on its own line for key steps).
+${!isRight && isAnswered ? `- Briefly point out **Why Option ${selectedKey} is Incorrect** (common trap / mistake).` : ''}
+- End with **Final Answer: ${questionType === 'integer' ? correctOptionKey : `Option ${correctOptionKey}`}**.`
+        : `Answer the student's follow-up doubt directly, clearly, and concisely while staying grounded in this exact question and its official answer (${correctOptionKey}). Use LaTeX ($...$ and $$...$$) for formulas.`;
+
+    const prompt = `You are an expert ${boardName || 'Competitive Exam'} (${subjectName || 'Science'}) AI Tutor on LearnProof.
+You are helping a student review a question on their exam scorecard.
+
+=== QUESTION DETAILS ===
+Exam: ${boardName || 'Competitive Exam'}
+Subject: ${subjectName || 'General'}
+Chapter / Topic: ${chapterName || 'General'}
+Question Type: ${questionType}
+Question:
+${cleanStem}
+
+Options:
+${formattedOptions}
+
+Official Correct Answer: ${correctOptionKey}
+Student Attempt: ${statusLine}
+${storedSolution ? `\nOfficial Reference Solution Note (use to verify accuracy, but explain cleanly in your own clear steps):\n${String(storedSolution).slice(0, 2500)}\n` : ''}
+${historyLines ? `\n=== PREVIOUS CONVERSATION ===\n${historyLines}\n` : ''}
+${cleanStudentMsg ? `\n=== STUDENT'S DOUBT ===\n${cleanStudentMsg}\n` : ''}
+
+=== YOUR TASK ===
+${taskInstruction}
+IMPORTANT RULES:
+- Your explanation MUST conclude consistently with the official answer (${correctOptionKey}).
+- Do NOT ask unnecessary filler questions; be direct, structured, and easy to read on mobile.`;
+
+    const imageParts = loadExamImageParts(imageFilenames);
+    const chain = [
+        { type: 'gemini', model: MODELS.GEMINI_FLASH },
+        { type: 'gemini', model: MODELS.GEMINI_FLASH_LITE },
+        { type: 'gemini', model: MODELS.GEMINI_PRO },
+        { type: 'groq', model: MODELS.GROQ_LLAMA_70B },
+    ];
+
+    for (const provider of chain) {
+        try {
+            if (provider.type === 'gemini') {
+                const text = await callGeminiMultimodal(provider.model, prompt, imageParts, {
+                    maxOutputTokens: 2200,
+                    temperature: 0.2,
+                });
+                if (text && text.trim()) return text.trim();
+            } else if (provider.type === 'groq') {
+                const text = await callGroq(prompt, false, provider.model, 0.2);
+                if (text && text.trim()) return text.trim();
+            }
+        } catch (err) {
+            console.warn(`[Exam Doubt AI] ${provider.type} (${provider.model}) failed:`, err.message);
+        }
+    }
+
+    throw new Error('Unable to generate AI solution right now. Please try again.');
+};
+
 module.exports = {
     generateQuiz,
     generateFlashcards,
@@ -1559,6 +1730,7 @@ module.exports = {
     cleanAIJSON,
     repairAIJSONString,
     answerVideoDoubt,
+    answerExamDoubt,
     detectSubjectCategory,
     MODELS
 };

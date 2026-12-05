@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import QuizMathText from '../components/Common/QuizMathText';
 import ExamConfirmModal from './ExamConfirmModal';
+import ExamAiDoubtModal from './ExamAiDoubtModal';
 import { buildRetakeConfig, formatExamDuration } from './ExamHistoryList';
 import { examApi, examError } from './examApi';
 import './exam.css';
@@ -54,6 +55,12 @@ export default function ExamResult() {
     const [retakePending, setRetakePending] = useState(null);
     const [retakeBusy, setRetakeBusy] = useState(false);
     const [retakeError, setRetakeError] = useState('');
+    const [aiQuestion, setAiQuestion] = useState(null);
+    const [aiChats, setAiChats] = useState({});
+
+    function handleUpdateAiMessages(questionId, nextMessages) {
+        setAiChats((prev) => ({ ...prev, [questionId]: nextMessages }));
+    }
 
     async function beginRetake() {
         if (!retakePending) return;
@@ -671,6 +678,27 @@ export default function ExamResult() {
                                             )}
                                         </div>
                                     </div>
+
+                                    {/* Ask AI Solution & Doubt Solver Trigger */}
+                                    <div className="pt-1 flex items-center justify-between gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => setAiQuestion(question)}
+                                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-50/80 hover:bg-indigo-100/90 text-indigo-700 dark:bg-indigo-950/40 dark:hover:bg-indigo-950/70 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 transition-colors cursor-pointer active:scale-[0.99] outline-none focus:outline-none"
+                                        >
+                                            <Sparkles size={14} className="text-indigo-500 dark:text-indigo-400 shrink-0" />
+                                            <span>
+                                                {(aiChats[question.id]?.length || 0) > 0
+                                                    ? 'View AI Solution & Doubts'
+                                                    : 'AI Solution & Ask Doubt'}
+                                            </span>
+                                            {(aiChats[question.id]?.length || 0) > 0 ? (
+                                                <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-indigo-500 text-white leading-none">
+                                                    Solved
+                                                </span>
+                                            ) : null}
+                                        </button>
+                                    </div>
                                 </article>
                             );
                         })}
@@ -714,6 +742,15 @@ export default function ExamResult() {
                     </div>
                 ) : null}
             </ExamConfirmModal>
+
+            <ExamAiDoubtModal
+                isOpen={Boolean(aiQuestion)}
+                attemptId={attemptId}
+                question={aiQuestion}
+                messages={aiQuestion ? (aiChats[aiQuestion.id] || []) : []}
+                onUpdateMessages={handleUpdateAiMessages}
+                onClose={() => setAiQuestion(null)}
+            />
         </div>
     );
 }

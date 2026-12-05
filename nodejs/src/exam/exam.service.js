@@ -2,6 +2,7 @@ const prisma = require('../lib/prisma');
 const translate = require('google-translate-api-x');
 const { ensureSampleBank } = require('./exam.seed');
 const { BOARD_ORDER, CHAPTER_SET_SIZE, CHAPTER_SPLIT_THRESHOLD, buildChapterSets, markingFor, splitLanguages, unpackLocaleOptions, evaluateAnswer } = require('./exam.marking');
+const { answerExamDoubt } = require('../services/ai.service');
 
 class ExamError extends Error {
     constructor(status, message) {
@@ -1130,6 +1131,91 @@ async function getQuestionLocale(questionId, targetLang) {
     };
 }
 
+function extractExamImageFilenames(stem, options = []) {
+    const names = [];
+    const pushFromUrl = (raw) => {
+        if (!raw || typeof raw !== 'string') return;
+        const clean = raw.split('?')[0].split('#')[0];
+        const parts = clean.split('/');
+        const base = parts[parts.length - 1];
+        if (base && /\.(webp|png|jpg|jpeg)$/i.test(base)) {
+            names.push(base);
+        }
+    };
+    const imgMatches = String(stem || '').matchAll(/!\[[^\]]*\]\(([^)]+)\)/g);
+    for (const m of imgMatches) pushFromUrl(m[1]);
+    for (const opt of options || []) {
+        if (opt?.image) pushFromUrl(opt.image);
+        const optMatches = String(opt?.text || '').matchAll(/!\[[^\]]*\]\(([^)]+)\)/g);
+        for (const m of optMatches) pushFromUrl(m[1]);
+    }
+    return [...new Set(names)];
+}
+
+async function askQuestionDoubt(user, attemptId, questionId, body = {}) {
+    const userId = userIdOf(user);
+    const attempt = await ownedAttempt(userId, attemptId);
+    if (attempt.status === 'IN_PROGRESS') {
+        throw new ExamError(409, 'Submit the test first to unlock AI solutions and doubt solving.');
+    }
+
+    const qId = Number(questionId);
+    if (!Number.isInteger(qId) || qId <= 0) {
+        throw new ExamError(400, 'Invalid question ID.');
+    }
+
+    const item = attempt.items.find((row) => row.questionId === qId);
+    if (!item) {
+        throw new ExamError(404, 'Question does not belong to this scorecard.');
+    }
+
+    const question = await prisma.examQuestion.findUnique({
+        where: { id: qId },
+        include: {
+            subject: true,
+            chapter: true,
+            locales: true,
+        },
+    });
+    if (!question) throw new ExamError(404, 'Question not found.');
+
+    const loc = question.locales.find((l) => l.lang === attempt.language)
+        || question.locales.find((l) => l.lang === 'en')
+        || question.locales[0];
+    if (!loc) throw new ExamError(404, 'Question text is not available.');
+
+    const { questionType, options } = parseOptions(loc.options);
+    const responseRow = attempt.responses.find((r) => r.questionId === qId);
+    const selectedKey = responseRow?.saved && responseRow?.selectedKey !== undefined && responseRow?.selectedKey !== null
+        ? String(responseRow.selectedKey).trim()
+        : null;
+    const isAnswered = Boolean(selectedKey);
+    const isRight = isAnswered && evaluateAnswer(selectedKey, question.correctOptionKey, questionType);
+
+    const message = typeof body.message === 'string' ? body.message.trim().slice(0, 1500) : '';
+    const history = Array.isArray(body.history) ? body.history : [];
+    const imageFilenames = extractExamImageFilenames(loc.stem, options);
+
+    const reply = await answerExamDoubt({
+        boardName: attempt.board?.name || 'Competitive Exam',
+        subjectName: question.subject?.name || item.sectionName || 'General',
+        chapterName: question.chapter?.name || item.sectionName || '',
+        stem: loc.stem,
+        options,
+        questionType,
+        selectedKey,
+        correctOptionKey: question.correctOptionKey,
+        storedSolution: loc.solution || '',
+        isAnswered,
+        isRight,
+        studentMessage: message,
+        chatHistory: history,
+        imageFilenames,
+    });
+
+    return { reply };
+}
+
 module.exports = {
     ExamError,
     staffRole,
@@ -1149,4 +1235,5 @@ module.exports = {
     staffAttempts,
     addStaff,
     getQuestionLocale,
+    askQuestionDoubt,
 };

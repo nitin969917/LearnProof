@@ -129,6 +129,8 @@ export const examApi = {
     staffAttempts: () => socialApi.get('/exam/staff/attempts').then((res) => res.data),
     addStaff: (body) => socialApi.post('/exam/staff/members', body).then((res) => res.data),
     getQuestionLocale: (id, lang) => socialApi.get(`/exam/questions/${id}/locale`, { params: { lang } }).then((res) => res.data),
+    askQuestionDoubt: (attemptId, questionId, body) =>
+        socialApi.post(`/exam/attempts/${attemptId}/questions/${questionId}/ai`, body).then((res) => res.data),
 };
 
 export function examError(error) {
