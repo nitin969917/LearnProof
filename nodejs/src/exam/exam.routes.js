@@ -18,6 +18,9 @@ router.post('/attempts/:id/tab', exam.tab);
 router.post('/attempts/:id/next-group', exam.nextGroup);
 router.post('/attempts/:id/submit', exam.submit);
 router.post('/attempts/:id/questions/:questionId/ai', exam.askQuestionDoubt);
+router.post('/attempts/:id/ai-analysis', exam.getAttemptAnalysis);
+router.get('/weak-analysis', exam.getBoardWeakAnalysis);
+router.post('/weak-analysis/ai', exam.getBoardWeakAnalysis);
 router.get('/questions/:id/locale', exam.getQuestionLocale);
 
 router.get('/staff/access', exam.staffAccess);

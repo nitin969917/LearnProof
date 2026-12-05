@@ -15,6 +15,7 @@ import {
 import QuizMathText from '../components/Common/QuizMathText';
 import ExamConfirmModal from './ExamConfirmModal';
 import ExamAiDoubtModal from './ExamAiDoubtModal';
+import ExamAiAnalysisCard from './ExamAiAnalysisCard';
 import { buildRetakeConfig, formatExamDuration } from './ExamHistoryList';
 import { examApi, examError } from './examApi';
 import './exam.css';
@@ -442,8 +443,18 @@ export default function ExamResult() {
                 </div>
             </div>
 
+            {/* AI Performance & Weak-Topic Analyser */}
+            <ExamAiAnalysisCard
+                attemptId={attemptId}
+                state={state}
+                onReviewWrong={() => {
+                    setFilter('wrong');
+                    document.getElementById('exam-question-breakdown')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+            />
+
             {/* Question Breakdown Section */}
-            <div className="space-y-3.5">
+            <div id="exam-question-breakdown" className="space-y-3.5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div>
                         <h2 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">

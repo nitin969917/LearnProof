@@ -19,6 +19,7 @@ import {
 import { examApi, examError } from './examApi';
 import ExamConfirmModal from './ExamConfirmModal';
 import ExamHistoryList, { formatExamDuration } from './ExamHistoryList';
+import ExamWeakTopicsCard from './ExamWeakTopicsCard';
 import './exam.css';
 
 const SUBJECT_ICON = {
@@ -940,15 +941,23 @@ export default function ExamHome() {
                         </div>
                     ) : (
                         /* ───────────── VIEW 3: EXAM HISTORY ───────────── */
-                        <ExamHistoryList
-                            attempts={boardAttempts}
-                            loading={historyLoading}
-                            onStartNew={() => setView('papers')}
-                            onRetake={(cfg) => {
-                                setModalError('');
-                                setPending(cfg);
-                            }}
-                        />
+                        <div className="space-y-4">
+                            {boardAttempts.length > 0 ? (
+                                <ExamWeakTopicsCard
+                                    boardCode={board?.code || boardCode}
+                                    boardName={board?.name || examBadge}
+                                />
+                            ) : null}
+                            <ExamHistoryList
+                                attempts={boardAttempts}
+                                loading={historyLoading}
+                                onStartNew={() => setView('papers')}
+                                onRetake={(cfg) => {
+                                    setModalError('');
+                                    setPending(cfg);
+                                }}
+                            />
+                        </div>
                     )}
                             </motion.div>
                         </AnimatePresence>

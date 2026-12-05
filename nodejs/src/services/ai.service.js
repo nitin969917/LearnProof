@@ -1720,6 +1720,175 @@ IMPORTANT RULES:
     throw new Error('Unable to generate AI solution right now. Please try again.');
 };
 
+function parseAIJsonObject(text) {
+    if (!text || typeof text !== 'string') return null;
+    const trimmed = text.trim();
+    const fence = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/);
+    const body = fence ? fence[1].trim() : trimmed;
+    try {
+        const parsed = JSON.parse(body);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+    } catch (_) {
+        try {
+            const parsed = JSON.parse(repairAIJSONString(body));
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+        } catch (_) {
+            const start = body.indexOf('{');
+            const end = body.lastIndexOf('}');
+            if (start !== -1 && end > start) {
+                const sub = body.slice(start, end + 1);
+                try {
+                    const parsed = JSON.parse(repairAIJSONString(sub));
+                    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+                } catch {
+                    return null;
+                }
+            }
+        }
+    }
+    return null;
+}
+
+/**
+ * Generates structured weak-topic & study-plan analysis for a completed exam attempt.
+ */
+const analyzeExamAttempt = async ({
+    boardName,
+    title,
+    mode,
+    score,
+    maxScore,
+    correctCount,
+    wrongCount,
+    unansweredCount,
+    negativeLost,
+    accuracy,
+    durationSeconds,
+    avgSecondsPerAttempted,
+    chapterSummary = [],
+    wrongSamples = [],
+    skippedSamples = [],
+    correctSamples = [],
+}) => {
+    const formatList = (rows, withAnswer = true) => rows.map((r) => (
+        withAnswer
+            ? `- Q${r.sortOrder} [${r.chapter || r.section || 'General'}] "${String(r.stem || '').slice(0, 220)}" (Chosen: ${r.selectedKey || 'None'}, Correct: ${r.correctOptionKey})`
+            : `- Q${r.sortOrder} [${r.chapter || r.section || 'General'}] "${String(r.stem || '').slice(0, 180)}"`
+    )).join('\n');
+
+    const prompt = `You are a senior JEE / NEET / MHT-CET academic performance mentor on LearnProof.
+Analyze this student's completed test performance and generate a practical, encouraging, ultra-specific study diagnosis.
+
+=== TEST TELEMETRY ===
+Exam: ${boardName || 'Competitive Exam'}
+Test Title: ${title}
+Mode: ${mode}
+Score: ${score} / ${maxScore}
+Correct: ${correctCount} | Incorrect: ${wrongCount} | Skipped: ${unansweredCount}
+Negative Marks Lost: ${negativeLost}
+Accuracy on Attempted: ${accuracy}%
+Time Taken: ${durationSeconds}s (${avgSecondsPerAttempted}s per attempted question)
+
+${chapterSummary.length ? `=== CHAPTER/SECTION BREAKDOWN ===\n${chapterSummary.map((c) => `- ${c.name}: ${c.correct} correct, ${c.wrong} wrong, ${c.skipped} skipped (${c.accuracy}% accuracy)`).join('\n')}\n` : ''}
+${wrongSamples.length ? `=== INCORRECT QUESTIONS SAMPLE ===\n${formatList(wrongSamples, true)}\n` : ''}
+${skippedSamples.length ? `=== SKIPPED QUESTIONS SAMPLE ===\n${formatList(skippedSamples, false)}\n` : ''}
+${correctSamples.length ? `=== CORRECT QUESTIONS SAMPLE ===\n${formatList(correctSamples, false)}\n` : ''}
+
+Return ONLY a valid JSON object matching this exact schema:
+{
+  "verdictHeadline": "Crisp 1-sentence diagnosis referencing exact score/accuracy/behavior",
+  "behaviorTag": "One of: Guessing Trap | Needs Revision | Speed Alert | Strong Grip | High Potential",
+  "behaviorSummary": "1-2 short sentences diagnosing time management, negative marks, and attempt strategy.",
+  "weakTopics": [
+    {
+      "topic": "Specific subtopic/chapter from their mistakes or skipped questions (2-6 words)",
+      "severity": "critical or moderate",
+      "issue": "Exact conceptual trap or mistake seen in those questions (1 sentence)",
+      "keyFormula": "Key formula or rule to memorize in clean LaTeX ($...$) or plain text",
+      "tip": "Concrete 1-sentence study action"
+    }
+  ],
+  "strongAreas": [
+    "1-2 short bullet strings noting what they handled well or mastered"
+  ],
+  "studyPlan": [
+    {
+      "step": "Step title (3-6 words)",
+      "detail": "Specific 1-sentence action referencing chapters/concepts from this test"
+    }
+  ]
+}
+Keep weakTopics to 2-4 high-impact items (or 0-1 mastery challenge if wrongCount === 0), and studyPlan to exactly 3 concrete steps.`;
+
+    const chain = [
+        { type: 'gemini', model: MODELS.GEMINI_FLASH },
+        { type: 'gemini', model: MODELS.GEMINI_FLASH_LITE },
+        { type: 'gemini', model: MODELS.GEMINI_PRO },
+        { type: 'groq', model: MODELS.GROQ_LLAMA_70B },
+    ];
+
+    for (const provider of chain) {
+        try {
+            let raw = '';
+            if (provider.type === 'gemini') {
+                raw = await generateGeminiContent(provider.model, prompt, {
+                    maxOutputTokens: 1800,
+                    temperature: 0.2,
+                    responseMimeType: 'application/json',
+                });
+            } else if (provider.type === 'groq') {
+                raw = await callGroq(prompt, true, provider.model, 0.2);
+            }
+            const parsed = parseAIJsonObject(raw);
+            if (parsed && parsed.verdictHeadline) {
+                return parsed;
+            }
+        } catch (err) {
+            console.warn(`[Exam Analyser AI] ${provider.type} (${provider.model}) failed:`, err.message);
+        }
+    }
+
+    throw new Error('Unable to generate AI performance analysis right now.');
+};
+
+/**
+ * Generates an overall study roadmap from cumulative weak chapters across a board.
+ */
+const analyzeBoardStudyPlan = async ({ boardName, totalAttempts, avgAccuracy, weakChapters = [] }) => {
+    const prompt = `You are a competitive exam study coach for ${boardName}.
+Based on this student's historical test data, create a concise weekly study & revision plan.
+
+Stats: ${totalAttempts} completed tests, ${avgAccuracy}% overall accuracy.
+Top Weak Chapters (sorted by unresolved mistakes & error rate):
+${weakChapters.slice(0, 8).map((c) => `- ${c.chapterName} (${c.subjectName}): ${c.unresolvedMistakes} open mistakes, ${c.accuracy}% accuracy across ${c.attempted} attempted`).join('\n')}
+
+Return ONLY a valid JSON object:
+{
+  "headline": "1 crisp motivational diagnosis sentence",
+  "priorityFocus": ["Top 3 chapter/topic action bullets in order of highest marks recovery"],
+  "dailyRoutine": "2-sentence recommended daily study & PYQ set routine for this week"
+}`;
+
+    const chain = [
+        { type: 'gemini', model: MODELS.GEMINI_FLASH_LITE },
+        { type: 'gemini', model: MODELS.GEMINI_FLASH },
+        { type: 'groq', model: MODELS.GROQ_LLAMA_70B },
+    ];
+
+    for (const provider of chain) {
+        try {
+            const raw = provider.type === 'gemini'
+                ? await generateGeminiContent(provider.model, prompt, { maxOutputTokens: 900, temperature: 0.25, responseMimeType: 'application/json' })
+                : await callGroq(prompt, true, provider.model, 0.25);
+            const parsed = parseAIJsonObject(raw);
+            if (parsed && parsed.headline) return parsed;
+        } catch (err) {
+            console.warn(`[Board Study Plan AI] ${provider.type} failed:`, err.message);
+        }
+    }
+    throw new Error('Unable to generate study roadmap right now.');
+};
+
 module.exports = {
     generateQuiz,
     generateFlashcards,
@@ -1731,6 +1900,8 @@ module.exports = {
     repairAIJSONString,
     answerVideoDoubt,
     answerExamDoubt,
+    analyzeExamAttempt,
+    analyzeBoardStudyPlan,
     detectSubjectCategory,
     MODELS
 };

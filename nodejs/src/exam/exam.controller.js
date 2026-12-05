@@ -46,6 +46,8 @@ const staffAttemptList = wrap(async (req) => {
 const addStaff = wrap(async (req) => exam.addStaff(req.user, req.body || {}));
 const getQuestionLocale = wrap(async (req) => exam.getQuestionLocale(req.params.id, req.query.lang || req.body?.lang));
 const askQuestionDoubt = wrap(async (req) => exam.askQuestionDoubt(req.user, req.params.id, req.params.questionId, req.body || {}));
+const getAttemptAnalysis = wrap(async (req) => exam.getAttemptAnalysis(req.user, req.params.id));
+const getBoardWeakAnalysis = wrap(async (req) => exam.getBoardWeakAnalysis(req.user, req.query.boardCode || req.body?.boardCode, req.method === 'POST'));
 
 module.exports = {
     catalog,
@@ -65,4 +67,6 @@ module.exports = {
     addStaff,
     getQuestionLocale,
     askQuestionDoubt,
+    getAttemptAnalysis,
+    getBoardWeakAnalysis,
 };

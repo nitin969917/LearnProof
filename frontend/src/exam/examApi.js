@@ -131,6 +131,12 @@ export const examApi = {
     getQuestionLocale: (id, lang) => socialApi.get(`/exam/questions/${id}/locale`, { params: { lang } }).then((res) => res.data),
     askQuestionDoubt: (attemptId, questionId, body) =>
         socialApi.post(`/exam/attempts/${attemptId}/questions/${questionId}/ai`, body).then((res) => res.data),
+    attemptAnalysis: (attemptId) =>
+        socialApi.post(`/exam/attempts/${attemptId}/ai-analysis`).then((res) => res.data),
+    weakAnalysis: (boardCode) =>
+        socialApi.get('/exam/weak-analysis', { params: { boardCode } }).then((res) => res.data),
+    weakAnalysisAi: (boardCode) =>
+        socialApi.post('/exam/weak-analysis/ai', { boardCode }).then((res) => res.data),
 };
 
 export function examError(error) {

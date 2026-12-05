@@ -2,7 +2,7 @@ const prisma = require('../lib/prisma');
 const translate = require('google-translate-api-x');
 const { ensureSampleBank } = require('./exam.seed');
 const { BOARD_ORDER, CHAPTER_SET_SIZE, CHAPTER_SPLIT_THRESHOLD, buildChapterSets, markingFor, splitLanguages, unpackLocaleOptions, evaluateAnswer } = require('./exam.marking');
-const { answerExamDoubt } = require('../services/ai.service');
+const { answerExamDoubt, analyzeExamAttempt, analyzeBoardStudyPlan } = require('../services/ai.service');
 
 class ExamError extends Error {
     constructor(status, message) {
@@ -1216,6 +1216,268 @@ async function askQuestionDoubt(user, attemptId, questionId, body = {}) {
     return { reply };
 }
 
+async function getAttemptAnalysis(user, attemptId) {
+    const userId = userIdOf(user);
+    const attempt = await ownedAttempt(userId, attemptId);
+    if (attempt.status === 'IN_PROGRESS') {
+        throw new ExamError(409, 'Submit the test first to analyze your performance.');
+    }
+
+    const questionIds = attempt.items.map((item) => item.questionId);
+    const [questions, unresolvedMistakes] = await Promise.all([
+        prisma.examQuestion.findMany({
+            where: { id: { in: questionIds } },
+            include: {
+                subject: { select: { id: true, name: true } },
+                chapter: { select: { id: true, name: true } },
+                locales: { where: { lang: { in: [attempt.language || 'en', 'en'] } } },
+            },
+        }),
+        prisma.examMistake.count({
+            where: { userId, resolved: false, question: { boardId: attempt.boardId } },
+        }),
+    ]);
+
+    const qById = new Map(questions.map((q) => [q.id, q]));
+    const respMap = responseMap(attempt.responses);
+    const chapterMap = new Map();
+    const wrongSamples = [];
+    const skippedSamples = [];
+    const correctSamples = [];
+    let recoverableMarks = 0;
+
+    for (const item of attempt.items) {
+        const q = qById.get(item.questionId);
+        const loc = q?.locales?.find((l) => l.lang === attempt.language)
+            || q?.locales?.find((l) => l.lang === 'en')
+            || q?.locales?.[0];
+        const { questionType } = parseOptions(loc?.options);
+        const resp = respMap.get(item.questionId);
+        const selKey = resp?.saved && resp?.selectedKey !== undefined && resp?.selectedKey !== null
+            ? String(resp.selectedKey).trim()
+            : null;
+        const isAnswered = Boolean(selKey);
+        const isRight = isAnswered && q && evaluateAnswer(selKey, q.correctOptionKey, questionType);
+
+        const chName = q?.chapter?.name || item.sectionName || 'General';
+        const key = q?.chapterId ? `ch:${q.chapterId}` : `sec:${chName}`;
+        const entry = chapterMap.get(key) || {
+            name: chName,
+            chapterId: q?.chapterId || null,
+            subjectId: q?.subjectId || null,
+            subjectName: q?.subject?.name || item.sectionName || '',
+            correct: 0,
+            wrong: 0,
+            skipped: 0,
+            marksLost: 0,
+        };
+
+        const cleanStem = String(loc?.stem || '').replace(/!\[[^\]]*\]\([^)]+\)/g, '[Diagram]').trim();
+        if (!isAnswered) {
+            entry.skipped += 1;
+            if (skippedSamples.length < 8 && cleanStem) {
+                skippedSamples.push({ sortOrder: item.sortOrder, chapter: chName, section: item.sectionName, stem: cleanStem });
+            }
+        } else if (isRight) {
+            entry.correct += 1;
+            if (correctSamples.length < 6 && cleanStem) {
+                correctSamples.push({ sortOrder: item.sortOrder, chapter: chName, section: item.sectionName, stem: cleanStem });
+            }
+        } else {
+            entry.wrong += 1;
+            const lostHere = (item.marksPerCorrect || 1) + (item.negativePerWrong || 0);
+            entry.marksLost += lostHere;
+            recoverableMarks += lostHere;
+            if (wrongSamples.length < 16 && cleanStem) {
+                wrongSamples.push({
+                    sortOrder: item.sortOrder,
+                    chapter: chName,
+                    section: item.sectionName,
+                    stem: cleanStem,
+                    selectedKey: selKey,
+                    correctOptionKey: q?.correctOptionKey || '',
+                });
+            }
+        }
+        chapterMap.set(key, entry);
+    }
+
+    const chapterBreakdown = Array.from(chapterMap.values())
+        .map((c) => {
+            const att = c.correct + c.wrong;
+            return {
+                ...c,
+                attempted: att,
+                accuracy: att > 0 ? Math.round((c.correct / att) * 100) : 0,
+            };
+        })
+        .sort((a, b) => (b.wrong - a.wrong) || (a.accuracy - b.accuracy));
+
+    const attempted = (attempt.correctCount || 0) + (attempt.wrongCount || 0);
+    const accuracy = attempted > 0 ? Math.round(((attempt.correctCount || 0) / attempted) * 100) : 0;
+    const durationTakenSeconds = attempt.startedAt && attempt.submittedAt
+        ? Math.max(1, Math.round((new Date(attempt.submittedAt) - new Date(attempt.startedAt)) / 1000))
+        : (attempt.durationSeconds || 0);
+    const avgSecondsPerAttempted = attempted > 0 ? Math.round(durationTakenSeconds / attempted) : 0;
+
+    const diagnostics = {
+        attempted,
+        accuracy,
+        durationTakenSeconds,
+        avgSecondsPerAttempted,
+        negativeLost: attempt.negativeLost || 0,
+        scoreWithoutNegatives: Math.round(((attempt.score || 0) + (attempt.negativeLost || 0)) * 10) / 10,
+        potentialScore: Math.round(((attempt.score || 0) + recoverableMarks) * 10) / 10,
+        recoverableMarks: Math.round(recoverableMarks * 10) / 10,
+        unresolvedMistakes,
+    };
+
+    const analysis = await analyzeExamAttempt({
+        boardName: attempt.board?.name || 'Competitive Exam',
+        title: attempt.title,
+        mode: attempt.mode,
+        score: attempt.score ?? 0,
+        maxScore: attempt.maxScore ?? 0,
+        correctCount: attempt.correctCount || 0,
+        wrongCount: attempt.wrongCount || 0,
+        unansweredCount: attempt.unansweredCount || 0,
+        negativeLost: attempt.negativeLost || 0,
+        accuracy,
+        durationSeconds: durationTakenSeconds,
+        avgSecondsPerAttempted,
+        chapterSummary: chapterBreakdown.slice(0, 12),
+        wrongSamples,
+        skippedSamples,
+        correctSamples,
+    });
+
+    return {
+        diagnostics,
+        chapterBreakdown,
+        analysis,
+    };
+}
+
+async function getBoardWeakAnalysis(user, boardCode, withAi = false) {
+    await ensureBank();
+    const userId = userIdOf(user);
+    const board = boardCode ? await prisma.examBoard.findUnique({ where: { code: String(boardCode) } }) : null;
+    const boardFilter = board ? { boardId: board.id } : {};
+
+    const [mistakes, attempts, responses] = await Promise.all([
+        prisma.examMistake.findMany({
+            where: {
+                userId,
+                resolved: false,
+                ...(board ? { question: { boardId: board.id } } : {}),
+            },
+            select: {
+                question: {
+                    select: {
+                        chapterId: true,
+                        subjectId: true,
+                        chapter: { select: { name: true } },
+                        subject: { select: { name: true } },
+                    },
+                },
+            },
+        }),
+        prisma.examAttempt.findMany({
+            where: { userId, status: { not: 'IN_PROGRESS' }, ...boardFilter },
+            select: { correctCount: true, wrongCount: true, negativeLost: true },
+        }),
+        prisma.examResponse.findMany({
+            where: {
+                saved: true,
+                attempt: { userId, status: { not: 'IN_PROGRESS' }, ...boardFilter },
+            },
+            select: {
+                selectedKey: true,
+                question: {
+                    select: {
+                        correctOptionKey: true,
+                        subjectId: true,
+                        chapterId: true,
+                        subject: { select: { name: true } },
+                        chapter: { select: { name: true } },
+                        locales: { where: { lang: 'en' }, take: 1, select: { options: true } },
+                    },
+                },
+            },
+        }),
+    ]);
+
+    const chMap = new Map();
+    const getEntry = (q) => {
+        if (!q?.chapterId || !q?.chapter?.name) return null;
+        const entry = chMap.get(q.chapterId) || {
+            chapterId: q.chapterId,
+            subjectId: q.subjectId,
+            chapterName: q.chapter.name,
+            subjectName: q.subject?.name || '',
+            attempted: 0,
+            correct: 0,
+            wrong: 0,
+            unresolvedMistakes: 0,
+        };
+        chMap.set(q.chapterId, entry);
+        return entry;
+    };
+
+    for (const r of responses) {
+        const sel = r.selectedKey !== undefined && r.selectedKey !== null ? String(r.selectedKey).trim() : '';
+        if (!sel || !r.question) continue;
+        const entry = getEntry(r.question);
+        if (!entry) continue;
+        const { questionType } = parseOptions(r.question.locales?.[0]?.options);
+        const ok = evaluateAnswer(sel, r.question.correctOptionKey, questionType);
+        entry.attempted += 1;
+        if (ok) entry.correct += 1;
+        else entry.wrong += 1;
+    }
+
+    for (const m of mistakes) {
+        const entry = getEntry(m.question);
+        if (entry) entry.unresolvedMistakes += 1;
+    }
+
+    const totalCorrect = attempts.reduce((s, a) => s + (a.correctCount || 0), 0);
+    const totalWrong = attempts.reduce((s, a) => s + (a.wrongCount || 0), 0);
+    const totalNegativeLost = attempts.reduce((s, a) => s + (a.negativeLost || 0), 0);
+    const totalAttemptedQ = totalCorrect + totalWrong;
+    const avgAccuracy = totalAttemptedQ > 0 ? Math.round((totalCorrect / totalAttemptedQ) * 100) : 0;
+
+    const weakChapters = Array.from(chMap.values())
+        .map((c) => ({
+            ...c,
+            accuracy: c.attempted > 0 ? Math.round((c.correct / c.attempted) * 100) : 0,
+        }))
+        .filter((c) => c.wrong > 0 || c.unresolvedMistakes > 0)
+        .sort((a, b) => (b.unresolvedMistakes * 3 + b.wrong) - (a.unresolvedMistakes * 3 + a.wrong) || a.accuracy - b.accuracy)
+        .slice(0, 8);
+
+    const summary = {
+        boardCode: board?.code || null,
+        boardName: board?.name || 'All Exams',
+        totalAttempts: attempts.length,
+        avgAccuracy,
+        totalNegativeLost: Math.round(totalNegativeLost * 10) / 10,
+        openMistakesCount: mistakes.length,
+    };
+
+    let aiPlan = null;
+    if (withAi && weakChapters.length > 0) {
+        aiPlan = await analyzeBoardStudyPlan({
+            boardName: summary.boardName,
+            totalAttempts: summary.totalAttempts,
+            avgAccuracy: summary.avgAccuracy,
+            weakChapters,
+        });
+    }
+
+    return { summary, weakChapters, aiPlan };
+}
+
 module.exports = {
     ExamError,
     staffRole,
@@ -1236,4 +1498,6 @@ module.exports = {
     addStaff,
     getQuestionLocale,
     askQuestionDoubt,
+    getAttemptAnalysis,
+    getBoardWeakAnalysis,
 };
