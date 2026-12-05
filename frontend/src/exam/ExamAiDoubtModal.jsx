@@ -40,97 +40,130 @@ function GeminiSparkleIcon({ className = 'w-5 h-5' }) {
 function sanitizeAiMarkdown(raw) {
     if (!raw || typeof raw !== 'string') return '';
     let s = raw.trim();
+
     // Strip dangling bold marker if odd number of "**" pairs
     const boldMarkers = s.match(/\*\*/g);
     if (boldMarkers && boldMarkers.length % 2 !== 0) {
         s = s.replace(/\*\*\s*$/, '').trim();
     }
+
+    // Normalize \[...\] and \(...\) cleanly first
+    s = s.replace(/\\\[([\s\S]*?)\\\]/g, (_, body) => `\n\n$$\n${body.trim()}\n$$\n\n`);
+    s = s.replace(/\\\(([\s\S]*?)\\\)/g, (_, body) => `$${body.trim()}$`);
+
+    // Prevent consecutive single-newline equation lines from collapsing into one unreadable paragraph
+    const lines = s.split('\n');
+    const expanded = [];
+    for (let i = 0; i < lines.length; i++) {
+        const cur = lines[i];
+        const next = lines[i + 1];
+        expanded.push(cur);
+        if (next !== undefined && cur.trim() && next.trim()) {
+            const curHasMath = /\$/.test(cur);
+            const nextStartsMath = /^\s*\$/.test(next);
+            const curEndsMath = /\$\s*(?:\([^)]+\))?\s*$/.test(cur);
+            if ((curEndsMath && nextStartsMath) || (curHasMath && /^\s*\$\$/.test(next))) {
+                expanded.push('');
+            }
+        }
+    }
+    s = expanded.join('\n');
+
+    // Break chained inline "$a = b$ $c = d$" equations on a single line into separate readable display lines
+    s = s.replace(/\$([^$\n]*=[^$\n]*)\$\s+\$([^$\n]*=[^$\n]*)\$/g, (_, eq1, eq2) => (
+        `\n\n$$\n${eq1.trim()}\n$$\n\n$$\n${eq2.trim()}\n$$\n\n`
+    ));
+
     return preprocessMath(s);
 }
 
 function ExamAiThinkingLoader({ isInitialSolve, sortOrder, sectionName }) {
-    const [stage, setStage] = useState(0);
     const [elapsedMs, setElapsedMs] = useState(0);
 
     const steps = useMemo(() => (
         isInitialSolve
             ? [
-                `Reading Question ${sortOrder} & official key`,
-                `Analyzing ${sectionName || 'core'} concepts & formulas`,
-                'Writing complete step-by-step solution',
+                `Reading Question ${sortOrder} & options`,
+                `Analyzing ${sectionName || 'core'} concepts`,
+                'Writing step-by-step solution',
             ]
             : [
                 'Understanding your doubt',
-                'Checking steps & calculations',
+                'Checking formulas & steps',
                 'Preparing clear explanation',
             ]
     ), [isInitialSolve, sortOrder, sectionName]);
 
     useEffect(() => {
-        setStage(0);
         setElapsedMs(0);
         const start = Date.now();
         const timer = setInterval(() => {
-            const diff = Date.now() - start;
-            setElapsedMs(diff);
-            if (diff > 2400) setStage(2);
-            else if (diff > 1000) setStage(1);
-        }, 200);
+            setElapsedMs(Date.now() - start);
+        }, 120);
         return () => clearInterval(timer);
     }, [isInitialSolve, sortOrder]);
 
+    // Smoothly ease progress from 12% up to 94% over ~6 seconds
+    const progress = Math.min(94, Math.round(12 + 82 * (1 - Math.exp(-elapsedMs / 2400))));
+    const stage = elapsedMs > 2500 ? 2 : elapsedMs > 1000 ? 1 : 0;
     const secText = `${(elapsedMs / 1000).toFixed(1)}s`;
 
     return (
         <div className="flex items-start gap-3">
-            <div className="relative w-7 h-7 rounded-full bg-indigo-50 dark:bg-indigo-500/15 flex items-center justify-center shrink-0 mt-0.5">
-                <div className="absolute inset-0 rounded-full border-2 border-indigo-400/40 border-t-indigo-600 animate-spin" />
-                <GeminiSparkleIcon className="w-3.5 h-3.5 animate-pulse" />
+            <div className="w-7 h-7 rounded-full bg-indigo-50 dark:bg-indigo-500/15 flex items-center justify-center shrink-0 mt-0.5">
+                <GeminiSparkleIcon className="w-4 h-4 animate-pulse" />
             </div>
 
-            <div className="flex-1 min-w-0 p-3.5 rounded-2xl bg-indigo-50/50 dark:bg-white/[0.04] border border-indigo-100/80 dark:border-white/10 space-y-2.5 max-w-lg">
+            <div className="flex-1 min-w-0 p-4 rounded-2xl bg-indigo-50/55 dark:bg-white/[0.04] border border-indigo-100 dark:border-white/10 space-y-3 max-w-xl">
                 <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-indigo-700 dark:text-indigo-300">
-                        LearnProof AI is solving...
+                    <span className="text-xs sm:text-[13px] font-extrabold text-indigo-700 dark:text-indigo-300">
+                        {steps[stage]}...
                     </span>
-                    <span className="text-[11px] font-mono font-bold text-indigo-500/80 dark:text-indigo-400 tabular-nums">
-                        {secText}
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[11px] font-mono font-bold text-gray-500 dark:text-gray-400 tabular-nums">
+                            {secText}
+                        </span>
+                        <span className="text-[11px] font-black px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 tabular-nums">
+                            {progress}%
+                        </span>
+                    </div>
                 </div>
 
-                <div className="space-y-1.5">
+                {/* Smooth Animated Progress Bar */}
+                <div className="w-full h-2 rounded-full bg-indigo-100 dark:bg-white/10 overflow-hidden">
+                    <div
+                        className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 transition-all duration-200 ease-out"
+                        style={{ width: `${progress}%` }}
+                    />
+                </div>
+
+                {/* Compact Step Indicators */}
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5">
                     {steps.map((label, idx) => {
                         const done = idx < stage;
                         const active = idx === stage;
                         return (
                             <div
                                 key={label}
-                                className={`flex items-center gap-2 text-xs transition-opacity duration-300 ${
+                                className={`flex items-center gap-1.5 text-[11px] ${
                                     done
-                                        ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                                        ? 'text-emerald-700 dark:text-emerald-400 font-bold'
                                         : active
                                         ? 'text-gray-900 dark:text-white font-bold'
-                                        : 'text-gray-400 dark:text-gray-500 opacity-60'
+                                        : 'text-gray-400 dark:text-gray-500'
                                 }`}
                             >
                                 {done ? (
-                                    <span className="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-                                        <Check size={10} strokeWidth={3} />
-                                    </span>
+                                    <Check size={12} strokeWidth={3} className="text-emerald-500 shrink-0" />
                                 ) : active ? (
-                                    <span className="w-4 h-4 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin shrink-0" />
+                                    <span className="w-2 h-2 rounded-full bg-indigo-500 animate-ping shrink-0" />
                                 ) : (
-                                    <span className="w-4 h-4 rounded-full border border-gray-300 dark:border-gray-600 shrink-0" />
+                                    <span className="w-2 h-2 rounded-full bg-gray-300 dark:bg-gray-600 shrink-0" />
                                 )}
-                                <span className="truncate">{label}</span>
+                                <span className="truncate max-w-[180px] sm:max-w-none">{label}</span>
                             </div>
                         );
                     })}
-                </div>
-
-                <div className="space-y-1.5 pt-1">
-                    <div className="h-2 rounded-full bg-indigo-100/80 dark:bg-white/10 animate-pulse w-11/12" />
-                    <div className="h-2 rounded-full bg-indigo-100/70 dark:bg-white/10 animate-pulse w-3/4" />
                 </div>
             </div>
         </div>
@@ -148,21 +181,21 @@ function AiMarkdownMessage({ content }) {
     }, [content]);
 
     return (
-        <div className="text-[14.5px] sm:text-[15.5px] text-gray-800 dark:text-gray-100 leading-[1.7] space-y-2.5 break-words overflow-x-hidden [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-2 [&_.katex-display]:my-2 [&_.katex-display]:px-3 [&_.katex-display]:rounded-xl [&_.katex-display]:bg-gray-50 dark:[&_.katex-display]:bg-white/[0.04]">
+        <div className="min-w-0 text-[14.5px] sm:text-[15.5px] text-gray-800 dark:text-gray-100 leading-[1.7] space-y-2.5 break-words [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-2.5 [&_.katex-display]:my-2.5 [&_.katex-display]:px-3.5 [&_.katex-display]:rounded-xl [&_.katex-display]:bg-slate-50/90 dark:[&_.katex-display]:bg-white/[0.04] [&_.katex-display]:border [&_.katex-display]:border-slate-200/70 dark:[&_.katex-display]:border-white/10">
             <ReactMarkdown
                 remarkPlugins={[remarkGfm, remarkMath]}
                 rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: false, errorColor: 'currentColor' }]]}
                 components={{
-                    p: ({ node, ...props }) => <p className="leading-[1.7] mb-2.5 last:mb-0" {...props} />,
-                    ul: ({ node, ...props }) => <ul className="list-disc pl-5 space-y-2 my-2" {...props} />,
-                    ol: ({ node, ...props }) => <ol className="list-decimal pl-5 space-y-2 my-2" {...props} />,
-                    li: ({ node, ...props }) => <li className="leading-[1.7]" {...props} />,
+                    p: ({ node, ...props }) => <p className="leading-[1.75] mb-2.5 last:mb-0" {...props} />,
+                    ul: ({ node, ...props }) => <ul className="list-disc pl-6 space-y-2 my-2.5 marker:text-gray-400" {...props} />,
+                    ol: ({ node, ...props }) => <ol className="list-decimal pl-7 space-y-3 my-2.5 marker:font-bold marker:text-gray-500" {...props} />,
+                    li: ({ node, ...props }) => <li className="leading-[1.7] pl-0.5" {...props} />,
                     strong: ({ node, ...props }) => <strong className="font-bold text-gray-900 dark:text-white" {...props} />,
-                    h1: ({ node, ...props }) => <h4 className="font-extrabold text-gray-900 dark:text-white text-[15px] sm:text-base mt-3.5 mb-1.5" {...props} />,
-                    h2: ({ node, ...props }) => <h4 className="font-extrabold text-gray-900 dark:text-white text-[15px] sm:text-base mt-3.5 mb-1.5" {...props} />,
-                    h3: ({ node, ...props }) => <h4 className="font-extrabold text-gray-900 dark:text-white text-[15px] sm:text-base mt-3 mb-1.5" {...props} />,
+                    h1: ({ node, ...props }) => <h4 className="font-extrabold text-gray-900 dark:text-white text-[15px] sm:text-base mt-4 mb-1.5" {...props} />,
+                    h2: ({ node, ...props }) => <h4 className="font-extrabold text-gray-900 dark:text-white text-[15px] sm:text-base mt-4 mb-1.5" {...props} />,
+                    h3: ({ node, ...props }) => <h4 className="font-extrabold text-gray-900 dark:text-white text-[15px] sm:text-base mt-3.5 mb-1.5" {...props} />,
                     pre: ({ node, ...props }) => (
-                        <pre className="p-3 rounded-xl bg-gray-100 dark:bg-gray-800 overflow-x-auto overflow-y-hidden text-xs sm:text-[13px] my-2" {...props} />
+                        <pre className="p-3 rounded-xl bg-gray-100 dark:bg-gray-800 overflow-x-auto overflow-y-hidden text-xs sm:text-[13px] my-2.5" {...props} />
                     ),
                     code: ({ node, inline, className, children, ...props }) => (
                         <code
@@ -197,6 +230,7 @@ export default function ExamAiDoubtModal({
     const scrollRef = useRef(null);
     const inputRef = useRef(null);
     const autoRequestedRef = useRef(new Set());
+    const prevMsgLenRef = useRef(0);
 
     const content = question?.locales?.en || Object.values(question?.locales || {})[0];
     const qType = content?.questionType || question?.questionType || ((content?.options?.length || 0) > 0 ? 'mcq' : 'integer');
@@ -220,8 +254,10 @@ export default function ExamAiDoubtModal({
             setShowQuestionPreview(false);
             setError('');
             setInput('');
+            prevMsgLenRef.current = 0;
             return;
         }
+        prevMsgLenRef.current = messages.length;
         if (question?.id && messages.length === 0 && !autoRequestedRef.current.has(question.id)) {
             autoRequestedRef.current.add(question.id);
             fetchAiReply('', []);
@@ -232,7 +268,15 @@ export default function ExamAiDoubtModal({
     useEffect(() => {
         if (!isOpen) return;
         const el = scrollRef.current;
-        if (el) {
+        if (!el) return;
+        const prevLen = prevMsgLenRef.current;
+        prevMsgLenRef.current = messages.length;
+
+        // Keep scroll at the top when initial solution arrives so user starts reading at Step 1;
+        // scroll to bottom only when loading or continuing a follow-up doubt.
+        if (prevLen === 0 && messages.length === 1 && !loading) {
+            el.scrollTop = 0;
+        } else if (loading || messages.length > 1) {
             el.scrollTop = el.scrollHeight;
         }
     }, [isOpen, messages, loading]);
@@ -240,16 +284,13 @@ export default function ExamAiDoubtModal({
     useEffect(() => {
         if (!isOpen || typeof document === 'undefined') return undefined;
         const prevBodyOverflow = document.body.style.overflow;
-        const prevHtmlOverscroll = document.documentElement.style.overscrollBehavior;
         document.body.style.overflow = 'hidden';
-        document.documentElement.style.overscrollBehavior = 'none';
         const onKeyDown = (e) => {
             if (e.key === 'Escape') onClose?.();
         };
         window.addEventListener('keydown', onKeyDown);
         return () => {
             document.body.style.overflow = prevBodyOverflow;
-            document.documentElement.style.overscrollBehavior = prevHtmlOverscroll;
             window.removeEventListener('keydown', onKeyDown);
         };
     }, [isOpen, onClose]);
@@ -305,24 +346,30 @@ export default function ExamAiDoubtModal({
     const modalTree = (
         <AnimatePresence>
             {isOpen && question ? (
-                <div className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center sm:p-4 overscroll-none">
+                <div
+                    onTouchStart={(e) => e.stopPropagation()}
+                    onTouchMove={(e) => e.stopPropagation()}
+                    onTouchEnd={(e) => e.stopPropagation()}
+                    className="fixed inset-0 z-[220] flex items-end sm:items-center justify-center sm:p-4"
+                >
                     {/* Backdrop */}
                     <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         onClick={onClose}
-                        className="absolute inset-0 bg-black/60 backdrop-blur-[2px] touch-none"
+                        style={{ touchAction: 'none' }}
+                        className="absolute inset-0 bg-black/60 backdrop-blur-[2px]"
                     />
 
-                    {/* Gemini-style Bottom Sheet (Mobile) / Floating Panel (Desktop) */}
+                    {/* Gemini-style Bottom Sheet (Mobile) / Wide Panel (Desktop) — avoid transform on scroll container */}
                     <motion.div
-                        initial={{ opacity: 0, y: 40, scale: 0.98 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 40, scale: 0.98 }}
-                        transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        transition={{ duration: 0.16 }}
                         onClick={(e) => e.stopPropagation()}
-                        className="relative w-full sm:max-w-2xl md:max-w-3xl lg:max-w-4xl h-[88dvh] sm:h-[85dvh] max-h-[860px] bg-white dark:bg-[#1b1c1f] border-t sm:border border-gray-200/80 dark:border-white/10 rounded-t-[28px] sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden overscroll-none"
+                        className="relative w-full sm:max-w-2xl md:max-w-3xl lg:max-w-4xl h-[88dvh] sm:h-[85dvh] max-h-[860px] bg-white dark:bg-[#1b1c1f] border-t sm:border border-gray-200/80 dark:border-white/10 rounded-t-[28px] sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden"
                     >
                         {/* Top Drag Handle (mobile cue) */}
                         <div className="flex justify-center pt-2.5 pb-1 shrink-0 sm:hidden">
@@ -330,7 +377,7 @@ export default function ExamAiDoubtModal({
                         </div>
 
                         {/* Top Bar */}
-                        <div className="px-4 sm:px-5 pt-2 sm:pt-3.5 pb-2.5 flex items-center justify-between gap-2 border-b border-gray-100 dark:border-white/10 shrink-0">
+                        <div className="px-4 sm:px-6 pt-2 sm:pt-3.5 pb-2.5 flex items-center justify-between gap-2 border-b border-gray-100 dark:border-white/10 shrink-0">
                             <div className="flex items-center gap-2 min-w-0">
                                 <GeminiSparkleIcon className="w-5 h-5 shrink-0" />
                                 <span className="text-[15px] sm:text-base font-black text-gray-900 dark:text-white truncate">
@@ -363,7 +410,7 @@ export default function ExamAiDoubtModal({
                         </div>
 
                         {/* Collapsible Question Context Toggle */}
-                        <div className="px-4 sm:px-5 py-2.5 bg-gray-50/80 dark:bg-white/[0.03] border-b border-gray-100 dark:border-white/10 shrink-0">
+                        <div className="px-4 sm:px-6 py-2.5 bg-gray-50/80 dark:bg-white/[0.03] border-b border-gray-100 dark:border-white/10 shrink-0">
                             <button
                                 type="button"
                                 onClick={() => setShowQuestionPreview((v) => !v)}
@@ -385,7 +432,10 @@ export default function ExamAiDoubtModal({
                             </button>
 
                             {showQuestionPreview ? (
-                                <div className="mt-2.5 pt-2.5 border-t border-gray-200/70 dark:border-white/10 max-h-44 overflow-y-auto overscroll-contain touch-pan-y space-y-2 text-[13px] text-gray-800 dark:text-gray-200">
+                                <div
+                                    style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
+                                    className="mt-2.5 pt-2.5 border-t border-gray-200/70 dark:border-white/10 max-h-44 overflow-y-auto space-y-2 text-[13px] text-gray-800 dark:text-gray-200"
+                                >
                                     <div className="leading-relaxed">
                                         <QuizMathText text={content?.stem || ''} className="!block overflow-y-hidden" />
                                     </div>
@@ -425,11 +475,11 @@ export default function ExamAiDoubtModal({
                             ) : null}
                         </div>
 
-                        {/* Chat Stream */}
+                        {/* Chat Stream (native iOS/Android momentum scrolling) */}
                         <div
                             ref={scrollRef}
-                            style={{ WebkitOverflowScrolling: 'touch' }}
-                            className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-4 sm:px-5 py-4 space-y-4"
+                            style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', overscrollBehaviorY: 'contain' }}
+                            className="flex-1 min-h-0 overflow-y-scroll px-4 sm:px-6 py-4 space-y-5"
                         >
                             {messages.map((msg, idx) => {
                                 const isUser = msg.role === 'user';
@@ -495,7 +545,7 @@ export default function ExamAiDoubtModal({
                         </div>
 
                         {/* Bottom Suggestions + Gemini Floating Composer */}
-                        <div className="px-3.5 sm:px-5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom,var(--sab,0px)))] sm:pb-4 bg-white dark:bg-[#1b1c1f] border-t border-gray-100/80 dark:border-white/5 shrink-0 space-y-2">
+                        <div className="px-3.5 sm:px-6 pt-2 pb-[max(1rem,env(safe-area-inset-bottom,var(--sab,0px)))] sm:pb-4 bg-white dark:bg-[#1b1c1f] border-t border-gray-100/80 dark:border-white/5 shrink-0 space-y-2">
                             {messages.length > 0 && !loading ? (
                                 <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
                                     {quickPrompts.map((chip) => (
@@ -511,9 +561,8 @@ export default function ExamAiDoubtModal({
                                 </div>
                             ) : null}
 
-                            {/* Rounded Composer Container matching Gemini Mobile Sheet */}
+                            {/* Rounded Composer Container */}
                             <div className="bg-gray-50 dark:bg-[#25272b] border border-gray-200/90 dark:border-white/10 rounded-[24px] px-3.5 py-2.5 shadow-xs space-y-2">
-                                {/* Attached Question Context Chip */}
                                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white dark:bg-[#1b1c1f] border border-gray-200/80 dark:border-white/10 max-w-full">
                                     <GeminiSparkleIcon className="w-3.5 h-3.5 shrink-0" />
                                     <span className="text-xs font-bold text-gray-700 dark:text-gray-200 truncate">

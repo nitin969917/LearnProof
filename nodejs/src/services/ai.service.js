@@ -1661,12 +1661,15 @@ const answerExamDoubt = async ({
     const isInitialSolve = !cleanStudentMsg;
 
     const taskInstruction = isInitialSolve
-        ? `Give a complete, crystal-clear, exam-ready solution from start to finish (do NOT stop early):
+        ? `Give a complete, crystal-clear, exam-ready solution from start to finish (do NOT truncate):
 1. **Key Concept**: 1-2 crisp lines naming the core formula or principle.
-2. **Step-by-Step Solution**: Show every algebraic/conceptual step cleanly using numbered steps (1., 2., 3.). Put standalone formulas in display LaTeX ($$...$$ on their own lines) and inline expressions in $...$ (with NO spaces right inside $ delimiters, e.g. $n=6$ not $ n=6 $). Keep bullet structure flat and clean.
-${!isRight && isAnswered ? `3. **Why Option ${selectedKey} is Incorrect**: Briefly identify the trap or calculation slip.` : ''}
+2. **Step-by-Step Solution**: Use 3 to 5 clear numbered steps (1., 2., 3.).
+   - Put EVERY major equation or derivation step in its own display LaTeX block ($$...$$ with a blank line above and below).
+   - NEVER chain multiple equations with "=" on the same line or separated by only one newline.
+   - Keep inline symbols in $...$ (with NO spaces inside $ delimiters, e.g. $n=6$).
+${!isRight && isAnswered ? `3. **Why Option ${selectedKey} is Incorrect**: 1 short sentence identifying the mistake.` : ''}
 4. **Final Answer**: State clearly as **${questionType === 'integer' ? correctOptionKey : `Option ${correctOptionKey}`}**.`
-        : `Answer the student's follow-up doubt completely, clearly, and concisely while staying grounded in this question and its official answer (${correctOptionKey}). Format inline math as $...$ (no inner spaces) and display steps as $$...$$ on their own line.`;
+        : `Answer the student's follow-up doubt completely, clearly, and concisely while staying grounded in this question and its official answer (${correctOptionKey}). Put key equations in standalone $$...$$ blocks with blank lines around them, and inline symbols in $...$ (no inner spaces).`;
 
     const prompt = `You are an expert ${boardName || 'Competitive Exam'} (${subjectName || 'Science'}) AI Tutor on LearnProof.
 You are helping a student review a question on their exam scorecard.

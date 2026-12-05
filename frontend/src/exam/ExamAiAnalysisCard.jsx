@@ -38,6 +38,43 @@ function formatPace(seconds) {
     return `${mins}m ${rem}s / Q`;
 }
 
+function AnalysisProgressBar() {
+    const [elapsedMs, setElapsedMs] = useState(0);
+
+    useEffect(() => {
+        const start = Date.now();
+        const timer = setInterval(() => setElapsedMs(Date.now() - start), 120);
+        return () => clearInterval(timer);
+    }, []);
+
+    const progress = Math.min(92, Math.round(14 + 78 * (1 - Math.exp(-elapsedMs / 2000))));
+    const stageLabel = elapsedMs > 2200
+        ? 'Building your study plan...'
+        : elapsedMs > 900
+        ? 'Identifying weak topics...'
+        : 'Scanning test answers...';
+
+    return (
+        <div className="space-y-2.5 py-1">
+            <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-indigo-600 dark:text-indigo-400">
+                    <Sparkles size={15} className="animate-pulse shrink-0" />
+                    <span>{stageLabel}</span>
+                </div>
+                <span className="text-xs font-black px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 tabular-nums">
+                    {progress}%
+                </span>
+            </div>
+            <div className="w-full h-2 rounded-full bg-indigo-100 dark:bg-white/10 overflow-hidden">
+                <div
+                    className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-purple-500 transition-all duration-200 ease-out"
+                    style={{ width: `${progress}%` }}
+                />
+            </div>
+        </div>
+    );
+}
+
 export default function ExamAiAnalysisCard({
     attemptId,
     state,
@@ -152,14 +189,7 @@ export default function ExamAiAnalysisCard({
 
             <div className="p-4 sm:p-6 space-y-4">
                 {loading && !data ? (
-                    <div className="space-y-3 py-1">
-                        <div className="flex items-center gap-2 text-sm font-bold text-indigo-600 dark:text-indigo-400">
-                            <Sparkles size={15} className="animate-pulse" />
-                            <span>Analyzing your performance...</span>
-                        </div>
-                        <div className="h-4 rounded-full bg-gray-100 dark:bg-gray-700/50 animate-pulse w-3/4" />
-                        <div className="h-16 rounded-2xl bg-gray-100 dark:bg-gray-700/50 animate-pulse w-full" />
-                    </div>
+                    <AnalysisProgressBar />
                 ) : error && !data ? (
                     <div className="p-3 rounded-2xl bg-red-50 dark:bg-red-950/30 border border-red-200/80 dark:border-red-900/50 flex items-center justify-between gap-2 text-sm text-red-600 dark:text-red-400 font-semibold">
                         <span className="truncate">{error}</span>
