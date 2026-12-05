@@ -384,12 +384,109 @@ export default function ExamHome() {
     const activeMeta = getBoardMeta(board);
     const isBioIcon = activeMeta.isBio;
     const examBadge = activeMeta.desktopLabel;
+    const boardTotalQ = (board?.subjects || []).reduce(
+        (sum, sub) => sum + (sub.chapters || []).reduce((s2, ch) => s2 + (ch.questionCount || 0), 0),
+        0
+    );
+
+    const cetBoards = (catalog?.boards || []).filter((b) => b.code.startsWith('MHT_CET'));
+    const nationalBoards = (catalog?.boards || []).filter((b) => !b.code.startsWith('MHT_CET'));
+    const totalAllPYQs = (catalog?.boards || []).reduce(
+        (sum, b) => sum + (b.subjects || []).reduce((s1, sub) => s1 + (sub.chapters || []).reduce((s2, ch) => s2 + (ch.questionCount || 0), 0), 0),
+        0
+    );
+    const totalAllPapers = (catalog?.boards || []).reduce(
+        (sum, b) => sum + (b.papers || []).filter((p) => !/sample/i.test(p.title)).length,
+        0
+    );
+
+    function renderExamCard(item) {
+        const meta = getBoardMeta(item);
+        const officialCount = (item.papers || []).filter((p) => !/sample/i.test(p.title)).length;
+        const totalQuestions = (item.subjects || []).reduce(
+            (sum, sub) => sum + (sub.chapters || []).reduce((s2, ch) => s2 + (ch.questionCount || 0), 0),
+            0
+        );
+        const boardAttemptCount = attempts.filter((a) => a.boardCode === item.code).length;
+        const IconComp = meta.isBio ? Dna : item.code === 'JEE_ADV' ? Layers : Atom;
+
+        return (
+            <div
+                key={item.code}
+                role="button"
+                tabIndex={0}
+                onClick={() => chooseBoard(item.code, { resetTab: true })}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        chooseBoard(item.code, { resetTab: true });
+                    }
+                }}
+                className="group bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 hover:border-orange-300 dark:hover:border-orange-500/50 p-3.5 sm:p-4.5 flex flex-col justify-between gap-3 shadow-xs hover:shadow-md transition-all cursor-pointer select-none active:scale-[0.99] outline-none focus:outline-none"
+            >
+                <div className="space-y-2.5">
+                    {/* Top row: compact icon + title/subtitle + category tag */}
+                    <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${meta.accentBox}`}>
+                                <IconComp size={19} />
+                            </div>
+                            <div className="min-w-0">
+                                <h3 className="text-[15px] sm:text-base font-black text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors leading-tight truncate">
+                                    {item.name}
+                                </h3>
+                                <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium mt-0.5 truncate">
+                                    {meta.subtitle}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Subject chapter pills */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        {(item.subjects || []).map((sub) => (
+                            <span
+                                key={sub.id}
+                                className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-gray-50 dark:bg-gray-900/70 text-gray-600 dark:text-gray-300 border border-gray-200/60 dark:border-gray-700/60"
+                            >
+                                {sub.name} · {sub.chapters?.length || 0}
+                            </span>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Clean bottom metrics & action bar */}
+                <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-gray-100 dark:border-gray-700/60">
+                    <div className="flex items-center gap-1.5 flex-wrap text-[11px] sm:text-xs font-semibold text-gray-600 dark:text-gray-300 tabular-nums">
+                        <span className="font-extrabold text-gray-900 dark:text-white">{totalQuestions.toLocaleString()}</span>
+                        <span className="text-gray-400">PYQs</span>
+                        <span className="text-gray-300 dark:text-gray-600">·</span>
+                        <span className="font-extrabold text-gray-900 dark:text-white">{officialCount}</span>
+                        <span className="text-gray-400">Papers</span>
+                        <span className="text-gray-300 dark:text-gray-600">·</span>
+                        <span className="font-bold text-orange-600 dark:text-orange-400">{meta.negTitle}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                        {boardAttemptCount > 0 ? (
+                            <span className="hidden sm:inline-block text-[10px] font-bold px-2 py-0.5 rounded-full bg-orange-50 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400">
+                                {boardAttemptCount} Attempt{boardAttemptCount === 1 ? '' : 's'}
+                            </span>
+                        ) : null}
+                        <div className="w-7 h-7 rounded-full bg-orange-500 text-white flex items-center justify-center shadow-xs group-hover:translate-x-0.5 transition-transform shrink-0">
+                            <ArrowRight size={14} />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div
             onTouchStart={isHubView || isHubHistory ? undefined : handleSwipeStart}
             onTouchEnd={isHubView || isHubHistory ? undefined : handleSwipeEnd}
-            className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-28 sm:pb-20 space-y-3.5 sm:space-y-6 select-none touch-pan-y"
+            className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2.5 sm:pt-4 pb-24 sm:pb-16 space-y-4 sm:space-y-5 select-none touch-pan-y"
         >
             {error ? (
                 <div className="p-4 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/50 rounded-2xl text-xs text-red-600 dark:text-red-400 font-semibold flex items-center justify-between gap-3">
@@ -443,24 +540,50 @@ export default function ExamHome() {
                     />
                 </>
             ) : isHubView ? (
-                /* ───────────── COMPETITIVE EXAMS HUB (SECTION PICKER) ───────────── */
+                /* ───────────── COMPETITIVE EXAMS HUB (BALANCED 2 + 3 LAYOUT) ───────────── */
                 <>
-                    <div className="bg-white dark:bg-gray-800/90 lg:bg-transparent lg:dark:bg-transparent rounded-2xl lg:rounded-none border border-orange-100/90 dark:border-gray-800 lg:border-0 lg:border-b lg:border-gray-100 lg:dark:border-gray-800 p-3.5 sm:px-5 lg:px-0 lg:pt-0 lg:pb-4 shadow-xs lg:shadow-none flex items-center justify-between gap-3">
+                    {/* Mobile Compact Subheader (no redundant title card since TopBar shows Competitive Exams) */}
+                    <div className="flex lg:hidden items-center justify-between gap-2 px-0.5">
+                        <div className="min-w-0">
+                            <h2 className="text-sm font-black text-gray-900 dark:text-white leading-tight">
+                                Choose an Exam
+                            </h2>
+                            <p className="text-[11px] font-medium text-gray-500 dark:text-gray-400 mt-0.5">
+                                {totalAllPYQs.toLocaleString()} PYQs · {totalAllPapers} Papers
+                            </p>
+                        </div>
+                        {attempts.length > 0 ? (
+                            <button
+                                type="button"
+                                onClick={() => setSearchParams({ tab: 'history' })}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 shadow-xs cursor-pointer shrink-0 active:scale-95"
+                            >
+                                <History size={13} className="text-orange-500" />
+                                <span>History</span>
+                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 leading-none">
+                                    {attempts.length}
+                                </span>
+                            </button>
+                        ) : null}
+                    </div>
+
+                    {/* Desktop Header */}
+                    <div className="hidden lg:flex items-center justify-between gap-4 pb-3.5 border-b border-gray-200/70 dark:border-gray-800">
                         <div className="flex items-center gap-3 min-w-0">
                             <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 flex items-center justify-center text-orange-600 shrink-0">
                                 <FileCheck2 size={20} className="text-orange-500" />
                             </div>
-                            <div className="min-w-0">
+                            <div>
                                 <div className="flex items-center gap-2">
-                                    <h1 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white tracking-tight truncate">
+                                    <h1 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
                                         Competitive Exams
                                     </h1>
-                                    <span className="hidden sm:inline-block text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400">
-                                        {(catalog?.boards || []).length} Exams
+                                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400">
+                                        {totalAllPYQs.toLocaleString()} PYQs · {totalAllPapers} Papers
                                     </span>
                                 </div>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium truncate">
-                                    Choose an exam section for chapter-wise PYQs &amp; official papers
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium">
+                                    Select an examination below for chapter-wise PYQs &amp; official shift mock papers
                                 </p>
                             </div>
                         </div>
@@ -469,10 +592,10 @@ export default function ExamHome() {
                             <button
                                 type="button"
                                 onClick={() => setSearchParams({ tab: 'history' })}
-                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-gray-50 dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 hover:border-orange-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors cursor-pointer shrink-0 outline-none focus:outline-none"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 hover:border-orange-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors shadow-xs cursor-pointer shrink-0 outline-none focus:outline-none"
                             >
                                 <History size={14} className="text-orange-500" />
-                                <span className="hidden sm:inline">My History</span>
+                                <span>My History</span>
                                 <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 leading-none">
                                     {attempts.length}
                                 </span>
@@ -480,151 +603,72 @@ export default function ExamHome() {
                         ) : null}
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
-                        {(catalog?.boards || []).map((item) => {
-                            const meta = getBoardMeta(item);
-                            const officialCount = (item.papers || []).filter((p) => !/sample/i.test(p.title)).length;
-                            const totalQuestions = (item.subjects || []).reduce(
-                                (sum, sub) => sum + (sub.chapters || []).reduce((s2, ch) => s2 + (ch.questionCount || 0), 0),
-                                0
-                            );
-                            const boardAttemptCount = attempts.filter((a) => a.boardCode === item.code).length;
-                            const IconComp = meta.isBio ? Dna : item.code === 'JEE_ADV' ? Layers : Atom;
+                    {/* Section 1: State CET (2 Balanced Columns) */}
+                    {cetBoards.length > 0 && (
+                        <section className="space-y-2.5">
+                            <div className="flex items-center justify-between px-0.5">
+                                <h2 className="text-[11px] font-black uppercase tracking-widest text-gray-400 dark:text-gray-500">
+                                    Maharashtra State CET
+                                </h2>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                                {cetBoards.map(renderExamCard)}
+                            </div>
+                        </section>
+                    )}
 
-                            return (
-                                <div
-                                    key={item.code}
-                                    role="button"
-                                    tabIndex={0}
-                                    onClick={() => chooseBoard(item.code, { resetTab: true })}
-                                    onKeyDown={(e) => {
-                                        if (e.key === 'Enter' || e.key === ' ') {
-                                            e.preventDefault();
-                                            chooseBoard(item.code, { resetTab: true });
-                                        }
-                                    }}
-                                    className="group bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 hover:border-orange-300 dark:hover:border-orange-500/50 p-4 sm:p-5 flex flex-col justify-between gap-4 shadow-xs hover:shadow-md transition-all cursor-pointer select-none active:scale-[0.99] outline-none focus:outline-none"
-                                >
-                                    <div className="space-y-3">
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${meta.accentBox}`}>
-                                                <IconComp size={21} />
-                                            </div>
-                                            <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${meta.accentBadge}`}>
-                                                {meta.category}
-                                            </span>
-                                        </div>
-
-                                        <div>
-                                            <h2 className="text-lg font-black text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
-                                                {item.name}
-                                            </h2>
-                                            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mt-0.5">
-                                                {meta.subtitle}
-                                            </p>
-                                        </div>
-
-                                        {/* Subject tags */}
-                                        <div className="flex flex-wrap items-center gap-1.5">
-                                            {(item.subjects || []).map((sub) => (
-                                                <span
-                                                    key={sub.id}
-                                                    className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-gray-50 dark:bg-gray-900/70 text-gray-600 dark:text-gray-300 border border-gray-200/60 dark:border-gray-700/60"
-                                                >
-                                                    {sub.name} ({sub.chapters?.length || 0})
-                                                </span>
-                                            ))}
-                                        </div>
-
-                                        {/* Live PYQ & Paper stats strip */}
-                                        <div className="grid grid-cols-3 gap-2 pt-1 text-center">
-                                            <div className="p-2 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60">
-                                                <div className="text-xs font-black text-gray-900 dark:text-white tabular-nums">
-                                                    {totalQuestions.toLocaleString()}
-                                                </div>
-                                                <div className="text-[10px] font-semibold text-gray-400">PYQs</div>
-                                            </div>
-                                            <div className="p-2 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60">
-                                                <div className="text-xs font-black text-gray-900 dark:text-white tabular-nums">
-                                                    {officialCount}
-                                                </div>
-                                                <div className="text-[10px] font-semibold text-gray-400">Papers</div>
-                                            </div>
-                                            <div className="p-2 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60">
-                                                <div className="text-xs font-black text-orange-600 dark:text-orange-400">
-                                                    {meta.negTitle}
-                                                </div>
-                                                <div className="text-[10px] font-semibold text-gray-400">Scheme</div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-700/60">
-                                        <span className="text-xs font-bold text-orange-600 dark:text-orange-400 group-hover:underline">
-                                            {boardAttemptCount > 0 ? `${boardAttemptCount} Attempt${boardAttemptCount === 1 ? '' : 's'} · Open` : 'Explore Chapters & Papers'}
-                                        </span>
-                                        <div className="w-8 h-8 rounded-full bg-orange-500 text-white flex items-center justify-center shadow-xs group-hover:translate-x-0.5 transition-transform shrink-0">
-                                            <ArrowRight size={15} />
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })}
-                    </div>
+                    {/* Section 2: National Entrance Exams (3 Balanced Columns on Desktop) */}
+                    {nationalBoards.length > 0 && (
+                        <section className="space-y-2.5">
+                            <div className="flex items-center justify-between px-0.5">
+                                <h2 className="text-[11px] font-black uppercase tracking-widest text-gray-400 dark:text-gray-500">
+                                    National Entrance · JEE &amp; NEET
+                                </h2>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                                {nationalBoards.map(renderExamCard)}
+                            </div>
+                        </section>
+                    )}
                 </>
             ) : (
                 /* ───────────── DETAILED EXAM VIEW ───────────── */
                 <>
-                    {/* Detailed Exam Header + Back to All Exams */}
-                    <div className="bg-white dark:bg-gray-800/90 lg:bg-transparent lg:dark:bg-transparent rounded-2xl lg:rounded-none border border-orange-100/90 dark:border-gray-800 lg:border-0 lg:border-b lg:border-gray-100 lg:dark:border-gray-800 p-3 sm:px-4 lg:px-0 lg:pt-0 lg:pb-3.5 shadow-xs lg:shadow-none flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                        {/* Mobile & Tablet Left Label */}
-                        <div className="flex lg:hidden items-center justify-between gap-2.5 min-w-0">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                                <button
-                                    type="button"
-                                    onClick={() => navigate('/exam')}
-                                    aria-label="Back to All Exams"
-                                    className="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-950/50 border border-orange-100 dark:border-orange-500/20 flex items-center justify-center text-orange-600 shrink-0 cursor-pointer active:scale-95"
-                                >
-                                    <ArrowLeft size={17} />
-                                </button>
-                                <div className="min-w-0">
-                                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500 leading-none">
-                                        {board?.name || examBadge}
-                                    </p>
-                                    <p className="text-sm font-black text-gray-900 dark:text-white truncate mt-1 leading-tight">
-                                        {activeMeta.subtitle}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Desktop Left Header with Back Button */}
-                        <div className="hidden lg:flex items-center gap-3 shrink-0">
+                    {/* Clean Single Detailed Exam Header (Back + Exam Info + Stats) */}
+                    <div className="flex items-center justify-between gap-3 pb-3 border-b border-gray-200/70 dark:border-gray-800">
+                        <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                             <button
                                 type="button"
                                 onClick={() => navigate('/exam')}
-                                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 hover:border-orange-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors cursor-pointer shrink-0 outline-none focus:outline-none"
+                                className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 hover:border-orange-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors cursor-pointer shrink-0 active:scale-95 outline-none focus:outline-none"
                             >
                                 <ArrowLeft size={14} className="text-orange-500" />
-                                <span>All Exams</span>
+                                <span className="hidden sm:inline">All Exams</span>
+                                <span className="sm:hidden">Exams</span>
                             </button>
-                            <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 flex items-center justify-center text-orange-600 shrink-0">
-                                {isBioIcon ? <Dna size={20} className="text-orange-500" /> : <FileCheck2 size={20} className="text-orange-500" />}
+                            <div className={`hidden sm:flex w-10 h-10 rounded-xl items-center justify-center shrink-0 shadow-xs ${activeMeta.accentBox}`}>
+                                {isBioIcon ? <Dna size={19} /> : <FileCheck2 size={19} />}
                             </div>
-                            <div>
+                            <div className="min-w-0">
                                 <div className="flex items-center gap-2">
-                                    <h1 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
+                                    <h1 className="text-base sm:text-xl font-black text-gray-900 dark:text-white tracking-tight truncate">
                                         {board?.name || examBadge}
                                     </h1>
-                                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400">
+                                    <span className="hidden sm:inline-block text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 shrink-0">
                                         {papers.length} Papers
                                     </span>
                                 </div>
-                                <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 font-medium">
+                                <p className="text-[11px] sm:text-xs text-gray-400 dark:text-gray-500 font-medium truncate">
                                     {activeMeta.subtitle}
                                 </p>
                             </div>
+                        </div>
+
+                        <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 text-xs font-bold text-gray-600 dark:text-gray-300 shrink-0 tabular-nums">
+                            <span className="text-gray-900 dark:text-white font-black">{boardTotalQ.toLocaleString()}</span>
+                            <span className="text-gray-400">PYQs</span>
+                            <span className="text-gray-300 dark:text-gray-600">·</span>
+                            <span className="text-orange-600 dark:text-orange-400">{activeMeta.negTitle}</span>
                         </div>
                     </div>
                     {/* Mode Navigation Tabs (Chapters | Mock Papers | History) */}

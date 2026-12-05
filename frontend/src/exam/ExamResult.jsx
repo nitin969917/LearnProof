@@ -444,7 +444,7 @@ export default function ExamResult() {
                             <span>Question Breakdown</span>
                         </h2>
                         <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
-                            Review your answers and solutions for all {state.questions.length} questions
+                            Review your answers and official keys for all {state.questions.length} questions
                         </p>
                     </div>
 
@@ -671,17 +671,6 @@ export default function ExamResult() {
                                             )}
                                         </div>
                                     </div>
-
-                                    {content?.solution ? (
-                                        <div className="rounded-xl p-3 sm:p-3.5 bg-slate-50 dark:bg-slate-900/60 border border-slate-200/70 dark:border-slate-700/60 space-y-1">
-                                            <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                                                Solution
-                                            </div>
-                                            <div className="text-xs sm:text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
-                                                <QuizMathText text={content.solution} className="!block leading-relaxed" />
-                                            </div>
-                                        </div>
-                                    ) : null}
                                 </article>
                             );
                         })}
@@ -719,7 +708,7 @@ export default function ExamResult() {
                         <div>
                             <span className="text-[10px] font-bold text-gray-400 block">Max Marks</span>
                             <span className="text-xs font-black text-gray-900 dark:text-white">
-                                {retakePending.body?.mode === 'FULL_MOCK' ? '200' : (state.maxScore || retakePending.questionCount || '100')}
+                                {state.maxScore || (retakePending.body?.mode === 'FULL_MOCK' ? '200' : (retakePending.questionCount || '100'))}
                             </span>
                         </div>
                     </div>
