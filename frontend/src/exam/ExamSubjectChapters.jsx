@@ -5,7 +5,7 @@ import {
     Search,
     X,
     BookOpen,
-    Clock,
+    Check,
     ArrowRight,
     Atom,
     FlaskConical,
@@ -14,6 +14,12 @@ import {
 } from 'lucide-react';
 import { examApi, examError } from './examApi';
 import ExamConfirmModal from './ExamConfirmModal';
+import { formatExamDuration } from './ExamHistoryList';
+import {
+    buildChapterSets,
+    parseChapterSetFromTitle,
+    marksPerQuestion,
+} from './chapterSets';
 import './exam.css';
 
 const SUBJECT_ICON = {
@@ -85,15 +91,33 @@ export default function ExamSubjectChapters() {
         const map = new Map();
         for (const a of attempts) {
             if (a.mode !== 'CHAPTER' || !a.chapterId) continue;
-            const prev = map.get(a.chapterId) || { count: 0, bestScore: null, maxScore: null, liveId: null };
+            const prev = map.get(a.chapterId) || {
+                count: 0,
+                bestScore: null,
+                maxScore: null,
+                liveId: null,
+                liveSetNumber: null,
+                completedSets: new Set(),
+                inProgressSets: new Map(),
+            };
             prev.count += 1;
-            if (a.status === 'IN_PROGRESS' && !prev.liveId) {
-                prev.liveId = a.id;
+            const parsedSet = parseChapterSetFromTitle(a.title);
+            if (a.status === 'IN_PROGRESS') {
+                if (!prev.liveId) {
+                    prev.liveId = a.id;
+                    prev.liveSetNumber = parsedSet?.setNumber || null;
+                }
+                if (parsedSet && !prev.inProgressSets.has(parsedSet.setNumber)) {
+                    prev.inProgressSets.set(parsedSet.setNumber, a.id);
+                }
             }
-            if (a.status !== 'IN_PROGRESS' && typeof a.score === 'number') {
-                if (prev.bestScore === null || a.score > prev.bestScore) {
-                    prev.bestScore = a.score;
-                    prev.maxScore = a.maxScore;
+            if (a.status !== 'IN_PROGRESS') {
+                if (parsedSet) prev.completedSets.add(parsedSet.setNumber);
+                if (typeof a.score === 'number') {
+                    if (prev.bestScore === null || a.score > prev.bestScore) {
+                        prev.bestScore = a.score;
+                        prev.maxScore = a.maxScore;
+                    }
                 }
             }
             map.set(a.chapterId, prev);
@@ -130,13 +154,27 @@ export default function ExamSubjectChapters() {
         setBusy(true);
         setModalError('');
         try {
-            const attempt = await examApi.start(pending.body);
+            const activeSet = pending.sets.find((s) => s.setNumber === pending.selectedSetNumber) || pending.sets[0];
+            const attempt = await examApi.start({
+                mode: 'CHAPTER',
+                boardCode: board?.code || 'MHT_CET_PCM',
+                subjectId: subject.id,
+                chapterId: pending.chapter.id,
+                ...(pending.sets.length > 1 && activeSet
+                    ? { offset: activeSet.offset, limit: activeSet.limit, setNumber: activeSet.setNumber }
+                    : {}),
+            });
             navigate(`/exam/attempt/${attempt.id}`);
         } catch (err) {
             setModalError(examError(err));
             setBusy(false);
         }
     }
+
+    const activePendingSet = pending
+        ? (pending.sets.find((s) => s.setNumber === pending.selectedSetNumber) || pending.sets[0] || null)
+        : null;
+    const perQuestionMarks = marksPerQuestion(board?.code, subject?.code);
 
     if (error && !catalog) {
         return (
@@ -257,25 +295,35 @@ export default function ExamSubjectChapters() {
                 <div className="space-y-2.5">
                     {filteredChapters.map((chapter, index) => {
                         const stat = chapterStatsById.get(chapter.id);
+                        const sets = buildChapterSets(chapter.questionCount || 0);
+                        const hasSets = sets.length > 1;
+                        const disabled = !chapter.questionCount;
                         return (
                             <div
                                 key={chapter.id}
                                 onClick={() => {
+                                    if (disabled) return;
+                                    const completedSets = stat?.completedSets || new Set();
+                                    const inProgressSets = stat?.inProgressSets || new Map();
+                                    const firstInProgress = sets.find((s) => inProgressSets.has(s.setNumber));
+                                    const firstUncompleted = sets.find((s) => !completedSets.has(s.setNumber));
+                                    const defaultSet = firstInProgress || firstUncompleted || sets[0];
                                     setModalError('');
                                     setPending({
-                                        title: `${subject.name} · ${chapter.name}`,
-                                        note: `${chapter.questionCount || 0} questions from this chapter with timer and scorecard.`,
-                                        questionCount: chapter.questionCount,
-                                        durationSeconds: 10800,
-                                        body: {
-                                            mode: 'CHAPTER',
-                                            boardCode: board?.code || 'MHT_CET_PCM',
-                                            subjectId: subject.id,
-                                            chapterId: chapter.id,
-                                        },
+                                        chapter,
+                                        sets,
+                                        selectedSetNumber: defaultSet?.setNumber || 1,
+                                        liveId: stat?.liveId || null,
+                                        liveSetNumber: stat?.liveSetNumber || null,
+                                        completedSets,
+                                        inProgressSets,
                                     });
                                 }}
-                                className="group bg-white dark:bg-gray-800 rounded-xl p-3 sm:p-4 border border-gray-200/80 dark:border-gray-700 shadow-xs hover:border-orange-300 dark:hover:border-orange-500/50 hover:shadow-xs transition-colors cursor-pointer flex items-center justify-between gap-2.5 sm:gap-3 active:scale-[0.99]"
+                                className={`group bg-white dark:bg-gray-800 rounded-xl p-3 sm:p-4 border border-gray-200/80 dark:border-gray-700 shadow-xs transition-colors flex items-center justify-between gap-2.5 sm:gap-3 ${
+                                    disabled
+                                        ? 'opacity-60 cursor-not-allowed'
+                                        : 'hover:border-orange-300 dark:hover:border-orange-500/50 cursor-pointer active:scale-[0.99]'
+                                }`}
                             >
                                 <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
                                     <span className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400 text-xs font-bold flex items-center justify-center shrink-0">
@@ -287,13 +335,19 @@ export default function ExamSubjectChapters() {
                                         </h3>
                                         <div className="flex items-center flex-wrap gap-1.5 mt-0.5">
                                             <span className="text-[11px] text-gray-400 dark:text-gray-500">
-                                                {chapter.questionCount || 0} Questions
+                                                {chapter.questionCount || 0} Questions{hasSets ? ` · ${sets.length} Sets` : ''}
                                             </span>
-                                            {stat ? (
+                                            {stat?.liveId ? (
+                                                <span className="text-[10px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-1.5 py-0.5 rounded-md border border-amber-200/60 dark:border-amber-900/40">
+                                                    In Progress
+                                                </span>
+                                            ) : stat ? (
                                                 <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-1.5 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-900/40">
-                                                    {stat.bestScore !== null
-                                                        ? `Best ${stat.bestScore}/${stat.maxScore || 0} (${stat.count}x)`
-                                                        : `Attempted ${stat.count}x`}
+                                                    {hasSets && stat.completedSets?.size > 0
+                                                        ? `${stat.completedSets.size}/${sets.length} Sets Done`
+                                                        : stat.bestScore !== null
+                                                            ? `Best ${stat.bestScore}/${stat.maxScore || 0}`
+                                                            : `Attempted ${stat.count}x`}
                                                 </span>
                                             ) : null}
                                         </div>
@@ -302,10 +356,11 @@ export default function ExamSubjectChapters() {
 
                                 <button
                                     type="button"
-                                    className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0"
+                                    disabled={disabled}
+                                    className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 bg-orange-500 hover:bg-orange-600 disabled:bg-gray-300 text-white rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0"
                                 >
-                                    <span className="sm:hidden">Start</span>
-                                    <span className="hidden sm:inline">Practice</span>
+                                    <span className="sm:hidden">{hasSets ? 'Sets' : 'Start'}</span>
+                                    <span className="hidden sm:inline">{hasSets ? 'Choose Set' : 'Practice'}</span>
                                     <ArrowRight size={12} />
                                 </button>
                             </div>
@@ -314,39 +369,105 @@ export default function ExamSubjectChapters() {
                 </div>
             )}
 
-            {/* Test Start Confirmation Modal (Main App ConfirmModal Style) */}
+            {/* Test Start / Practice Set Selector Modal */}
             <ExamConfirmModal
                 isOpen={Boolean(pending)}
                 type="info"
                 iconKey="start"
-                title={pending?.title || ''}
-                message={pending?.note || ''}
+                maxWidthClass={pending?.sets?.length > 1 ? 'max-w-sm sm:max-w-md' : 'max-w-xs sm:max-w-sm'}
+                title={pending?.chapter?.name || ''}
+                message={
+                    pending?.sets?.length > 1
+                        ? `Choose a focused practice set (${pending.chapter.questionCount.toLocaleString()} questions total).`
+                        : `${pending?.chapter?.questionCount || 0} questions from this chapter with timer and scorecard.`
+                }
                 error={modalError}
-                confirmText="Start Practice"
+                confirmText={pending?.sets?.length > 1 && activePendingSet ? `Start Set ${activePendingSet.setNumber}` : 'Start Practice'}
                 cancelText="Cancel"
                 busy={busy}
                 onConfirm={begin}
-                onCancel={() => setPending(null)}
+                onCancel={() => !busy && setPending(null)}
             >
-                {pending ? (
-                    <div className="grid grid-cols-3 gap-2 p-3 bg-gray-50 dark:bg-gray-800/70 rounded-2xl border border-gray-100 dark:border-gray-700/60 text-center">
-                        <div>
-                            <span className="text-[10px] font-bold text-gray-400 block">Questions</span>
-                            <span className="text-xs font-black text-gray-900 dark:text-white">
-                                {pending.questionCount || '—'}
-                            </span>
-                        </div>
-                        <div>
-                            <span className="text-[10px] font-bold text-gray-400 block">Duration</span>
-                            <span className="text-xs font-black text-gray-900 dark:text-white">
-                                3 Hours
-                            </span>
-                        </div>
-                        <div>
-                            <span className="text-[10px] font-bold text-gray-400 block">Max Marks</span>
-                            <span className="text-xs font-black text-gray-900 dark:text-white">
-                                100
-                            </span>
+                {pending && activePendingSet ? (
+                    <div className="space-y-3">
+                        {pending.liveId ? (
+                            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-900/50">
+                                <span className="text-[11px] font-bold text-amber-800 dark:text-amber-200 truncate">
+                                    Paused{pending.liveSetNumber ? ` · Set ${pending.liveSetNumber}` : ' session'}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        const liveId = pending.liveId;
+                                        setPending(null);
+                                        navigate(`/exam/attempt/${liveId}`);
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold shrink-0 transition-colors cursor-pointer"
+                                >
+                                    Resume <ArrowRight size={11} />
+                                </button>
+                            </div>
+                        ) : null}
+
+                        {pending.sets.length > 1 ? (
+                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-52 overflow-y-auto pr-0.5">
+                                {pending.sets.map((s) => {
+                                    const selected = s.setNumber === activePendingSet.setNumber;
+                                    const isDone = pending.completedSets?.has(s.setNumber);
+                                    const isLive = pending.inProgressSets?.has(s.setNumber);
+                                    return (
+                                        <button
+                                            key={s.setNumber}
+                                            type="button"
+                                            onClick={() => setPending((prev) => prev ? { ...prev, selectedSetNumber: s.setNumber } : prev)}
+                                            className={`text-left px-2.5 py-2 rounded-xl border transition-all cursor-pointer outline-none focus:outline-none ${
+                                                selected
+                                                    ? 'border-orange-500 bg-orange-50/90 dark:bg-orange-950/40 ring-1 ring-orange-500/40'
+                                                    : 'border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-800/60 hover:border-orange-300'
+                                            }`}
+                                        >
+                                            <div className="flex items-center justify-between gap-1">
+                                                <span className={`text-xs font-extrabold ${
+                                                    selected ? 'text-orange-700 dark:text-orange-300' : 'text-gray-900 dark:text-white'
+                                                }`}>
+                                                    Set {s.setNumber}
+                                                </span>
+                                                {isLive ? (
+                                                    <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="In progress" />
+                                                ) : isDone ? (
+                                                    <span className="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0" title="Completed">
+                                                        <Check size={10} strokeWidth={3} />
+                                                    </span>
+                                                ) : null}
+                                            </div>
+                                            <span className="text-[10px] font-semibold text-gray-500 dark:text-gray-400 block mt-0.5 tabular-nums">
+                                                Q {s.start}–{s.end}
+                                            </span>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        ) : null}
+
+                        <div className="grid grid-cols-3 gap-2 p-3 bg-gray-50 dark:bg-gray-800/70 rounded-2xl border border-gray-100 dark:border-gray-700/60 text-center">
+                            <div>
+                                <span className="text-[10px] font-bold text-gray-400 block">Questions</span>
+                                <span className="text-xs font-black text-gray-900 dark:text-white tabular-nums">
+                                    {activePendingSet.count}
+                                </span>
+                            </div>
+                            <div>
+                                <span className="text-[10px] font-bold text-gray-400 block">Duration</span>
+                                <span className="text-xs font-black text-gray-900 dark:text-white tabular-nums">
+                                    {formatExamDuration(activePendingSet.count * 90)}
+                                </span>
+                            </div>
+                            <div>
+                                <span className="text-[10px] font-bold text-gray-400 block">Max Marks</span>
+                                <span className="text-xs font-black text-gray-900 dark:text-white tabular-nums">
+                                    {activePendingSet.count * perQuestionMarks}
+                                </span>
+                            </div>
                         </div>
                     </div>
                 ) : null}

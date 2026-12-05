@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { parseChapterSetFromTitle } from './chapterSets';
 import {
     ArrowRight,
     CheckCircle2,
@@ -76,6 +77,7 @@ export function buildRetakeConfig(attempt) {
     }
 
     if (mode === 'CHAPTER' && attempt.subjectId && attempt.chapterId) {
+        const slice = parseChapterSetFromTitle(attempt.title);
         return {
             title: attempt.title,
             note: 'Start a fresh attempt for this chapter practice set with a new scorecard.',
@@ -86,6 +88,7 @@ export function buildRetakeConfig(attempt) {
                 subjectId: attempt.subjectId,
                 chapterId: attempt.chapterId,
                 boardCode,
+                ...(slice ? { offset: slice.offset, limit: slice.limit, setNumber: slice.setNumber } : {}),
             },
         };
     }

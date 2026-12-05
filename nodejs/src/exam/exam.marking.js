@@ -94,8 +94,46 @@ function evaluateAnswer(selectedKey, correctOptionKey, questionType = 'mcq') {
     return sel.toUpperCase() === cor.toUpperCase();
 }
 
+const CHAPTER_SET_SIZE = 30;
+const CHAPTER_SPLIT_THRESHOLD = 35;
+
+/**
+ * Splits a large chapter's question count into focused practice sets of ~30 Qs.
+ * Chapters at or below CHAPTER_SPLIT_THRESHOLD stay as a single practice set.
+ */
+function buildChapterSets(totalCount, setSize = CHAPTER_SET_SIZE) {
+    const total = Math.max(0, Number(totalCount) || 0);
+    if (total === 0) return [];
+    if (total <= CHAPTER_SPLIT_THRESHOLD) {
+        return [{ setNumber: 1, offset: 0, limit: total, start: 1, end: total, count: total }];
+    }
+    const sets = [];
+    let offset = 0;
+    let setNumber = 1;
+    while (offset < total) {
+        const remaining = total - offset;
+        const nextRemaining = remaining - setSize;
+        // Avoid leaving a tiny trailing set (1-5 Qs) by folding it into the previous set
+        const count = nextRemaining > 0 && nextRemaining <= 5 ? remaining : Math.min(setSize, remaining);
+        sets.push({
+            setNumber,
+            offset,
+            limit: count,
+            start: offset + 1,
+            end: offset + count,
+            count,
+        });
+        offset += count;
+        setNumber += 1;
+    }
+    return sets;
+}
+
 module.exports = {
     BOARD_ORDER,
+    CHAPTER_SET_SIZE,
+    CHAPTER_SPLIT_THRESHOLD,
+    buildChapterSets,
     markingFor,
     splitLanguages,
     unpackLocaleOptions,

@@ -1,7 +1,7 @@
 const prisma = require('../lib/prisma');
 const translate = require('google-translate-api-x');
 const { ensureSampleBank } = require('./exam.seed');
-const { BOARD_ORDER, markingFor, splitLanguages, unpackLocaleOptions, evaluateAnswer } = require('./exam.marking');
+const { BOARD_ORDER, CHAPTER_SET_SIZE, CHAPTER_SPLIT_THRESHOLD, buildChapterSets, markingFor, splitLanguages, unpackLocaleOptions, evaluateAnswer } = require('./exam.marking');
 
 class ExamError extends Error {
     constructor(status, message) {
@@ -536,12 +536,53 @@ async function startAttempt(user, body) {
         },
     };
 
-    const questions = await prisma.examQuestion.findMany({
+    const fetchedQuestions = await prisma.examQuestion.findMany({
         where,
         include: { subject: true, chapter: true },
         orderBy: { id: 'asc' },
     });
-    if (!questions.length) throw new ExamError(404, 'No questions are available for that selection yet.');
+    if (!fetchedQuestions.length) throw new ExamError(404, 'No questions are available for that selection yet.');
+
+    let questions = fetchedQuestions;
+    if (mode === 'CHAPTER') {
+        const sets = buildChapterSets(fetchedQuestions.length);
+        const shouldSlice = fetchedQuestions.length > CHAPTER_SPLIT_THRESHOLD
+            || body.offset !== undefined
+            || body.limit !== undefined
+            || body.setNumber !== undefined;
+
+        if (shouldSlice) {
+            const reqSetNum = Number(body.setNumber);
+            const matchedByNum = Number.isInteger(reqSetNum) && reqSetNum >= 1
+                ? sets.find((s) => s.setNumber === reqSetNum)
+                : null;
+
+            const reqOffset = Number(body.offset);
+            const reqLimit = Number(body.limit);
+            const hasExplicitOffset = body.offset !== undefined && Number.isFinite(reqOffset) && reqOffset >= 0;
+            const hasExplicitLimit = body.limit !== undefined && Number.isFinite(reqLimit) && reqLimit >= 1;
+
+            const safeOffset = hasExplicitOffset
+                ? Math.min(Math.floor(reqOffset), Math.max(0, fetchedQuestions.length - 1))
+                : (matchedByNum ? matchedByNum.offset : 0);
+
+            const defaultLimit = fetchedQuestions.length > CHAPTER_SPLIT_THRESHOLD
+                ? (sets[0]?.limit || CHAPTER_SET_SIZE)
+                : fetchedQuestions.length;
+            const safeLimit = hasExplicitLimit
+                ? Math.min(Math.floor(reqLimit), 60)
+                : (matchedByNum ? matchedByNum.limit : defaultLimit);
+
+            questions = fetchedQuestions.slice(safeOffset, safeOffset + safeLimit);
+            if (sets.length > 1 && questions.length < fetchedQuestions.length) {
+                const exactSet = sets.find((s) => s.offset === safeOffset);
+                const setNumber = exactSet
+                    ? exactSet.setNumber
+                    : (Number.isInteger(reqSetNum) && reqSetNum >= 1 ? reqSetNum : Math.floor(safeOffset / CHAPTER_SET_SIZE) + 1);
+                title = `${title} · Set ${setNumber} (Q${safeOffset + 1}–${safeOffset + questions.length})`;
+            }
+        }
+    }
 
     const sectionsByQuestion = new Map();
     const sectionNames = [];
