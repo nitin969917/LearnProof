@@ -1723,7 +1723,7 @@ export default function ChatsTab({ currentUserId, selectedContact, onClearSelect
         } flex-col w-full md:w-[340px] lg:w-[380px] h-full min-h-0 shrink-0 border-r border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900`}
       >
         {/* Sidebar Header */}
-        <div className="p-3.5 sm:p-4 border-b border-gray-100 dark:border-gray-800 flex flex-col gap-2.5 sm:gap-3 flex-shrink-0 pt-[calc(0.875rem+var(--sat,0px))] md:pt-4">
+        <div className="p-3.5 sm:p-4 border-b border-gray-100 dark:border-gray-800 flex flex-col gap-2.5 sm:gap-3 flex-shrink-0">
           {/* Desktop Top Title Row + Compose Button (hidden on mobile to maximize chat area) */}
           <div className="hidden md:flex items-center justify-between">
             <h2 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
