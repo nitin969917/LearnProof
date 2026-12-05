@@ -167,17 +167,54 @@ const CEREBRAS_API_URL = 'https://api.cerebras.ai/v1/chat/completions';
 
 /**
  * Repair common AI JSON formatting quirks:
- * - Unescaped backslashes in LaTeX equations (e.g., \log, \sum, \frac, \alpha)
+ * - Unescaped or partially-escaped backslashes in LaTeX equations (e.g., \log, \sum, \frac, \tan, \right, \beta)
  * - Trailing commas before closing brackets or braces
  */
 const repairAIJSONString = (raw) => {
     if (!raw || typeof raw !== 'string') return '';
     return raw
-        // Fix unescaped backslashes that are not valid JSON escape sequences (\", \\, \/, \b, \f, \n, \r, \t, \uXXXX)
-        // LaTeX formulas often contain \log, \sum, \frac, \sqrt, \alpha, \le, etc. with single backslashes
+        // Normalize odd backslash runs of length >= 3 before letters (e.g. \\\frac -> \\frac) while leaving even runs untouched
+        .replace(/\\+(?=[a-zA-Z])/g, (run) => (run.length >= 3 && run.length % 2 === 1 ? '\\'.repeat(run.length - 1) : run))
+        // Escape single backslashes before LaTeX commands starting with JSON control letters (b, f, n, r, t)
+        .replace(/(^|[^\\])\\(?=(?:frac|flat|tan|times|theta|tau|text|triangle|tilde|top|therefore|to\b|right|rho|rangle|rightarrow|beta|bar|binom|begin|big|bmatrix|bold|bullet|neq|nabla|nu\b|not\b|natural))/g, '$1\\\\')
+        // Fix remaining unescaped backslashes that are not valid JSON escape sequences (\", \\, \/, \b, \f, \n, \r, \t, \uXXXX)
         .replace(/\\(?!["\\/bfnrt]|u[0-9a-fA-F]{4})/g, () => '\\\\')
         // Remove trailing commas before closing brackets or braces
         .replace(/,\s*([\]}])/g, '$1');
+};
+
+/**
+ * Repairs JSON-unescaped control characters inside already-parsed AI JSON strings
+ * (e.g., "\f" + "rac" -> "\frac", "\t" + "an" -> "\tan", "\r" + "ight" -> "\right").
+ */
+const restoreLatexControlChars = (value) => {
+    if (typeof value === 'string') {
+        return value
+            // Broken \frac from \f -> \u000c (with optional stray backslash/spaces before it)
+            .replace(/\\*\s*\x0crac(?=\{|\b)/g, '\\frac')
+            .replace(/\\+\s+rac(?=\{)/g, '\\frac')
+            .replace(/\x0c/g, '')
+            // Broken \beta, \bar, \binom, \begin from \b -> \u0008
+            .replace(/\\*\s*\x08(eta|ar|inom|egin|ig|matrix|old)\b/g, '\\b$1')
+            .replace(/\x08/g, '')
+            // Broken \tan, \times, \theta, \tau, \text, \to from \t -> \u0009
+            .replace(/\\*\x09(an\b|an\^|an\(|imes|heta|au\b|ext\{|riangle|ilde)/g, '\\t$1')
+            // Broken \right, \rho, \rightarrow from \r -> \u000d
+            .replace(/\\*\x0d(ight|ho\b|angle|ightarrow)/g, '\\r$1')
+            // Broken \nu, \neq, \nabla from \n -> \u000a inside inline math
+            .replace(/\\+\x0a(eq|abla|u\b)/g, '\\n$1');
+    }
+    if (Array.isArray(value)) {
+        return value.map(restoreLatexControlChars);
+    }
+    if (value && typeof value === 'object') {
+        const out = {};
+        for (const [k, v] of Object.entries(value)) {
+            out[k] = restoreLatexControlChars(v);
+        }
+        return out;
+    }
+    return value;
 };
 
 /**
@@ -231,6 +268,8 @@ const cleanAIJSON = (text) => {
         console.error("Failed to parse AI JSON. String was:\n", text.slice(0, 400));
         throw new Error("Invalid JSON structure returned by AI");
     }
+
+    parsed = restoreLatexControlChars(parsed);
 
     // If the AI returned an object containing the array instead of just the array
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
@@ -1733,11 +1772,11 @@ function parseAIJsonObject(text) {
     const body = fence ? fence[1].trim() : trimmed;
     try {
         const parsed = JSON.parse(body);
-        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return restoreLatexControlChars(parsed);
     } catch (_) {
         try {
             const parsed = JSON.parse(repairAIJSONString(body));
-            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return restoreLatexControlChars(parsed);
         } catch (_) {
             const start = body.indexOf('{');
             const end = body.lastIndexOf('}');
@@ -1745,7 +1784,7 @@ function parseAIJsonObject(text) {
                 const sub = body.slice(start, end + 1);
                 try {
                     const parsed = JSON.parse(repairAIJSONString(sub));
-                    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+                    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return restoreLatexControlChars(parsed);
                 } catch {
                     return null;
                 }
@@ -1815,7 +1854,7 @@ Return ONLY a valid JSON object matching this exact schema:
       "topic": "Specific subtopic/chapter to focus on (2-5 words)",
       "severity": "critical or moderate",
       "issue": "1 short, direct sentence telling you what concept or trap to revise.",
-      "keyFormula": "Optional key formula/fact in clean LaTeX ($...$) or plain text, or empty string if conceptual"
+      "keyFormula": "Optional 1 crisp formula wrapped in $...$ with proper double-escaped JSON backslashes (e.g. \"$\\\\phi = \\\\tan^{-1}(\\\\frac{X_L - X_C}{R})$\"), or empty string if conceptual"
     }
   ],
   "strongAreas": [

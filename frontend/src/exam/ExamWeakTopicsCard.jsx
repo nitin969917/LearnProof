@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Sparkles, Target, ArrowRight, AlertTriangle } from 'lucide-react';
+import QuizMathText from '../components/Common/QuizMathText';
 import { examApi, examError } from './examApi';
 
 export default function ExamWeakTopicsCard({ boardCode, boardName }) {
@@ -151,22 +152,22 @@ export default function ExamWeakTopicsCard({ boardCode, boardName }) {
             {aiPlan ? (
                 <div className="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/25 border border-indigo-200/70 dark:border-indigo-900/40 space-y-2.5">
                     <div className="flex items-center gap-1.5 text-sm font-black text-indigo-700 dark:text-indigo-300">
-                        <Sparkles size={14} />
-                        <span>{aiPlan.headline}</span>
+                        <Sparkles size={14} className="shrink-0" />
+                        <span><QuizMathText text={aiPlan.headline} className="!inline align-baseline overflow-visible" /></span>
                     </div>
                     {Array.isArray(aiPlan.priorityFocus) && aiPlan.priorityFocus.length > 0 ? (
                         <ul className="space-y-1.5">
                             {aiPlan.priorityFocus.map((item, i) => (
                                 <li key={i} className="text-[13px] sm:text-sm text-gray-700 dark:text-gray-200 flex items-start gap-2 leading-relaxed">
                                     <span className="text-indigo-600 dark:text-indigo-400 font-black">{i + 1}.</span>
-                                    <span>{item}</span>
+                                    <span><QuizMathText text={item} className="!inline align-baseline overflow-visible" /></span>
                                 </li>
                             ))}
                         </ul>
                     ) : null}
                     {aiPlan.dailyRoutine ? (
                         <p className="text-xs sm:text-[13px] font-semibold text-gray-600 dark:text-gray-300 pt-2 border-t border-indigo-200/50 dark:border-indigo-800/40 leading-relaxed">
-                            {aiPlan.dailyRoutine}
+                            <QuizMathText text={aiPlan.dailyRoutine} className="!inline align-baseline overflow-visible" />
                         </p>
                     ) : null}
                 </div>

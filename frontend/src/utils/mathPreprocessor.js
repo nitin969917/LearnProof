@@ -27,6 +27,28 @@
  * 8. Tokenizes strictly to preserve valid math expressions while auto-wrapping unwrapped symbols/fractions in plain text.
  */
 
+/**
+ * Shared repair helper for corrupted LaTeX control characters and accidental over-escaping.
+ * Handles JSON-unescaped \f (\x0c), \b (\x08), \t (\x09), \r (\x0d) attached to LaTeX commands.
+ */
+export const sanitizeBrokenLatex = (src) => {
+  if (!src || typeof src !== 'string') return '';
+  return src
+    // Repair corrupted \frac where \f became form-feed (\x0c), or literal backslash+space before rac{
+    .replace(/\\*\s*\x0crac(?=\{|\b)/g, '\\frac')
+    .replace(/\\+\s+rac(?=\{)/g, '\\frac')
+    .replace(/(^|[^a-zA-Z\\])rac\{/g, '$1\\frac{')
+    .replace(/\x0c/g, '')
+    // Repair corrupted \beta, \bar, \binom, \begin where \b became backspace (\x08)
+    .replace(/\\*\s*\x08(eta|ar|inom|egin|ig|matrix|old)\b/g, '\\b$1')
+    .replace(/\x08/g, '')
+    // Repair corrupted \tan, \times, \theta, \tau, \text, \triangle where \t became tab (\x09)
+    .replace(/\\*\x09(an\b|an\^|an\(|imes|heta|au\b|ext\{|riangle|ilde)/g, '\\t$1')
+    // Repair corrupted \right, \rho, \rightarrow where \r became CR (\x0d)
+    .replace(/\\*\x0d(ight|ho\b|angle|ightarrow)/g, '\\r$1')
+    .replace(/\0/g, '');
+};
+
 export const preprocessMath = (text) => {
   if (!text || typeof text !== 'string') return '';
 
@@ -40,15 +62,8 @@ export const preprocessMath = (text) => {
     processed = processed.replace(/___LATEX_N_(\w+)/g, '\\n$1');
   }
 
-  // 1. Remove control characters and restore corrupted \frac / \beta
-  processed = processed
-    .replace(/\x0crac\b/g, '\\frac')
-    .replace(/\x0crac\{/g, '\\frac{')
-    .replace(/(^|[^a-zA-Z\\])rac\{/g, '$1\\frac{')
-    .replace(/\x0c/g, '')
-    .replace(/\x08eta\b/g, '\\beta')
-    .replace(/\x08/g, '')
-    .replace(/\0/g, '');
+  // 1. Remove control characters and restore corrupted \frac / \beta / \tan / \right
+  processed = sanitizeBrokenLatex(processed);
 
   // 1b. Normalize code fences BEFORE protecting code blocks:
   // Strip leading whitespace before code fences so CommonMark never treats closing fence as indented code
@@ -240,6 +255,9 @@ export const formatQuizMath = (text) => {
   processed = processed.replace(/```[\s\S]*?```/g, protectCode);
   processed = processed.replace(/`[^`\n]+`/g, protectCode);
 
+  // 0d. Repair control characters (\x0c, \x08, \x09, \x0d) and broken \frac / \tan / \beta / \right runs
+  processed = sanitizeBrokenLatex(processed);
+
   // Repair HTML-scraped math fragments like "10$^{$-$3}$", "A$_{2}$", "AB$_{(g)}$", "527$^{o}$C", "$\rightleftharpoons$"
   processed = processed.replace(/\$([_^]\{)([^}\n]+)\}\$/g, (m, p, inner) => `${p}${inner.replace(/\$/g, '')}}`);
   processed = processed.replace(/\$(\\rightleftharpoons|\\leftrightharpoons|\\times|\\cdot)\$/g, '$1');
@@ -249,9 +267,12 @@ export const formatQuizMath = (text) => {
     return `$${n} \\times 10^{${cleanExp}}$`;
   });
 
-  // Repair formulas that were glued together, including ones already wrapped in $...$.
+  // Repair formulas that were glued together and clean inner backslashes / whitespace inside pre-wrapped $...$
   processed = processed.replace(/\$\$([\s\S]*?)\$\$|\$(?!\$)([^$\n]+?)\$(?!\$)/g, (full, display, inline) => {
-    const inner = braceGluedPowers(display ?? inline);
+    const rawInner = (display ?? inline)
+      .replace(/\\{2,}(?=[a-zA-Z])/g, '\\')
+      .replace(/\\{2,}(?=[{}_^,;!|~])/g, '\\');
+    const inner = braceGluedPowers(sanitizeBrokenLatex(rawInner)).trim();
     const hasProse = /\b(?:when|where|for|the|and|with|can|what|which|rule|becomes|allows|removed|introduced|optional|entirely|occurrences|zero|more|primary|difference)\b/i.test(inner);
     if (!hasProse) {
       return display !== undefined ? `$$${inner}$$` : `$${inner}$`;
@@ -434,16 +455,20 @@ export const formatQuizMath = (text) => {
 
   // 5. Test for natural language words (to distinguish pure math from sentences/explanations)
   const mathFuncs = new Set([
-    'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'log', 'ln', 'exp', 'det', 'lim', 'max', 'min', 
-    'deg', 'dim', 'to', 'in', 'mod', 'frac', 'sum', 'prod', 'int', 'infty', 'dots', 
-    'alpha', 'beta', 'gamma', 'delta', 'theta', 'lambda', 'sigma', 'omega', 'pi', 'phi',
+    'sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'arcsin', 'arccos', 'arctan', 'log', 'ln', 'exp', 'det', 'lim', 'max', 'min',
+    'deg', 'dim', 'to', 'in', 'mod', 'frac', 'sum', 'prod', 'int', 'infty', 'dots', 'left', 'right',
+    'alpha', 'beta', 'gamma', 'delta', 'theta', 'lambda', 'sigma', 'omega', 'pi', 'phi', 'rho', 'tau',
     'dx', 'dy', 'dz', 'dt', 'dr', 'du', 'dv', 'dw', 'dtheta', 'dphi',
+    'rms', 'avg', 'eff', 'net', 'eq', 'tot', 'rad', 'ohm', 'hz',
     'nx', 'mx', 'kx', 'ax', 'bx', 'cx', 'an', 'bn', 'cn', 'xn', 'yn', 'zn', 'a0', 'b0', 'c0',
     'true', 'false', 'none'
   ]);
   const cleanForCheck = processed
     .replace(/___MATH_BLOCK_\d+___/g, ' ')
     .replace(/___QUIZ_CODE_\d+___/g, ' ')
+    .replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\{[^}]*\}/g, ' ')
+    .replace(/_\{[^}]+\}|_[a-zA-Z0-9]+/g, ' ')
+    .replace(/\^\{[^}]+\}|\^[a-zA-Z0-9]+/g, ' ')
     .replace(/\\[a-zA-Z]+/g, ' ');
   const wordMatches = cleanForCheck.match(/\b[a-zA-Z]{2,}\b/g) || [];
   const normalEnglishWords = wordMatches.filter(w => !mathFuncs.has(w.toLowerCase()));

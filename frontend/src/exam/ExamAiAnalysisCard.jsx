@@ -9,7 +9,7 @@ import {
 import QuizMathText from '../components/Common/QuizMathText';
 import { examApi, examError } from './examApi';
 
-const CACHE_PREFIX = 'lp_exam_ai_analysis_v2:';
+const CACHE_PREFIX = 'lp_exam_ai_analysis_v3:';
 
 function readCachedAnalysis(attemptId) {
     if (typeof window === 'undefined' || !attemptId) return null;
@@ -206,11 +206,11 @@ export default function ExamAiAnalysisCard({
                         {/* Direct 2nd-person summary */}
                         <div className="space-y-1.5">
                             <p className="text-sm sm:text-[15px] font-bold text-gray-900 dark:text-white leading-snug">
-                                {analysis?.verdictHeadline}
+                                <QuizMathText text={analysis?.verdictHeadline} className="!inline align-baseline overflow-visible" />
                             </p>
                             {analysis?.behaviorSummary ? (
                                 <p className="text-[13px] sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
-                                    {analysis.behaviorSummary}
+                                    <QuizMathText text={analysis.behaviorSummary} className="!inline align-baseline overflow-visible" />
                                 </p>
                             ) : null}
 
@@ -273,17 +273,17 @@ export default function ExamAiAnalysisCard({
                                                     <div className="flex items-center gap-2">
                                                         <span className={`w-2 h-2 rounded-full shrink-0 ${isCritical ? 'bg-red-500' : 'bg-amber-500'}`} />
                                                         <span className="text-sm font-extrabold text-gray-900 dark:text-white">
-                                                            {wt.topic}
+                                                            <QuizMathText text={wt.topic} className="!inline align-baseline overflow-visible" />
                                                         </span>
                                                     </div>
                                                     {wt.issue ? (
                                                         <p className="text-[13px] sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed pl-4">
-                                                            {wt.issue}
+                                                            <QuizMathText text={wt.issue} className="!inline align-baseline overflow-visible" />
                                                         </p>
                                                     ) : null}
                                                     {wt.keyFormula ? (
                                                         <div className="pl-4 pt-0.5 text-[13px] sm:text-sm text-indigo-700 dark:text-indigo-300 font-medium overflow-x-auto overflow-y-hidden">
-                                                            <QuizMathText text={wt.keyFormula} className="!block overflow-y-hidden" />
+                                                            <QuizMathText text={wt.keyFormula} className="!block overflow-y-hidden py-0.5" />
                                                         </div>
                                                     ) : null}
                                                 </div>
@@ -321,10 +321,10 @@ export default function ExamAiAnalysisCard({
                                         </span>
                                         <div className="min-w-0">
                                             <div className="text-sm font-extrabold text-gray-900 dark:text-white leading-snug">
-                                                {step.step}
+                                                <QuizMathText text={step.step} className="!inline align-baseline overflow-visible" />
                                             </div>
                                             <p className="text-[13px] sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed mt-0.5">
-                                                {step.detail}
+                                                <QuizMathText text={step.detail} className="!inline align-baseline overflow-visible" />
                                             </p>
                                         </div>
                                     </div>
@@ -335,7 +335,9 @@ export default function ExamAiAnalysisCard({
                                         {strongAreas.map((item, i) => (
                                             <div key={i} className="flex items-start gap-2 text-[13px] sm:text-sm text-emerald-700 dark:text-emerald-300 font-semibold">
                                                 <CheckCircle2 size={15} className="shrink-0 mt-0.5" />
-                                                <span>{item}</span>
+                                                <span>
+                                                    <QuizMathText text={item} className="!inline align-baseline overflow-visible" />
+                                                </span>
                                             </div>
                                         ))}
                                     </div>

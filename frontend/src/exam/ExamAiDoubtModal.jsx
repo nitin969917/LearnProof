@@ -16,7 +16,7 @@ import {
     AlertCircle,
 } from 'lucide-react';
 import QuizMathText from '../components/Common/QuizMathText';
-import { preprocessMath } from '../utils/mathPreprocessor';
+import { preprocessMath, sanitizeBrokenLatex } from '../utils/mathPreprocessor';
 import { examApi, examError } from './examApi';
 
 function GeminiSparkleIcon({ className = 'w-5 h-5' }) {
@@ -39,7 +39,7 @@ function GeminiSparkleIcon({ className = 'w-5 h-5' }) {
 
 function sanitizeAiMarkdown(raw) {
     if (!raw || typeof raw !== 'string') return '';
-    let s = raw.trim();
+    let s = sanitizeBrokenLatex(raw.trim());
 
     // Strip dangling bold marker if odd number of "**" pairs
     const boldMarkers = s.match(/\*\*/g);
