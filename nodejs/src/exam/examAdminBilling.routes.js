@@ -25,6 +25,8 @@ router.get('/overview', wrap(async () => billing.adminGetOverview()));
 router.get('/paid-users', wrap(async (req) => billing.adminListPaidUsers(req.query)));
 router.get('/users/search', wrap(async (req) => billing.adminSearchUsers(req.query.q || req.query.search)));
 router.post('/promote', wrap(async (req) => billing.adminPromoteStudent(req.user, req.body || {})));
+router.post('/bulk-add', wrap(async (req) => billing.adminBulkAddStudents(req.user, req.body || {})));
+router.delete('/pending-grants/:id', wrap(async (req) => billing.adminDeletePendingGrant(req.params.id)));
 router.post('/entitlements/:id/revoke', wrap(async (req) => billing.adminRevokeEntitlement(req.params.id)));
 router.post('/entitlements/:id/extend', wrap(async (req) => billing.adminExtendEntitlement(req.params.id, req.body?.days)));
 

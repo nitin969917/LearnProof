@@ -1141,3 +1141,18 @@ model ExamPaymentOrder {
   @@index([status])
   @@map("exam_payment_orders")
 }
+
+model PendingExamGrant {
+  id            Int       @id @default(autoincrement())
+  email         String
+  planKey       String
+  durationDays  Int
+  note          String?
+  grantedBy     String?
+  claimedAt     DateTime?
+  claimedUserId Int?
+  createdAt     DateTime  @default(now())
+
+  @@index([email, claimedAt])
+  @@map("pending_exam_grants")
+}

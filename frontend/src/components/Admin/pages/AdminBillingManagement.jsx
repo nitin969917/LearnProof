@@ -5,10 +5,10 @@ import {
     BadgePercent,
     CalendarPlus,
     CheckCircle2,
+    Clock,
     Copy,
     CreditCard,
     Crown,
-    Gift,
     IndianRupee,
     Plus,
     RefreshCw,
@@ -17,6 +17,8 @@ import {
     ToggleLeft,
     ToggleRight,
     Trash2,
+    Upload,
+    UserPlus,
     Users,
     X,
     XCircle,
@@ -64,6 +66,11 @@ const ORDER_STATUS_LABELS = {
     FAILED: 'Failed',
 };
 
+const extractValidEmails = (text) => {
+    const matches = String(text || '').match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g) || [];
+    return Array.from(new Set(matches.map((e) => e.trim().toLowerCase())));
+};
+
 export default function AdminBillingManagement() {
     const { token } = useAuth();
     const { confirm } = useModal();
@@ -79,23 +86,24 @@ export default function AdminBillingManagement() {
     const [userSearch, setUserSearch] = useState('');
     const [userFilter, setUserFilter] = useState('active');
     const [scopeFilter, setScopeFilter] = useState('');
-    const [paidData, setPaidData] = useState({ entitlements: [] });
+    const [paidData, setPaidData] = useState({ entitlements: [], pendingGrants: [] });
     const [loadingUsers, setLoadingUsers] = useState(true);
 
-    // Promote modal state
-    const [promoteOpen, setPromoteOpen] = useState(false);
-    const [promoteSearch, setPromoteSearch] = useState('');
+    // Add Student modal state (supports multi-select + CSV/bulk emails)
+    const [addOpen, setAddOpen] = useState(false);
+    const [addMode, setAddMode] = useState('pick'); // 'pick' | 'bulk'
+    const [studentSearch, setStudentSearch] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [searchingStudents, setSearchingStudents] = useState(false);
-    const [selectedStudent, setSelectedStudent] = useState(null);
-    const [promoteForm, setPromoteForm] = useState({
-        email: '',
+    const [selectedStudents, setSelectedStudents] = useState([]);
+    const [bulkEmailText, setBulkEmailText] = useState('');
+    const [csvFileName, setCsvFileName] = useState('');
+    const [addForm, setAddForm] = useState({
         planKey: 'ALL_EXAMS',
         durationDays: 90,
-        customExpiry: '',
         note: '',
     });
-    const [promoting, setPromoting] = useState(false);
+    const [addingStudents, setAddingStudents] = useState(false);
 
     // Coupons state
     const [coupons, setCoupons] = useState([]);
@@ -134,7 +142,7 @@ export default function AdminBillingManagement() {
                 ...(scopeFilter ? { scopeCode: scopeFilter } : {}),
             });
             const res = await axios.get(`${API_BASE}/paid-users?${params.toString()}`, authHeaders);
-            setPaidData(res.data || { entitlements: [] });
+            setPaidData(res.data || { entitlements: [], pendingGrants: [] });
         } catch (err) {
             toast.error(err.response?.data?.message || 'Failed to load paid students');
         } finally {
@@ -195,8 +203,8 @@ export default function AdminBillingManagement() {
     }, [token, activeTab, loadOrders]);
 
     useEffect(() => {
-        if (!promoteOpen || !token) return;
-        const q = promoteSearch.trim();
+        if (!addOpen || !token) return;
+        const q = studentSearch.trim();
         let active = true;
         setSearchingStudents(true);
         const t = setTimeout(async () => {
@@ -216,44 +224,94 @@ export default function AdminBillingManagement() {
             active = false;
             clearTimeout(t);
         };
-    }, [promoteOpen, promoteSearch, token, authHeaders]);
+    }, [addOpen, studentSearch, token, authHeaders]);
 
-    const handlePromoteSubmit = async (e) => {
+    const parsedBulkEmails = useMemo(() => extractValidEmails(bulkEmailText), [bulkEmailText]);
+
+    const toggleSelectedStudent = (student) => {
+        setSelectedStudents((prev) =>
+            prev.some((s) => s.id === student.id)
+                ? prev.filter((s) => s.id !== student.id)
+                : [...prev, student]
+        );
+    };
+
+    const handleCsvUpload = async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const text = await file.text();
+            const extracted = extractValidEmails(text);
+            if (!extracted.length) {
+                toast.error('No valid email addresses found in this file.');
+                return;
+            }
+            const merged = Array.from(new Set([...parsedBulkEmails, ...extracted]));
+            setBulkEmailText(merged.join('\n'));
+            setCsvFileName(file.name);
+            toast.success(`Loaded ${extracted.length} email${extracted.length === 1 ? '' : 's'} from ${file.name}`);
+        } catch {
+            toast.error('Could not read file.');
+        } finally {
+            e.target.value = '';
+        }
+    };
+
+    const handleAddStudentsSubmit = async (e) => {
         e.preventDefault();
-        const email = selectedStudent?.email || promoteForm.email.trim();
-        if (!selectedStudent?.id && !email) {
-            toast.error('Please pick a student or enter their email.');
+        const userIds = selectedStudents.map((s) => s.id);
+        const inlineEmails = addMode === 'pick' ? extractValidEmails(studentSearch) : parsedBulkEmails;
+
+        if (!userIds.length && !inlineEmails.length) {
+            toast.error(
+                addMode === 'pick'
+                    ? 'Select at least one student or enter an email.'
+                    : 'Paste emails or upload a CSV with email addresses.'
+            );
             return;
         }
-        setPromoting(true);
+
+        setAddingStudents(true);
         try {
-            const payload = {
-                ...(selectedStudent?.id ? { userId: selectedStudent.id } : { email }),
-                planKey: promoteForm.planKey,
-                durationDays: Number(promoteForm.durationDays) || 90,
-                ...(promoteForm.customExpiry ? { customExpiry: promoteForm.customExpiry } : {}),
-                note: promoteForm.note.trim() || undefined,
-            };
-            const res = await axios.post(`${API_BASE}/promote`, payload, authHeaders);
-            toast.success(
-                `${COURSE_LABELS[promoteForm.planKey] || 'Course'} unlocked for ${res.data?.student?.name || email}`
+            const res = await axios.post(
+                `${API_BASE}/bulk-add`,
+                {
+                    userIds,
+                    emails: inlineEmails,
+                    planKey: addForm.planKey,
+                    durationDays: Number(addForm.durationDays) || 90,
+                    note: addForm.note.trim() || undefined,
+                },
+                authHeaders
             );
-            setPromoteOpen(false);
-            setSelectedStudent(null);
-            setPromoteSearch('');
-            setPromoteForm({
-                email: '',
-                planKey: 'ALL_EXAMS',
-                durationDays: 90,
-                customExpiry: '',
-                note: '',
-            });
+            const { unlockedCount = 0, queuedCount = 0 } = res.data || {};
+            const parts = [];
+            if (unlockedCount > 0) parts.push(`${unlockedCount} unlocked immediately`);
+            if (queuedCount > 0) parts.push(`${queuedCount} queued until sign-up`);
+            toast.success(parts.join(' · ') || 'Student access updated');
+
+            setAddOpen(false);
+            setSelectedStudents([]);
+            setStudentSearch('');
+            setBulkEmailText('');
+            setCsvFileName('');
+            setAddForm({ planKey: 'ALL_EXAMS', durationDays: 90, note: '' });
             loadOverview();
             loadPaidUsers();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Could not update student');
+            toast.error(err.response?.data?.message || err.response?.data?.error || 'Could not add students');
         } finally {
-            setPromoting(false);
+            setAddingStudents(false);
+        }
+    };
+
+    const handleDeletePendingGrant = async (pg) => {
+        try {
+            await axios.delete(`${API_BASE}/pending-grants/${pg.id}`, authHeaders);
+            toast.success(`Removed ${pg.email}`);
+            loadPaidUsers();
+        } catch (err) {
+            toast.error(err.response?.data?.message || 'Could not remove pending email');
         }
     };
 
@@ -473,10 +531,10 @@ export default function AdminBillingManagement() {
 
                         <button
                             type="button"
-                            onClick={() => setPromoteOpen(true)}
+                            onClick={() => setAddOpen(true)}
                             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-colors"
                         >
-                            <Gift size={15} /> Promote Student
+                            <UserPlus size={15} /> Add Student
                         </button>
                     </div>
                 </div>
@@ -537,7 +595,7 @@ export default function AdminBillingManagement() {
                                     No paid competitive exam users yet
                                 </p>
                                 <p className="text-xs text-slate-500">
-                                    Students who pay for MHT-CET / JEE / NEET or get promoted using "Promote Student" will appear here.
+                                    Students who pay for MHT-CET / JEE / NEET or are added via "Add Student" will appear here.
                                 </p>
                             </div>
                         ) : (
@@ -624,6 +682,38 @@ export default function AdminBillingManagement() {
                             </div>
                         )}
 
+                        {!!paidData.pendingGrants?.length && (
+                            <div className="border-t border-slate-200 dark:border-slate-800 p-4 bg-slate-50/40 dark:bg-slate-800/20">
+                                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center gap-1.5">
+                                    <Clock size={14} className="text-orange-500" /> Pre-added Batch Emails — Waiting for Student Sign-up ({paidData.pendingGrants.length})
+                                </h3>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                                    {paidData.pendingGrants.map((pg) => (
+                                        <div
+                                            key={pg.id}
+                                            className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2"
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                                    {pg.email}
+                                                </p>
+                                                <p className="text-[11px] text-slate-500 truncate">
+                                                    {COURSE_LABELS[pg.planKey] || pg.planKey} · {pg.durationDays}d{pg.note ? ` · ${pg.note}` : ''}
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDeletePendingGrant(pg)}
+                                                className="p-1.5 rounded-lg text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer shrink-0"
+                                                title="Remove queued email"
+                                            >
+                                                <Trash2 size={14} />
+                                            </button>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -960,93 +1050,167 @@ export default function AdminBillingManagement() {
                 )}
             </div>
 
-            {/* ──────────────── PROMOTE STUDENT MODAL ──────────────── */}
-            {promoteOpen && (
+            {/* ──────────────── ADD STUDENT MODAL (MULTI-SELECT & CSV) ──────────────── */}
+            {addOpen && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-                    <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+                    <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
                         <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                             <div>
                                 <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                                    <Gift size={17} className="text-orange-500" /> Promote Student to Paid
+                                    <UserPlus size={17} className="text-orange-500" /> Add Student
                                 </h3>
-                                <p className="text-xs text-slate-500">Unlock any exam pass for friends or direct payers</p>
+                                <p className="text-xs text-slate-500">
+                                    Select one or more students, or upload a CSV for coaching classes
+                                </p>
                             </div>
                             <button
                                 type="button"
-                                onClick={() => setPromoteOpen(false)}
+                                onClick={() => setAddOpen(false)}
                                 className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
                             >
                                 <X size={17} />
                             </button>
                         </div>
 
-                        <form onSubmit={handlePromoteSubmit} className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
-                            <div>
-                                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
-                                    Find Student
-                                </label>
-                                <div className="relative">
-                                    <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                                    <input
-                                        type="text"
-                                        value={promoteSearch}
-                                        onChange={(e) => {
-                                            setPromoteSearch(e.target.value);
-                                            setSelectedStudent(null);
-                                            setPromoteForm({ ...promoteForm, email: e.target.value });
-                                        }}
-                                        placeholder="Type student name or email..."
-                                        className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
-                                    />
-                                </div>
+                        <form onSubmit={handleAddStudentsSubmit} className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+                            {/* Mode Toggle */}
+                            <div className="flex p-1 bg-slate-100 dark:bg-slate-800 rounded-xl text-xs font-bold">
+                                <button
+                                    type="button"
+                                    onClick={() => setAddMode('pick')}
+                                    className={`flex-1 py-2 rounded-lg transition-all cursor-pointer ${
+                                        addMode === 'pick'
+                                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                                            : 'text-slate-600 dark:text-slate-400'
+                                    }`}
+                                >
+                                    Select Students {selectedStudents.length > 0 ? `(${selectedStudents.length})` : ''}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setAddMode('bulk')}
+                                    className={`flex-1 py-2 rounded-lg transition-all cursor-pointer ${
+                                        addMode === 'bulk'
+                                            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                                            : 'text-slate-600 dark:text-slate-400'
+                                    }`}
+                                >
+                                    Bulk Emails / CSV {parsedBulkEmails.length > 0 ? `(${parsedBulkEmails.length})` : ''}
+                                </button>
+                            </div>
 
-                                {selectedStudent ? (
-                                    <div className="mt-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 flex items-center justify-between">
-                                        <div>
-                                            <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                                                {selectedStudent.name || 'Student'}
-                                            </p>
-                                            <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
-                                                {selectedStudent.email}
-                                            </p>
-                                        </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => setSelectedStudent(null)}
-                                            className="text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
-                                        >
-                                            Change
-                                        </button>
+                            {addMode === 'pick' ? (
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
+                                        Search & Select Multiple Students (or type email)
+                                    </label>
+                                    <div className="relative">
+                                        <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                                        <input
+                                            type="text"
+                                            value={studentSearch}
+                                            onChange={(e) => setStudentSearch(e.target.value)}
+                                            placeholder="Search name or email..."
+                                            className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
+                                        />
                                     </div>
-                                ) : (
-                                    <div className="mt-2 max-h-36 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+
+                                    {!!selectedStudents.length && (
+                                        <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                            {selectedStudents.map((s) => (
+                                                <span
+                                                    key={s.id}
+                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-orange-50 dark:bg-orange-500/15 border border-orange-200 dark:border-orange-500/30 text-xs font-semibold text-orange-700 dark:text-orange-300"
+                                                >
+                                                    {s.name || s.email}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => toggleSelectedStudent(s)}
+                                                        className="hover:text-red-500 cursor-pointer"
+                                                    >
+                                                        <X size={12} />
+                                                    </button>
+                                                </span>
+                                            ))}
+                                        </div>
+                                    )}
+
+                                    <div className="mt-2 max-h-40 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                                         {searchingStudents ? (
                                             <p className="p-3 text-xs text-slate-500">Searching...</p>
                                         ) : !searchResults.length ? (
-                                            <p className="p-3 text-xs text-slate-500">No students matched.</p>
+                                            <p className="p-3 text-xs text-slate-500">
+                                                No existing user matched. If you entered a valid email above, clicking Add Student will queue access for when they sign up.
+                                            </p>
                                         ) : (
-                                            searchResults.map((u) => (
-                                                <button
-                                                    key={u.id}
-                                                    type="button"
-                                                    onClick={() => {
-                                                        setSelectedStudent(u);
-                                                        setPromoteForm({ ...promoteForm, email: u.email });
-                                                    }}
-                                                    className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between gap-2 cursor-pointer"
-                                                >
-                                                    <div className="min-w-0">
-                                                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                                                            {u.name || 'Student'}
-                                                        </p>
-                                                        <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
-                                                    </div>
-                                                </button>
-                                            ))
+                                            searchResults.map((u) => {
+                                                const picked = selectedStudents.some((s) => s.id === u.id);
+                                                return (
+                                                    <button
+                                                        key={u.id}
+                                                        type="button"
+                                                        onClick={() => toggleSelectedStudent(u)}
+                                                        className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                                                            picked
+                                                                ? 'bg-orange-50/80 dark:bg-orange-500/10'
+                                                                : 'hover:bg-slate-50 dark:hover:bg-slate-800'
+                                                        }`}
+                                                    >
+                                                        <div className="min-w-0">
+                                                            <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                                                {u.name || 'Student'}
+                                                            </p>
+                                                            <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
+                                                        </div>
+                                                        <span
+                                                            className={`w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold shrink-0 border ${
+                                                                picked
+                                                                    ? 'bg-orange-500 border-orange-500 text-white'
+                                                                    : 'border-slate-300 dark:border-slate-600'
+                                                            }`}
+                                                        >
+                                                            {picked ? '✓' : ''}
+                                                        </span>
+                                                    </button>
+                                                );
+                                            })
                                         )}
                                     </div>
-                                )}
-                            </div>
+                                </div>
+                            ) : (
+                                <div className="space-y-3">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <label className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                                            Upload Coaching CSV or Paste Emails
+                                        </label>
+                                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+                                            <Upload size={13} className="text-orange-500" />
+                                            {csvFileName ? csvFileName : 'Upload CSV / TXT'}
+                                            <input
+                                                type="file"
+                                                accept=".csv,.txt,text/csv,text/plain"
+                                                onChange={handleCsvUpload}
+                                                className="hidden"
+                                            />
+                                        </label>
+                                    </div>
+
+                                    <textarea
+                                        rows={5}
+                                        value={bulkEmailText}
+                                        onChange={(e) => setBulkEmailText(e.target.value)}
+                                        placeholder={"Paste student emails separated by comma or new line...\nrahul@gmail.com\npriya@gmail.com"}
+                                        className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+                                    />
+
+                                    <div className="flex items-center justify-between text-[11px] text-slate-500">
+                                        <span>
+                                            <strong className="text-slate-800 dark:text-slate-200">{parsedBulkEmails.length}</strong> valid email{parsedBulkEmails.length === 1 ? '' : 's'} detected
+                                        </span>
+                                        <span>Unregistered emails unlock automatically on sign-up</span>
+                                    </div>
+                                </div>
+                            )}
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
@@ -1054,8 +1218,8 @@ export default function AdminBillingManagement() {
                                         Course *
                                     </label>
                                     <select
-                                        value={promoteForm.planKey}
-                                        onChange={(e) => setPromoteForm({ ...promoteForm, planKey: e.target.value })}
+                                        value={addForm.planKey}
+                                        onChange={(e) => setAddForm({ ...addForm, planKey: e.target.value })}
                                         className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
                                     >
                                         <option value="ALL_EXAMS">All Exams Bundle</option>
@@ -1073,8 +1237,8 @@ export default function AdminBillingManagement() {
                                         Validity
                                     </label>
                                     <select
-                                        value={promoteForm.durationDays}
-                                        onChange={(e) => setPromoteForm({ ...promoteForm, durationDays: Number(e.target.value) })}
+                                        value={addForm.durationDays}
+                                        onChange={(e) => setAddForm({ ...addForm, durationDays: Number(e.target.value) })}
                                         className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
                                     >
                                         <option value={7}>7 Days</option>
@@ -1088,13 +1252,13 @@ export default function AdminBillingManagement() {
 
                             <div>
                                 <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
-                                    Note (Optional)
+                                    Class / Note (Optional)
                                 </label>
                                 <input
                                     type="text"
-                                    value={promoteForm.note}
-                                    onChange={(e) => setPromoteForm({ ...promoteForm, note: e.target.value })}
-                                    placeholder="e.g. Friend / Direct GPay payment"
+                                    value={addForm.note}
+                                    onChange={(e) => setAddForm({ ...addForm, note: e.target.value })}
+                                    placeholder="e.g. Chaitanya Classes Batch A / Direct GPay"
                                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
                                 />
                             </div>
@@ -1102,17 +1266,17 @@ export default function AdminBillingManagement() {
                             <div className="flex items-center justify-end gap-2.5 pt-2">
                                 <button
                                     type="button"
-                                    onClick={() => setPromoteOpen(false)}
+                                    onClick={() => setAddOpen(false)}
                                     className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
-                                    disabled={promoting}
+                                    disabled={addingStudents}
                                     className="px-5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer disabled:opacity-60"
                                 >
-                                    {promoting ? 'Unlocking...' : 'Unlock Access'}
+                                    {addingStudents ? 'Adding...' : 'Add Student'}
                                 </button>
                             </div>
                         </form>

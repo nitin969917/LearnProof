@@ -63,6 +63,35 @@ function userIdOf(user) {
     return id;
 }
 
+async function claimPendingGrantsForUser(userId, email) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail) return;
+
+    const pendingRows = await prisma.pendingExamGrant.findMany({
+        where: { email: cleanEmail, claimedAt: null },
+        orderBy: { createdAt: 'asc' },
+    });
+    if (!pendingRows.length) return;
+
+    const now = new Date();
+    for (const pg of pendingRows) {
+        const plan = EXAM_PLANS[String(pg.planKey || 'ALL_EXAMS').toUpperCase()];
+        if (!plan) {
+            await prisma.pendingExamGrant.update({
+                where: { id: pg.id },
+                data: { claimedAt: now, claimedUserId: userId },
+            });
+            continue;
+        }
+        const expiresAt = new Date(now.getTime() + (pg.durationDays || 90) * 24 * 60 * 60 * 1000);
+        await grantCoursePlanToStudent({ id: userId }, plan, pg.durationDays || 90, expiresAt, pg.note || 'Partner / Pre-added Batch');
+        await prisma.pendingExamGrant.update({
+            where: { id: pg.id },
+            data: { claimedAt: now, claimedUserId: userId },
+        });
+    }
+}
+
 async function getUserEntitlementSummary(user) {
     const userId = userIdOf(user);
     const now = new Date();
@@ -83,6 +112,12 @@ async function getUserEntitlementSummary(user) {
                 keyId: getRazorpayCreds().keyId || null,
             },
         };
+    }
+
+    if (user?.email) {
+        await claimPendingGrantsForUser(userId, user.email).catch((err) => {
+            console.error('[exam-billing] pending grant claim skipped:', err.message);
+        });
     }
 
     const entitlements = await prisma.examCourseEntitlement.findMany({
@@ -643,20 +678,33 @@ async function adminListPaidUsers(query = {}) {
         };
     }
 
-    const entitlements = await prisma.examCourseEntitlement.findMany({
-        where: entWhere,
-        orderBy: { createdAt: 'desc' },
-        take: 200,
-        include: {
-            user: { select: { id: true, name: true, email: true } },
-        },
-    });
+    const pendingWhere = { claimedAt: null };
+    if (search) {
+        pendingWhere.email = { contains: search.toLowerCase(), mode: 'insensitive' };
+    }
+
+    const [entitlements, pendingGrants] = await Promise.all([
+        prisma.examCourseEntitlement.findMany({
+            where: entWhere,
+            orderBy: { createdAt: 'desc' },
+            take: 200,
+            include: {
+                user: { select: { id: true, name: true, email: true } },
+            },
+        }),
+        prisma.pendingExamGrant.findMany({
+            where: pendingWhere,
+            orderBy: { createdAt: 'desc' },
+            take: 200,
+        }),
+    ]);
 
     return {
         entitlements: entitlements.map((e) => ({
             ...e,
             daysRemaining: Math.max(0, Math.ceil((new Date(e.expiresAt) - now) / (1000 * 60 * 60 * 24))),
         })),
+        pendingGrants,
     };
 }
 
@@ -680,30 +728,8 @@ async function adminSearchUsers(search = '') {
     return { users };
 }
 
-async function adminPromoteStudent(adminUser, body = {}) {
-    const email = body.email ? String(body.email).trim().toLowerCase() : '';
-    const userIdParam = Number(body.userId);
-    const student = userIdParam
-        ? await prisma.userProfile.findUnique({ where: { id: userIdParam } })
-        : email
-        ? await prisma.userProfile.findUnique({ where: { email } })
-        : null;
-
-    if (!student) throw new BillingError(404, 'No student account found with that email or ID.');
-
-    const planKey = String(body.planKey || 'ALL_EXAMS').toUpperCase();
-    const plan = EXAM_PLANS[planKey];
-    if (!plan) throw new BillingError(400, 'Invalid exam plan.');
-
-    const durationDays = Math.max(1, Math.min(1825, Number(body.durationDays) || 90));
+async function grantCoursePlanToStudent(student, plan, durationDays, expiresAt, note) {
     const now = new Date();
-    const expiresAt = body.customExpiry
-        ? new Date(body.customExpiry)
-        : new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
-    if (Number.isNaN(expiresAt.getTime())) throw new BillingError(400, 'Invalid expiry date.');
-
-    const note = String(body.note || `Direct grant by ${adminUser?.name || adminUser?.email || 'Admin'}`).trim();
-
     const result = await prisma.$transaction(async (tx) => {
         const order = await tx.examPaymentOrder.create({
             data: {
@@ -745,11 +771,140 @@ async function adminPromoteStudent(adminUser, body = {}) {
 
     await cacheService.del(`user:profile:id:${student.id}`).catch(() => {});
     if (student.uid) await cacheService.del(`user:profile:${student.uid}`).catch(() => {});
+    return result;
+}
+
+async function adminPromoteStudent(adminUser, body = {}) {
+    const email = body.email ? String(body.email).trim().toLowerCase() : '';
+    const userIdParam = Number(body.userId);
+    const student = userIdParam
+        ? await prisma.userProfile.findUnique({ where: { id: userIdParam } })
+        : email
+        ? await prisma.userProfile.findFirst({ where: { email: { equals: email, mode: 'insensitive' } } })
+        : null;
+
+    if (!student) throw new BillingError(404, 'No student account found with that email or ID.');
+
+    const planKey = String(body.planKey || 'ALL_EXAMS').toUpperCase();
+    const plan = EXAM_PLANS[planKey];
+    if (!plan) throw new BillingError(400, 'Invalid exam plan.');
+
+    const durationDays = Math.max(1, Math.min(1825, Number(body.durationDays) || 90));
+    const now = new Date();
+    const expiresAt = body.customExpiry
+        ? new Date(body.customExpiry)
+        : new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+    if (Number.isNaN(expiresAt.getTime())) throw new BillingError(400, 'Invalid expiry date.');
+
+    const note = String(body.note || `Added by ${adminUser?.name || adminUser?.email || 'Admin'}`).trim();
+    const result = await grantCoursePlanToStudent(student, plan, durationDays, expiresAt, note);
 
     return {
         student: { id: student.id, name: student.name, email: student.email },
         ...result,
     };
+}
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+async function adminBulkAddStudents(adminUser, body = {}) {
+    const planKey = String(body.planKey || 'ALL_EXAMS').toUpperCase();
+    const plan = EXAM_PLANS[planKey];
+    if (!plan) throw new BillingError(400, 'Invalid exam course selected.');
+
+    const durationDays = Math.max(1, Math.min(1825, Number(body.durationDays) || 90));
+    const now = new Date();
+    const expiresAt = body.customExpiry
+        ? new Date(body.customExpiry)
+        : new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+    if (Number.isNaN(expiresAt.getTime())) throw new BillingError(400, 'Invalid expiry date.');
+
+    const adminLabel = adminUser?.name || adminUser?.email || 'Admin';
+    const note = String(body.note || `Added by ${adminLabel}`).trim();
+
+    const userIds = Array.from(
+        new Set((Array.isArray(body.userIds) ? body.userIds : []).map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0))
+    ).slice(0, 500);
+
+    const rawTokens = Array.isArray(body.emails)
+        ? body.emails
+        : String(body.emails || '').split(/[\s,;]+/);
+
+    const cleanEmailsSet = new Set();
+    const invalidEmails = [];
+    for (const token of rawTokens) {
+        const cleaned = String(token || '').trim().toLowerCase().replace(/^["'<]+|["'>]+$/g, '');
+        if (!cleaned) continue;
+        if (EMAIL_REGEX.test(cleaned)) {
+            cleanEmailsSet.add(cleaned);
+        } else {
+            invalidEmails.push(cleaned);
+        }
+    }
+    const cleanEmails = Array.from(cleanEmailsSet).slice(0, 500);
+
+    if (!userIds.length && !cleanEmails.length) {
+        throw new BillingError(400, 'Select at least one student or provide valid email addresses.');
+    }
+
+    const matchedById = userIds.length
+        ? await prisma.userProfile.findMany({ where: { id: { in: userIds } } })
+        : [];
+    const matchedByEmail = cleanEmails.length
+        ? await prisma.userProfile.findMany({
+            where: {
+                OR: cleanEmails.map((em) => ({ email: { equals: em, mode: 'insensitive' } })),
+            },
+        })
+        : [];
+
+    const studentMap = new Map();
+    const matchedEmailSet = new Set();
+    for (const s of [...matchedById, ...matchedByEmail]) {
+        studentMap.set(s.id, s);
+        if (s.email) matchedEmailSet.add(s.email.toLowerCase());
+    }
+
+    const unlockedUsers = [];
+    for (const student of studentMap.values()) {
+        await grantCoursePlanToStudent(student, plan, durationDays, expiresAt, note);
+        unlockedUsers.push({ id: student.id, name: student.name, email: student.email });
+    }
+
+    const queuedEmails = [];
+    for (const em of cleanEmails) {
+        if (matchedEmailSet.has(em)) continue;
+        const existingPending = await prisma.pendingExamGrant.findFirst({
+            where: { email: em, planKey: plan.key, claimedAt: null },
+        });
+        if (!existingPending) {
+            await prisma.pendingExamGrant.create({
+                data: {
+                    email: em,
+                    planKey: plan.key,
+                    durationDays,
+                    note,
+                    grantedBy: adminLabel,
+                },
+            });
+        }
+        queuedEmails.push(em);
+    }
+
+    return {
+        unlockedCount: unlockedUsers.length,
+        queuedCount: queuedEmails.length,
+        invalidEmails: invalidEmails.slice(0, 20),
+        unlockedUsers,
+        queuedEmails,
+    };
+}
+
+async function adminDeletePendingGrant(grantId) {
+    const id = Number(grantId);
+    if (!Number.isInteger(id) || id <= 0) throw new BillingError(400, 'Invalid pending grant ID.');
+    await prisma.pendingExamGrant.delete({ where: { id } });
+    return { deletedId: id };
 }
 
 async function adminRevokeEntitlement(entitlementId) {
@@ -904,6 +1059,8 @@ module.exports = {
     adminListPaidUsers,
     adminSearchUsers,
     adminPromoteStudent,
+    adminBulkAddStudents,
+    adminDeletePendingGrant,
     adminRevokeEntitlement,
     adminExtendEntitlement,
     adminListCoupons,
