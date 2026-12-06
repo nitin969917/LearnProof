@@ -86,6 +86,7 @@ const AdminReferrals = lazyWithRetry(() => import('./components/Admin/pages/Admi
 const AdminCertificates = lazyWithRetry(() => import('./components/Admin/pages/AdminCertificates'));
 const AdminReportsManagement = lazyWithRetry(() => import('./components/Admin/pages/AdminReportsManagement'));
 const AdminGroupsManagement = lazyWithRetry(() => import('./components/Admin/pages/AdminGroupsManagement'));
+const AdminExamManagement = lazyWithRetry(() => import('./components/Admin/pages/AdminExamManagement'));
 
 const VerifyCertificate = lazyWithRetry(() => import('./components/Common/VerifyCertificate'));
 const Support = lazyWithRetry(() => import('./components/Common/SupportPage'));
@@ -759,6 +760,7 @@ const App = () => {
                                     }
                                 >
                                      <Route path='dashboard' element={<AdminDashboardHome />} />
+                                     <Route path='exams' element={<AdminExamManagement />} />
                                      <Route path='reports' element={<AdminReportsManagement />} />
                                      <Route path='groups' element={<AdminGroupsManagement />} />
                                      <Route path='certificates' element={<AdminCertificates />} />

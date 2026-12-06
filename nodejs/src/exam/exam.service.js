@@ -1518,6 +1518,7 @@ async function clearHistory(user, boardCode) {
 
 module.exports = {
     ExamError,
+    invalidateCatalogCache,
     staffRole,
     requireStaff,
     catalog,

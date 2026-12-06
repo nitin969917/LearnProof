@@ -244,6 +244,8 @@ router.use('/compiler', compilerRoutes);
 
 // Exam portal. Own path so quiz, checkpoint, and admin handlers stay unchanged.
 const examRoutes = require('../exam/exam.routes');
+const examAdminRoutes = require('../exam/examAdmin.routes');
 router.use('/exam', examRoutes);
+router.use('/admin/exam', examAdminRoutes);
 
 module.exports = router;
