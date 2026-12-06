@@ -130,7 +130,11 @@ export default function ExamPaywallModal({
     useEffect(() => {
         if (!isOpen || !pendingLinkOrder?.orderId) return undefined;
         let appListener;
-        const sync = () => handleSyncPendingOrder(pendingLinkOrder.orderId, true);
+        let browserListener;
+        const sync = () => {
+            window.dispatchEvent(new Event('learnproof:restore-ios-viewport'));
+            handleSyncPendingOrder(pendingLinkOrder.orderId, true);
+        };
 
         const onVis = () => {
             if (document.visibilityState === 'visible') sync();
@@ -140,9 +144,15 @@ export default function ExamPaywallModal({
         (async () => {
             if (Capacitor.isNativePlatform()) {
                 try {
-                    const { App } = await import('@capacitor/app');
+                    const [{ App }, { Browser }] = await Promise.all([
+                        import('@capacitor/app'),
+                        import('@capacitor/browser'),
+                    ]);
                     appListener = await App.addListener('appStateChange', ({ isActive }) => {
                         if (isActive) sync();
+                    });
+                    browserListener = await Browser.addListener('browserFinished', () => {
+                        sync();
                     });
                 } catch {
                     // ignore if plugin unavailable
@@ -153,6 +163,7 @@ export default function ExamPaywallModal({
         return () => {
             document.removeEventListener('visibilitychange', onVis);
             if (appListener?.remove) appListener.remove();
+            if (browserListener?.remove) browserListener.remove();
         };
     }, [isOpen, pendingLinkOrder]);
 
@@ -214,7 +225,7 @@ export default function ExamPaywallModal({
                 setPendingLinkOrder({ orderId: res.orderId, paymentUrl: res.paymentUrl });
                 if (isNative) {
                     const { Browser } = await import('@capacitor/browser');
-                    await Browser.open({ url: res.paymentUrl });
+                    await Browser.open({ url: res.paymentUrl, presentationStyle: 'popover' });
                 } else {
                     window.open(res.paymentUrl, '_blank', 'noopener');
                 }

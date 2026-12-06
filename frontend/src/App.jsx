@@ -7,6 +7,7 @@ import { ModalProvider } from './context/ModalContext';
 import { initializeLaunch } from './utils/launch';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
+import { Browser as CapBrowser } from '@capacitor/browser';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { useLiveRoomPipStore } from './store/liveRoomPipStore';
 import { useSocialMessageStore } from './store/socialMessageStore';
@@ -516,8 +517,20 @@ const App = () => {
         };
         window.addEventListener('unhandledrejection', handleUnhandledRejection);
 
+        let updateStatusBar = null;
+        let restoreTimers = [];
+        const resetIosWindowScroll = () => {
+            if (typeof window !== 'undefined') {
+                if (window.scrollY !== 0 || window.scrollX !== 0) {
+                    window.scrollTo(0, 0);
+                }
+                if (document.documentElement) document.documentElement.scrollTop = 0;
+                if (document.body) document.body.scrollTop = 0;
+            }
+        };
+
         if (Capacitor.isNativePlatform()) {
-            const updateStatusBar = async () => {
+            updateStatusBar = async () => {
                 const isDark = document.documentElement.classList.contains('dark') || localStorage.getItem('theme') === 'dark';
                 try {
                     await StatusBar.setStyle({ style: isDark ? Style.Dark : Style.Light });
@@ -552,6 +565,7 @@ const App = () => {
                         document.documentElement.style.setProperty('--sat-native', '36px');
                     }
                 }
+                resetIosWindowScroll();
             };
             updateStatusBar();
 
@@ -564,6 +578,17 @@ const App = () => {
             });
             observer.observe(document.documentElement, { attributes: true });
         }
+
+        const scheduleNativeViewportRestore = () => {
+            resetIosWindowScroll();
+            if (!updateStatusBar) return;
+            updateStatusBar();
+            restoreTimers.forEach(clearTimeout);
+            restoreTimers = [
+                setTimeout(() => updateStatusBar && updateStatusBar(), 160),
+                setTimeout(() => updateStatusBar && updateStatusBar(), 420),
+            ];
+        };
 
         const trackScreenTime = () => {
             if (document.visibilityState === 'visible') {
@@ -591,35 +616,53 @@ const App = () => {
             }
         };
 
+        const onReturnToForeground = () => {
+            syncBadge();
+            scheduleNativeViewportRestore();
+        };
+
         if (typeof document !== 'undefined') {
             document.addEventListener('visibilitychange', syncBadge);
         }
-        window.addEventListener('pageshow', syncBadge);
-        window.addEventListener('focus', syncBadge);
+        window.addEventListener('pageshow', onReturnToForeground);
+        window.addEventListener('focus', onReturnToForeground);
+        window.addEventListener('learnproof:restore-ios-viewport', scheduleNativeViewportRestore);
 
         let appStateListener = null;
+        let browserFinishedListener = null;
         if (Capacitor.isNativePlatform()) {
             CapApp.addListener('appStateChange', ({ isActive }) => {
                 console.log('[App Lifecycle] App state changed. isActive:', isActive);
                 if (isActive) {
-                    syncBadge();
+                    onReturnToForeground();
                 }
             }).then(handle => {
                 appStateListener = handle;
+            }).catch(() => {});
+
+            CapBrowser.addListener('browserFinished', () => {
+                scheduleNativeViewportRestore();
+            }).then(handle => {
+                browserFinishedListener = handle;
             }).catch(() => {});
         }
 
         const interval = setInterval(trackScreenTime, 1000);
         return () => {
             clearInterval(interval);
+            restoreTimers.forEach(clearTimeout);
             window.removeEventListener('unhandledrejection', handleUnhandledRejection);
             if (typeof document !== 'undefined') {
                 document.removeEventListener('visibilitychange', syncBadge);
             }
-            window.removeEventListener('pageshow', syncBadge);
-            window.removeEventListener('focus', syncBadge);
+            window.removeEventListener('pageshow', onReturnToForeground);
+            window.removeEventListener('focus', onReturnToForeground);
+            window.removeEventListener('learnproof:restore-ios-viewport', scheduleNativeViewportRestore);
             if (appStateListener) {
                 appStateListener.remove();
+            }
+            if (browserFinishedListener) {
+                browserFinishedListener.remove();
             }
         };
     }, []);
