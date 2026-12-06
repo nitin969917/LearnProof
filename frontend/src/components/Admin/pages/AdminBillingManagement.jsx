@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useModal } from '../../../context/ModalContext';
-import ProCrownIcon from '../../Common/ProCrownIcon.jsx';
 
 const API_BASE = `${import.meta.env.VITE_BACKEND_URL}/api/admin/billing`;
 
@@ -80,7 +79,7 @@ export default function AdminBillingManagement() {
     const [userSearch, setUserSearch] = useState('');
     const [userFilter, setUserFilter] = useState('active');
     const [scopeFilter, setScopeFilter] = useState('');
-    const [paidData, setPaidData] = useState({ entitlements: [], globalPros: [] });
+    const [paidData, setPaidData] = useState({ entitlements: [] });
     const [loadingUsers, setLoadingUsers] = useState(true);
 
     // Promote modal state
@@ -94,7 +93,6 @@ export default function AdminBillingManagement() {
         planKey: 'ALL_EXAMS',
         durationDays: 90,
         customExpiry: '',
-        grantGlobalPro: false,
         note: '',
     });
     const [promoting, setPromoting] = useState(false);
@@ -136,7 +134,7 @@ export default function AdminBillingManagement() {
                 ...(scopeFilter ? { scopeCode: scopeFilter } : {}),
             });
             const res = await axios.get(`${API_BASE}/paid-users?${params.toString()}`, authHeaders);
-            setPaidData(res.data || { entitlements: [], globalPros: [] });
+            setPaidData(res.data || { entitlements: [] });
         } catch (err) {
             toast.error(err.response?.data?.message || 'Failed to load paid students');
         } finally {
@@ -234,7 +232,6 @@ export default function AdminBillingManagement() {
                 planKey: promoteForm.planKey,
                 durationDays: Number(promoteForm.durationDays) || 90,
                 ...(promoteForm.customExpiry ? { customExpiry: promoteForm.customExpiry } : {}),
-                grantGlobalPro: promoteForm.grantGlobalPro || promoteForm.planKey === 'ALL_EXAMS',
                 note: promoteForm.note.trim() || undefined,
             };
             const res = await axios.post(`${API_BASE}/promote`, payload, authHeaders);
@@ -249,7 +246,6 @@ export default function AdminBillingManagement() {
                 planKey: 'ALL_EXAMS',
                 durationDays: 90,
                 customExpiry: '',
-                grantGlobalPro: false,
                 note: '',
             });
             loadOverview();
@@ -416,10 +412,10 @@ export default function AdminBillingManagement() {
                 <div className="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-50/50 dark:bg-slate-800/10">
                     <div>
                         <h2 className="text-xl font-bold text-slate-800 dark:text-white">
-                            Paid Users & Coupons
+                            Competitive Exam Paid Users & Coupons
                         </h2>
                         <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            Manage student course passes, give free access to friends, and create promo codes
+                            Manage paid competitive exam passes, give free access to friends, and create promo codes
                         </p>
                     </div>
 
@@ -535,13 +531,13 @@ export default function AdminBillingManagement() {
                             <div className="flex h-48 items-center justify-center">
                                 <div className="w-8 h-8 border-4 border-slate-200 border-t-orange-500 rounded-full animate-spin"></div>
                             </div>
-                        ) : !paidData.entitlements?.length && !paidData.globalPros?.length ? (
+                        ) : !paidData.entitlements?.length ? (
                             <div className="p-12 text-center space-y-2">
                                 <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-                                    No paid students yet
+                                    No paid competitive exam users yet
                                 </p>
                                 <p className="text-xs text-slate-500">
-                                    Students who purchase a course or get promoted using "Promote Student" will appear here.
+                                    Students who pay for MHT-CET / JEE / NEET or get promoted using "Promote Student" will appear here.
                                 </p>
                             </div>
                         ) : (
@@ -628,31 +624,6 @@ export default function AdminBillingManagement() {
                             </div>
                         )}
 
-                        {!!paidData.globalPros?.length && (
-                            <div className="border-t border-slate-200 dark:border-slate-800 p-4 bg-slate-50/40 dark:bg-slate-800/20">
-                                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center gap-1.5">
-                                    <ProCrownIcon className="w-3.5 h-3.5" /> Pro Profiles ({paidData.globalPros.length})
-                                </h3>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                                    {paidData.globalPros.map((u) => (
-                                        <div
-                                            key={u.id}
-                                            className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2"
-                                        >
-                                            <div className="min-w-0">
-                                                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                                                    {u.name || 'Student'}
-                                                </p>
-                                                <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
-                                            </div>
-                                            <span className="shrink-0 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-bold">
-                                                {u.premium_expires_at ? formatDate(u.premium_expires_at) : 'Pro'}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
                     </div>
                 )}
 
@@ -1070,11 +1041,6 @@ export default function AdminBillingManagement() {
                                                         </p>
                                                         <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
                                                     </div>
-                                                    {u.is_premium && (
-                                                        <span className="text-[10px] px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600 font-bold shrink-0">
-                                                            Pro
-                                                        </span>
-                                                    )}
                                                 </button>
                                             ))
                                         )}
@@ -1132,16 +1098,6 @@ export default function AdminBillingManagement() {
                                     className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
                                 />
                             </div>
-
-                            <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
-                                <input
-                                    type="checkbox"
-                                    checked={promoteForm.grantGlobalPro || promoteForm.planKey === 'ALL_EXAMS'}
-                                    onChange={(e) => setPromoteForm({ ...promoteForm, grantGlobalPro: e.target.checked })}
-                                    className="rounded border-slate-300 text-orange-500 focus:ring-orange-500"
-                                />
-                                Also mark student as Pro across the app
-                            </label>
 
                             <div className="flex items-center justify-end gap-2.5 pt-2">
                                 <button

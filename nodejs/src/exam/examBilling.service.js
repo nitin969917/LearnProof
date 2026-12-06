@@ -85,35 +85,16 @@ async function getUserEntitlementSummary(user) {
         };
     }
 
-    const [profile, entitlements] = await Promise.all([
-        prisma.userProfile.findUnique({
-            where: { id: userId },
-            select: {
-                is_premium: true,
-                premium_tier: true,
-                premium_expires_at: true,
-                premium_granted_by: true,
-            },
-        }),
-        prisma.examCourseEntitlement.findMany({
-            where: {
-                userId,
-                isActive: true,
-                expiresAt: { gt: now },
-            },
-            orderBy: { expiresAt: 'desc' },
-        }),
-    ]);
-
-    const hasGlobalPro = Boolean(
-        profile?.is_premium &&
-        (!profile.premium_expires_at || new Date(profile.premium_expires_at) > now)
-    );
+    const entitlements = await prisma.examCourseEntitlement.findMany({
+        where: {
+            userId,
+            isActive: true,
+            expiresAt: { gt: now },
+        },
+        orderBy: { expiresAt: 'desc' },
+    });
 
     const unlockedSet = new Set();
-    if (hasGlobalPro) {
-        for (const b of allBoards) unlockedSet.add(b);
-    }
     for (const ent of entitlements) {
         if (ent.scopeCode === 'ALL_EXAMS') {
             for (const b of allBoards) unlockedSet.add(b);
@@ -135,7 +116,7 @@ async function getUserEntitlementSummary(user) {
     const unlockedBoards = allBoards.filter((b) => unlockedSet.has(b));
     return {
         isAdmin: false,
-        hasGlobalPro,
+        hasGlobalPro: false,
         unlockedBoards,
         activePasses: entitlements.map((e) => ({
             id: e.id,
@@ -662,50 +643,19 @@ async function adminListPaidUsers(query = {}) {
         };
     }
 
-    const [entitlements, globalPros] = await Promise.all([
-        prisma.examCourseEntitlement.findMany({
-            where: entWhere,
-            orderBy: { createdAt: 'desc' },
-            take: 200,
-            include: {
-                user: { select: { id: true, name: true, email: true, is_premium: true, premium_tier: true, premium_expires_at: true } },
-            },
-        }),
-        prisma.userProfile.findMany({
-            where: {
-                is_premium: true,
-                ...(search ? {
-                    OR: [
-                        { name: { contains: search, mode: 'insensitive' } },
-                        { email: { contains: search, mode: 'insensitive' } },
-                    ],
-                } : {}),
-            },
-            orderBy: { premium_since: 'desc' },
-            take: 100,
-            select: {
-                id: true,
-                name: true,
-                email: true,
-                is_premium: true,
-                premium_tier: true,
-                premium_since: true,
-                premium_expires_at: true,
-                premium_granted_by: true,
-            },
-        }),
-    ]);
+    const entitlements = await prisma.examCourseEntitlement.findMany({
+        where: entWhere,
+        orderBy: { createdAt: 'desc' },
+        take: 200,
+        include: {
+            user: { select: { id: true, name: true, email: true } },
+        },
+    });
 
     return {
         entitlements: entitlements.map((e) => ({
             ...e,
             daysRemaining: Math.max(0, Math.ceil((new Date(e.expiresAt) - now) / (1000 * 60 * 60 * 24))),
-        })),
-        globalPros: globalPros.map((u) => ({
-            ...u,
-            daysRemaining: u.premium_expires_at
-                ? Math.max(0, Math.ceil((new Date(u.premium_expires_at) - now) / (1000 * 60 * 60 * 24)))
-                : null,
         })),
     };
 }
@@ -725,9 +675,6 @@ async function adminSearchUsers(search = '') {
             id: true,
             name: true,
             email: true,
-            is_premium: true,
-            premium_tier: true,
-            premium_expires_at: true,
         },
     });
     return { users };
@@ -756,7 +703,6 @@ async function adminPromoteStudent(adminUser, body = {}) {
     if (Number.isNaN(expiresAt.getTime())) throw new BillingError(400, 'Invalid expiry date.');
 
     const note = String(body.note || `Direct grant by ${adminUser?.name || adminUser?.email || 'Admin'}`).trim();
-    const alsoSetGlobalPro = Boolean(body.grantGlobalPro || planKey === 'ALL_EXAMS');
 
     const result = await prisma.$transaction(async (tx) => {
         const order = await tx.examPaymentOrder.create({
@@ -792,19 +738,6 @@ async function adminPromoteStudent(adminUser, body = {}) {
                 },
             });
             createdEntitlements.push(ent);
-        }
-
-        if (alsoSetGlobalPro) {
-            await tx.userProfile.update({
-                where: { id: student.id },
-                data: {
-                    is_premium: true,
-                    premium_tier: plan.key === 'ALL_EXAMS' ? 'all_exams' : 'campus_pro',
-                    premium_since: now,
-                    premium_expires_at: expiresAt,
-                    premium_granted_by: note,
-                },
-            });
         }
 
         return { order, entitlements: createdEntitlements };
