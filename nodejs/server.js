@@ -903,7 +903,14 @@ app.use(cors(corsOptions));
 app.options('*', cors(corsOptions)); // Pre-flight for all routes
 // Gzip compress all responses — reduces API payload size by 60-80%
 app.use(compression({ level: 5, threshold: 1024 }));
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, _res, buf) => {
+    if (req.originalUrl && req.originalUrl.includes('/razorpay/webhook')) {
+      req.rawBody = buf.toString('utf8');
+    }
+  },
+}));
 app.use(express.urlencoded({ limit: '10mb', extended: true }));
 // Only log verbosely in development — dev format is synchronous and slow in production
 if (process.env.NODE_ENV !== 'production') {

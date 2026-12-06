@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Users, Video, LogOut, Settings, ShieldAlert, LifeBuoy, Mail, HardDrive, Sun, Moon, Share2, Award, Flag, MessagesSquare, FileCheck2 } from 'lucide-react';
+import { LayoutDashboard, Users, Video, LogOut, Settings, ShieldAlert, LifeBuoy, Mail, HardDrive, Sun, Moon, Share2, Award, Flag, MessagesSquare, FileCheck2, CreditCard } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 
@@ -49,6 +49,7 @@ const AdminSidebar = ({ onClose }) => {
 
     const navItems = [
         { path: '/admin/dashboard', icon: <LayoutDashboard size={20} />, label: 'Overview' },
+        { path: '/admin/billing', icon: <CreditCard size={20} className="text-amber-500" />, label: 'Paid Users & Coupons' },
         { path: '/admin/exams', icon: <FileCheck2 size={20} className="text-emerald-500" />, label: 'Exams & Questions' },
         { path: '/admin/reports', icon: <Flag size={20} className="text-red-500" />, label: 'Moderation & Reports' },
         { path: '/admin/groups', icon: <MessagesSquare size={20} className="text-indigo-500" />, label: 'Groups & Communities' },

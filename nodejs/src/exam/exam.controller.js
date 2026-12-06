@@ -10,6 +10,7 @@ function wrap(fn) {
             if (status >= 500) console.error('[exam]', error);
             res.status(status).json({
                 error: error.status ? error.message : 'Exam service failed.',
+                ...(error.code ? { code: error.code } : {}),
             });
         }
     };

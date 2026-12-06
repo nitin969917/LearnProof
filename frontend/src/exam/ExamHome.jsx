@@ -15,11 +15,15 @@ import {
     FileCheck2,
     History,
     Layers,
+    Crown,
+    Lock,
+    CheckCircle2,
 } from 'lucide-react';
 import { examApi, examError } from './examApi';
 import ExamConfirmModal from './ExamConfirmModal';
 import ExamHistoryList, { formatExamDuration } from './ExamHistoryList';
 import ExamWeakTopicsCard from './ExamWeakTopicsCard';
+import ExamPaywallModal from './ExamPaywallModal';
 import './exam.css';
 
 const SUBJECT_ICON = {
@@ -184,6 +188,8 @@ export default function ExamHome() {
     const [modalError, setModalError] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
+    const [billingStatus, setBillingStatus] = useState(() => examApi.getCachedBillingStatus() || null);
+    const [paywallState, setPaywallState] = useState({ open: false, boardCode: 'MHT_CET_PCM', reason: '' });
 
     const [reloadTick, setReloadTick] = useState(0);
     const swipeStartRef = useRef({ x: 0, y: 0, time: 0, target: null });
@@ -295,6 +301,12 @@ export default function ExamHome() {
                 if (!cancelled) setHistoryLoading(false);
             });
 
+        examApi.billingStatus(searchParams.get('payment_sync') === '1')
+            .then((data) => {
+                if (!cancelled) setBillingStatus(data);
+            })
+            .catch(() => {});
+
         return () => { cancelled = true; };
     }, [reloadTick]);
 
@@ -365,6 +377,14 @@ export default function ExamHome() {
             const attempt = await examApi.start(pending.body);
             navigate(`/exam/attempt/${attempt.id}`);
         } catch (err) {
+            if (err?.response?.status === 402 || err?.response?.data?.code === 'EXAM_PASS_REQUIRED') {
+                const targetBoard = pending.body?.boardCode || board?.code || 'MHT_CET_PCM';
+                const msg = examError(err);
+                setPending(null);
+                setBusy(false);
+                setPaywallState({ open: true, boardCode: targetBoard, reason: msg });
+                return;
+            }
             setModalError(examError(err));
             setBusy(false);
         }
@@ -431,9 +451,16 @@ export default function ExamHome() {
                         <IconComp size={19} />
                     </div>
                     <div className="min-w-0">
-                        <h3 className="text-[15px] sm:text-base font-black text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors leading-tight truncate">
-                            {item.name}
-                        </h3>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="text-[15px] sm:text-base font-black text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors leading-tight truncate">
+                                {item.name}
+                            </h3>
+                            {billingStatus?.unlockedBoards?.includes(item.code) ? (
+                                <span className="inline-flex items-center gap-0.5 text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 shrink-0">
+                                    <CheckCircle2 size={10} /> Unlocked
+                                </span>
+                            ) : null}
+                        </div>
                         <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium mt-0.5 truncate">
                             {meta.subtitle}
                         </p>
@@ -612,6 +639,20 @@ export default function ExamHome() {
                                 </p>
                             </div>
                         </div>
+                        {billingStatus?.unlockedBoards?.includes(board?.code) ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-black shrink-0">
+                                <CheckCircle2 size={13} /> Pro Unlocked
+                            </span>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => setPaywallState({ open: true, boardCode: board?.code || boardCode || 'MHT_CET_PCM', reason: `Unlock all ${board?.name || examBadge} practice sets, shift mocks & Mistake Vault.` })}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-xs font-black shadow-sm shadow-orange-500/20 cursor-pointer shrink-0"
+                            >
+                                <Crown size={13} />
+                                <span>Unlock All</span>
+                            </button>
+                        )}
                     </div>
                     {/* Mode Navigation Tabs (Chapters | Mock Papers | History) */}
                     <div className="grid grid-cols-3 sm:flex sm:items-center sm:gap-6 border-b border-gray-200/80 dark:border-gray-800">
@@ -874,15 +915,27 @@ export default function ExamHome() {
                                 </div>
                             ) : (
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    {filteredPapers.map((paper) => {
+                                    {filteredPapers.map((paper, idx) => {
                                         const paperStat = paperStatsById.get(paper.id);
                                         const paperMaxMarks = (board?.code || '').startsWith('MHT_CET')
                                             ? 200
                                             : (paper.questionCount || 0) * 4;
+                                        const hasBoardPass = billingStatus?.unlockedBoards?.includes(board?.code);
+                                        const freePaperIds = board?.freePaperIds || [];
+                                        const isFreePaper = freePaperIds.length > 0 ? freePaperIds.includes(paper.id) : idx < 2;
+                                        const isLocked = !hasBoardPass && !isFreePaper;
                                         return (
                                             <div
                                                 key={paper.id}
                                                 onClick={() => {
+                                                    if (isLocked) {
+                                                        setPaywallState({
+                                                            open: true,
+                                                            boardCode: board?.code || boardCode || 'MHT_CET_PCM',
+                                                            reason: `Unlock all ${papers.length} official ${board?.name || examBadge} shift papers (first 2 papers are free).`,
+                                                        });
+                                                        return;
+                                                    }
                                                     setModalError('');
                                                     setPending({
                                                         title: paper.title,
@@ -897,7 +950,11 @@ export default function ExamHome() {
                                                         },
                                                     });
                                                 }}
-                                                className="group bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 rounded-2xl p-3.5 sm:p-5 shadow-xs hover:border-orange-300 dark:hover:border-orange-500/50 hover:shadow-sm transition-colors cursor-pointer flex flex-col justify-between active:scale-[0.99]"
+                                                className={`group bg-white dark:bg-gray-800 border rounded-2xl p-3.5 sm:p-5 shadow-xs transition-colors cursor-pointer flex flex-col justify-between active:scale-[0.99] ${
+                                                    isLocked
+                                                        ? 'border-gray-200/80 dark:border-gray-700/80 hover:border-amber-300'
+                                                        : 'border-gray-200/80 dark:border-gray-700 hover:border-orange-300 dark:hover:border-orange-500/50 hover:shadow-sm'
+                                                }`}
                                             >
                                                 <div>
                                                     <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-2">
@@ -905,6 +962,16 @@ export default function ExamHome() {
                                                             <span className="text-[10px] font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/50 px-2 py-0.5 rounded-md border border-orange-200/60 dark:border-orange-900/40">
                                                                 Official Paper
                                                             </span>
+                                                            {isFreePaper && !hasBoardPass ? (
+                                                                <span className="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-md border border-emerald-200/60">
+                                                                    FREE
+                                                                </span>
+                                                            ) : null}
+                                                            {isLocked ? (
+                                                                <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded-md border border-amber-200/60">
+                                                                    <Lock size={10} /> PRO
+                                                                </span>
+                                                            ) : null}
                                                             {paperStat ? (
                                                                 <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-md border border-emerald-200/60 dark:border-emerald-900/40">
                                                                     {paperStat.bestScore !== null
@@ -930,10 +997,23 @@ export default function ExamHome() {
                                                     </p>
                                                     <button
                                                         type="button"
-                                                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0"
+                                                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+                                                            isLocked
+                                                                ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                                                                : 'bg-orange-500 hover:bg-orange-600 text-white'
+                                                        }`}
                                                     >
-                                                        <span>Take Test</span>
-                                                        <ArrowRight size={13} />
+                                                        {isLocked ? (
+                                                            <>
+                                                                <Lock size={12} />
+                                                                <span>Unlock</span>
+                                                            </>
+                                                        ) : (
+                                                            <>
+                                                                <span>Take Test</span>
+                                                                <ArrowRight size={13} />
+                                                            </>
+                                                        )}
                                                     </button>
                                                 </div>
                                             </div>
@@ -1009,6 +1089,18 @@ export default function ExamHome() {
                     </div>
                 ) : null}
             </ExamConfirmModal>
+
+            <ExamPaywallModal
+                isOpen={paywallState.open}
+                boardCode={paywallState.boardCode}
+                reasonMessage={paywallState.reason}
+                billingStatus={billingStatus}
+                onUnlocked={(newStatus) => {
+                    if (newStatus) setBillingStatus(newStatus);
+                    else examApi.billingStatus(true).then(setBillingStatus).catch(() => {});
+                }}
+                onClose={() => setPaywallState((prev) => ({ ...prev, open: false }))}
+            />
         </div>
     );
 }

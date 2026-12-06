@@ -1,13 +1,17 @@
 const prisma = require('../lib/prisma');
+const redis = require('../lib/redis');
 const translate = require('google-translate-api-x');
 const { ensureSampleBank } = require('./exam.seed');
 const { BOARD_ORDER, CHAPTER_SET_SIZE, CHAPTER_SPLIT_THRESHOLD, buildChapterSets, markingFor, splitLanguages, unpackLocaleOptions, evaluateAnswer } = require('./exam.marking');
 const { answerExamDoubt, analyzeExamAttempt, analyzeBoardStudyPlan } = require('../services/ai.service');
+const { FREE_LIMITS } = require('./examBilling.plans');
+const { hasBoardAccess } = require('./examBilling.service');
 
 class ExamError extends Error {
-    constructor(status, message) {
+    constructor(status, message, code) {
         super(message);
         this.status = status;
+        if (code) this.code = code;
     }
 }
 
@@ -482,6 +486,24 @@ async function startAttempt(user, body) {
             },
         });
         if (!paper) throw new ExamError(404, 'Paper not found.');
+
+        const boardPapers = await prisma.examPaper.findMany({
+            where: { boardId: board.id, status: 'PUBLISHED' },
+            orderBy: { title: 'desc' },
+            select: { id: true, title: true },
+        });
+        const freePaperIds = boardPapers
+            .filter((p) => !/sample/i.test(p.title))
+            .slice(0, FREE_LIMITS.FREE_PAPERS_PER_BOARD)
+            .map((p) => p.id);
+
+        if (!freePaperIds.includes(paper.id) && !(await hasBoardAccess(user, board.code))) {
+            throw new ExamError(
+                402,
+                `Unlock ${board.name} Pass to attempt all official shift mock papers (first ${FREE_LIMITS.FREE_PAPERS_PER_BOARD} are free).`,
+                'EXAM_PASS_REQUIRED'
+            );
+        }
         const questionIds = paper.sections.flatMap((section) => section.items.map((item) => item.questionId));
         const questions = await prisma.examQuestion.findMany({ where: { id: { in: questionIds } } });
         const byId = new Map(questions.map((question) => [question.id, question]));
@@ -514,11 +536,25 @@ async function startAttempt(user, body) {
         if (!chapter) throw new ExamError(404, 'Chapter not found.');
         title = `${chapter.subject.name} · ${chapter.name}`;
     } else if (mode === 'SUBJECT') {
+        if (!(await hasBoardAccess(user, board.code))) {
+            throw new ExamError(
+                402,
+                `Unlock ${board.name} Pass to attempt full subject tests.`,
+                'EXAM_PASS_REQUIRED'
+            );
+        }
         where.subjectId = Number(body.subjectId);
         const subject = await prisma.examSubject.findFirst({ where: { id: where.subjectId, boardId: board.id } });
         if (!subject) throw new ExamError(404, 'Subject not found.');
         title = subject.name;
     } else if (mode === 'MISTAKES') {
+        if (!(await hasBoardAccess(user, board.code))) {
+            throw new ExamError(
+                402,
+                `Unlock ${board.name} Pass to re-practice your Mistake Vault.`,
+                'EXAM_PASS_REQUIRED'
+            );
+        }
         const mistakes = await prisma.examMistake.findMany({
             where: { userId, resolved: false, question: { boardId: board.id } },
             select: { questionId: true },
@@ -573,6 +609,16 @@ async function startAttempt(user, body) {
             const safeLimit = hasExplicitLimit
                 ? Math.min(Math.floor(reqLimit), 60)
                 : (matchedByNum ? matchedByNum.limit : defaultLimit);
+
+            if (safeOffset > 0 || reqSetNum > 1) {
+                if (!(await hasBoardAccess(user, board.code))) {
+                    throw new ExamError(
+                        402,
+                        `Set 1 (Questions 1–${sets[0]?.limit || CHAPTER_SET_SIZE}) is free! Unlock ${board.name} Pass to practice Set 2+ and all chapter PYQs.`,
+                        'EXAM_PASS_REQUIRED'
+                    );
+                }
+            }
 
             questions = fetchedQuestions.slice(safeOffset, safeOffset + safeLimit);
             if (sets.length > 1 && questions.length < fetchedQuestions.length) {
@@ -794,6 +840,10 @@ async function catalog() {
                     practiceNote: paper.practiceNote,
                     questionCount: paper._count.items,
                 })),
+                freePaperIds: board.papers
+                    .filter((paper) => !/sample/i.test(paper.title))
+                    .slice(0, FREE_LIMITS.FREE_PAPERS_PER_BOARD)
+                    .map((paper) => paper.id),
             })),
         };
 
@@ -1195,6 +1245,27 @@ async function askQuestionDoubt(user, attemptId, questionId, body = {}) {
     const message = typeof body.message === 'string' ? body.message.trim().slice(0, 1500) : '';
     const history = Array.isArray(body.history) ? body.history : [];
     const imageFilenames = extractExamImageFilenames(loc.stem, options);
+
+    // Fair-use daily guard on free tier (Set 1 & free papers get generous GCP-backed AI access)
+    const entitled = await hasBoardAccess(user, attempt.board?.code);
+    if (!entitled) {
+        try {
+            const today = new Date().toISOString().slice(0, 10);
+            const rateKey = `exam:ai_daily:${userId}:${today}`;
+            const used = await redis.incr(rateKey);
+            if (used === 1) await redis.expire(rateKey, 86400);
+            if (used > FREE_LIMITS.FREE_DAILY_AI_DOUBTS) {
+                throw new ExamError(
+                    429,
+                    `Daily free AI tutor limit (${FREE_LIMITS.FREE_DAILY_AI_DOUBTS} doubts/day) reached. Upgrade for unlimited AI Doubt Solving!`,
+                    'EXAM_PASS_REQUIRED'
+                );
+            }
+        } catch (err) {
+            if (err instanceof ExamError) throw err;
+            // Allow if Redis is momentarily unavailable
+        }
+    }
 
     const reply = await answerExamDoubt({
         boardName: attempt.board?.name || 'Competitive Exam',

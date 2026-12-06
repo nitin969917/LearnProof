@@ -149,6 +149,33 @@ export const examApi = {
         socialApi.get('/exam/weak-analysis', { params: { boardCode } }).then((res) => res.data),
     weakAnalysisAi: (boardCode) =>
         socialApi.post('/exam/weak-analysis/ai', { boardCode }).then((res) => res.data),
+
+    getCachedBillingStatus: () => apiCache.get(`exam:billing:${getUserScope()}`),
+    billingStatus: (force = false) => {
+        const key = `exam:billing:${getUserScope()}`;
+        if (!force) {
+            const cached = apiCache.get(key);
+            if (cached) return Promise.resolve(cached);
+        }
+        return socialApi.get('/exam/billing/status').then((res) => {
+            apiCache.set(key, res.data, 60 * 1000);
+            return res.data;
+        });
+    },
+    billingQuote: (body) =>
+        socialApi.post('/exam/billing/quote', body).then((res) => res.data),
+    createCheckoutOrder: (body) =>
+        socialApi.post('/exam/billing/create-order', body).then((res) => res.data),
+    verifyPayment: (body) =>
+        socialApi.post('/exam/billing/verify', body).then((res) => {
+            apiCache.invalidate('exam:billing:');
+            return res.data;
+        }),
+    syncPaymentOrder: (orderId) =>
+        socialApi.post(`/exam/billing/sync/${orderId}`).then((res) => {
+            if (res.data?.paid) apiCache.invalidate('exam:billing:');
+            return res.data;
+        }),
 };
 
 export function clearAttemptSessionCache(attemptIds) {

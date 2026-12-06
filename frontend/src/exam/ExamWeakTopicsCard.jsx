@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Sparkles, Target, ArrowRight, AlertTriangle } from 'lucide-react';
 import QuizMathText from '../components/Common/QuizMathText';
 import { examApi, examError } from './examApi';
+import ExamPaywallModal from './ExamPaywallModal';
 
 export default function ExamWeakTopicsCard({ boardCode, boardName }) {
     const navigate = useNavigate();
@@ -11,6 +12,8 @@ export default function ExamWeakTopicsCard({ boardCode, boardName }) {
     const [aiLoading, setAiLoading] = useState(false);
     const [retestBusy, setRetestBusy] = useState(false);
     const [error, setError] = useState('');
+    const [paywallReason, setPaywallReason] = useState('');
+    const [billingStatus, setBillingStatus] = useState(() => examApi.getCachedBillingStatus() || null);
 
     useEffect(() => {
         if (!boardCode) return;
@@ -51,6 +54,12 @@ export default function ExamWeakTopicsCard({ boardCode, boardName }) {
             const attempt = await examApi.start({ mode: 'MISTAKES', boardCode });
             navigate(`/exam/attempt/${attempt.id}`);
         } catch (err) {
+            if (err?.response?.status === 402 || err?.response?.data?.code === 'EXAM_PASS_REQUIRED') {
+                if (!billingStatus) examApi.billingStatus().then(setBillingStatus).catch(() => {});
+                setPaywallReason(examError(err));
+                setRetestBusy(false);
+                return;
+            }
             setError(examError(err));
             setRetestBusy(false);
         }
@@ -172,6 +181,18 @@ export default function ExamWeakTopicsCard({ boardCode, boardName }) {
                     ) : null}
                 </div>
             ) : null}
+
+            <ExamPaywallModal
+                isOpen={Boolean(paywallReason)}
+                boardCode={boardCode}
+                reasonMessage={paywallReason}
+                billingStatus={billingStatus}
+                onUnlocked={(newStatus) => {
+                    if (newStatus) setBillingStatus(newStatus);
+                    setPaywallReason('');
+                }}
+                onClose={() => setPaywallReason('')}
+            />
         </div>
     );
 }

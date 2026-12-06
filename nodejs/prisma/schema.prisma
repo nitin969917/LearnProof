@@ -56,6 +56,8 @@ model UserProfile {
   examMistakes ExamMistake[]
   examStaff    ExamStaff?
   examProfile  ExamProfile?
+  examEntitlements ExamCourseEntitlement[]
+  examOrders       ExamPaymentOrder[]
 }
 
 model InboxMessage {
@@ -1073,4 +1075,69 @@ model ExamProfile {
   dreamColleges   String?     @db.Text
 
   @@map("exam_profiles")
+}
+
+model ExamCourseEntitlement {
+  id             Int         @id @default(autoincrement())
+  user           UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         Int
+  scopeCode      String
+  planKey        String?
+  source         String      @default("RAZORPAY") // RAZORPAY | COUPON_FREE | ADMIN_GRANT
+  paymentOrderId Int?
+  grantedBy      String?
+  startsAt       DateTime    @default(now())
+  expiresAt      DateTime
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now())
+
+  @@index([userId, isActive, expiresAt])
+  @@index([scopeCode])
+  @@map("exam_course_entitlements")
+}
+
+model ExamCoupon {
+  id             Int       @id @default(autoincrement())
+  code           String    @unique
+  description    String?
+  discountType   String    @default("PERCENT") // PERCENT | FLAT
+  discountValue  Int
+  applicablePlan String?
+  maxUses        Int?
+  usedCount      Int       @default(0)
+  isActive       Boolean   @default(true)
+  expiresAt      DateTime?
+  createdBy      String?
+  createdAt      DateTime  @default(now())
+
+  @@map("exam_coupons")
+}
+
+model ExamPaymentOrder {
+  id                Int         @id @default(autoincrement())
+  user              UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId            Int
+  planKey           String
+  planName          String
+  scopeCodes        String
+  durationDays      Int
+  baseAmountPaise   Int
+  discountPaise     Int         @default(0)
+  finalAmountPaise  Int
+  currency          String      @default("INR")
+  couponCode        String?
+  razorpayOrderId   String?     @unique
+  razorpayLinkId    String?     @unique
+  razorpayPaymentId String?
+  razorpaySignature String?
+  status            String      @default("CREATED") // CREATED | PAID | FAILED | ADMIN_GRANT
+  platform          String      @default("web") // web | ios | android
+  notes             String?
+  paidAt            DateTime?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@map("exam_payment_orders")
 }

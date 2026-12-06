@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import QuizMathText from '../components/Common/QuizMathText';
 import { examApi, examError } from './examApi';
+import ExamPaywallModal from './ExamPaywallModal';
 
 const CACHE_PREFIX = 'lp_exam_ai_analysis_v3:';
 
@@ -86,6 +87,8 @@ export default function ExamAiAnalysisCard({
     const [error, setError] = useState('');
     const [tab, setTab] = useState('topics'); // 'topics' | 'plan'
     const [retestBusy, setRetestBusy] = useState(false);
+    const [paywallReason, setPaywallReason] = useState('');
+    const [billingStatus, setBillingStatus] = useState(() => examApi.getCachedBillingStatus() || null);
 
     async function loadAnalysis(force = false) {
         if (!attemptId) return;
@@ -123,6 +126,12 @@ export default function ExamAiAnalysisCard({
             const next = await examApi.start({ mode: 'MISTAKES', boardCode });
             navigate(`/exam/attempt/${next.id}`);
         } catch (err) {
+            if (err?.response?.status === 402 || err?.response?.data?.code === 'EXAM_PASS_REQUIRED') {
+                if (!billingStatus) examApi.billingStatus().then(setBillingStatus).catch(() => {});
+                setPaywallReason(examError(err));
+                setRetestBusy(false);
+                return;
+            }
             setError(examError(err));
             setRetestBusy(false);
         }
@@ -386,6 +395,18 @@ export default function ExamAiAnalysisCard({
                     </>
                 ) : null}
             </div>
+
+            <ExamPaywallModal
+                isOpen={Boolean(paywallReason)}
+                boardCode={state?.board?.code || 'MHT_CET_PCM'}
+                reasonMessage={paywallReason}
+                billingStatus={billingStatus}
+                onUnlocked={(newStatus) => {
+                    if (newStatus) setBillingStatus(newStatus);
+                    setPaywallReason('');
+                }}
+                onClose={() => setPaywallReason('')}
+            />
         </section>
     );
 }

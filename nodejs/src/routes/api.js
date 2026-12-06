@@ -242,10 +242,14 @@ router.post('/livekit/translate', datingAuth, livekitController.translateText);
 const compilerRoutes = require('./compiler.routes');
 router.use('/compiler', compilerRoutes);
 
-// Exam portal. Own path so quiz, checkpoint, and admin handlers stay unchanged.
+// Exam portal & Razorpay Billing. Own path so quiz, checkpoint, and admin handlers stay unchanged.
 const examRoutes = require('../exam/exam.routes');
 const examAdminRoutes = require('../exam/examAdmin.routes');
+const examBillingRoutes = require('../exam/examBilling.routes');
+const examAdminBillingRoutes = require('../exam/examAdminBilling.routes');
+router.use('/exam/billing', examBillingRoutes);
 router.use('/exam', examRoutes);
 router.use('/admin/exam', examAdminRoutes);
+router.use('/admin/billing', examAdminBillingRoutes);
 
 module.exports = router;

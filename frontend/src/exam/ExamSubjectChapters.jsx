@@ -11,9 +11,11 @@ import {
     FlaskConical,
     Calculator,
     Dna,
+    Lock,
 } from 'lucide-react';
 import { examApi, examError } from './examApi';
 import ExamConfirmModal from './ExamConfirmModal';
+import ExamPaywallModal from './ExamPaywallModal';
 import { formatExamDuration } from './ExamHistoryList';
 import {
     buildChapterSets,
@@ -64,6 +66,8 @@ export default function ExamSubjectChapters() {
     const [modalError, setModalError] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
+    const [billingStatus, setBillingStatus] = useState(() => examApi.getCachedBillingStatus() || null);
+    const [paywallState, setPaywallState] = useState({ open: false, reason: '' });
 
     useEffect(() => {
         let cancelled = false;
@@ -81,6 +85,12 @@ export default function ExamSubjectChapters() {
         examApi.progress()
             .then((data) => {
                 if (!cancelled) setAttempts(data.attempts || []);
+            })
+            .catch(() => {});
+
+        examApi.billingStatus()
+            .then((data) => {
+                if (!cancelled) setBillingStatus(data);
             })
             .catch(() => {});
 
@@ -166,6 +176,13 @@ export default function ExamSubjectChapters() {
             });
             navigate(`/exam/attempt/${attempt.id}`);
         } catch (err) {
+            if (err?.response?.status === 402 || err?.response?.data?.code === 'EXAM_PASS_REQUIRED') {
+                const msg = examError(err);
+                setPending(null);
+                setBusy(false);
+                setPaywallState({ open: true, reason: msg });
+                return;
+            }
             setModalError(examError(err));
             setBusy(false);
         }
@@ -412,6 +429,8 @@ export default function ExamSubjectChapters() {
                         {pending.sets.length > 1 ? (
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-52 overflow-y-auto pr-0.5">
                                 {pending.sets.map((s) => {
+                                    const hasPass = billingStatus?.unlockedBoards?.includes(board?.code);
+                                    const isSetLocked = !hasPass && s.setNumber > 1;
                                     const selected = s.setNumber === activePendingSet.setNumber;
                                     const isDone = pending.completedSets?.has(s.setNumber);
                                     const isLive = pending.inProgressSets?.has(s.setNumber);
@@ -419,10 +438,22 @@ export default function ExamSubjectChapters() {
                                         <button
                                             key={s.setNumber}
                                             type="button"
-                                            onClick={() => setPending((prev) => prev ? { ...prev, selectedSetNumber: s.setNumber } : prev)}
+                                            onClick={() => {
+                                                if (isSetLocked) {
+                                                    setPending(null);
+                                                    setPaywallState({
+                                                        open: true,
+                                                        reason: `Set 1 (Q 1–30) with AI Doubt Solver is free! Unlock ${board?.name || 'Exam'} Pass for Set ${s.setNumber}+ and all chapter sets.`,
+                                                    });
+                                                    return;
+                                                }
+                                                setPending((prev) => prev ? { ...prev, selectedSetNumber: s.setNumber } : prev);
+                                            }}
                                             className={`text-left px-2.5 py-2 rounded-xl border transition-all cursor-pointer outline-none focus:outline-none ${
                                                 selected
                                                     ? 'border-orange-500 bg-orange-50/90 dark:bg-orange-950/40 ring-1 ring-orange-500/40'
+                                                    : isSetLocked
+                                                    ? 'border-amber-200/80 dark:border-amber-800/50 bg-amber-50/40 dark:bg-amber-950/15 hover:border-amber-400'
                                                     : 'border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-800/60 hover:border-orange-300'
                                             }`}
                                         >
@@ -432,7 +463,15 @@ export default function ExamSubjectChapters() {
                                                 }`}>
                                                     Set {s.setNumber}
                                                 </span>
-                                                {isLive ? (
+                                                {isSetLocked ? (
+                                                    <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[9px] font-black uppercase shrink-0">
+                                                        <Lock size={9} /> PRO
+                                                    </span>
+                                                ) : s.setNumber === 1 && !hasPass ? (
+                                                    <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[9px] font-black uppercase shrink-0">
+                                                        FREE
+                                                    </span>
+                                                ) : isLive ? (
                                                     <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="In progress" />
                                                 ) : isDone ? (
                                                     <span className="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0" title="Completed">
@@ -472,6 +511,18 @@ export default function ExamSubjectChapters() {
                     </div>
                 ) : null}
             </ExamConfirmModal>
+
+            <ExamPaywallModal
+                isOpen={paywallState.open}
+                boardCode={board?.code || 'MHT_CET_PCM'}
+                reasonMessage={paywallState.reason}
+                billingStatus={billingStatus}
+                onUnlocked={(newStatus) => {
+                    if (newStatus) setBillingStatus(newStatus);
+                    else examApi.billingStatus(true).then(setBillingStatus).catch(() => {});
+                }}
+                onClose={() => setPaywallState({ open: false, reason: '' })}
+            />
         </div>
     );
 }
