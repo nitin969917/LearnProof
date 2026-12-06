@@ -340,19 +340,6 @@ async function fulfillPaidOrder(orderId, { razorpayPaymentId = null, razorpaySig
             }
         }
 
-        if (order.planKey === 'ALL_EXAMS') {
-            await tx.userProfile.update({
-                where: { id: order.userId },
-                data: {
-                    is_premium: true,
-                    premium_tier: 'all_exams',
-                    premium_since: now,
-                    premium_expires_at: expiresAt,
-                    premium_granted_by: source,
-                },
-            });
-        }
-
         if (order.couponCode) {
             await tx.examCoupon.updateMany({
                 where: { code: order.couponCode },
