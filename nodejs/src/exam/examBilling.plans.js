@@ -6,8 +6,8 @@ const EXAM_PLANS = {
         description: 'All Physics, Chemistry & Maths chapter sets, 98+ shift mocks, Mistake Vault & unlimited AI',
         scopes: ['MHT_CET_PCM'],
         category: 'single',
-        prices: { '1m': 7900, '3m': 14900, '1y': 24900 },
-        mrp: { '1m': 14900, '3m': 29900, '1y': 49900 },
+        prices: { '1m': 9900, '3m': 19900, '1y': 39900 },
+        mrp: { '1m': 19900, '3m': 39900, '1y': 79900 },
     },
     MHT_CET_PCB: {
         key: 'MHT_CET_PCB',
@@ -16,8 +16,8 @@ const EXAM_PLANS = {
         description: 'All Physics, Chemistry & Biology chapter sets, shift mocks, Mistake Vault & unlimited AI',
         scopes: ['MHT_CET_PCB'],
         category: 'single',
-        prices: { '1m': 7900, '3m': 14900, '1y': 24900 },
-        mrp: { '1m': 14900, '3m': 29900, '1y': 49900 },
+        prices: { '1m': 9900, '3m': 19900, '1y': 39900 },
+        mrp: { '1m': 19900, '3m': 39900, '1y': 79900 },
     },
     NEET: {
         key: 'NEET',
@@ -26,8 +26,8 @@ const EXAM_PLANS = {
         description: 'Complete NEET Physics, Chemistry & Biology PYQ sets, full mock tests, Mistake Vault & AI',
         scopes: ['NEET'],
         category: 'single',
-        prices: { '1m': 9900, '3m': 19900, '1y': 29900 },
-        mrp: { '1m': 19900, '3m': 39900, '1y': 59900 },
+        prices: { '1m': 11900, '3m': 24900, '1y': 49900 },
+        mrp: { '1m': 24900, '3m': 49900, '1y': 99900 },
     },
     JEE: {
         key: 'JEE',
@@ -36,8 +36,8 @@ const EXAM_PLANS = {
         description: 'All JEE Main & JEE Advanced chapter sets, official shift mocks, Mistake Vault & AI',
         scopes: ['JEE_MAIN', 'JEE_ADV'],
         category: 'single',
-        prices: { '1m': 12900, '3m': 22900, '1y': 34900 },
-        mrp: { '1m': 24900, '3m': 44900, '1y': 69900 },
+        prices: { '1m': 12900, '3m': 24900, '1y': 49900 },
+        mrp: { '1m': 24900, '3m': 49900, '1y': 99900 },
     },
     PCM_COMBO: {
         key: 'PCM_COMBO',
@@ -48,8 +48,8 @@ const EXAM_PLANS = {
         category: 'combo',
         badge: 'POPULAR COMBO',
         recommended: true,
-        prices: { '1m': 14900, '3m': 24900, '1y': 39900 },
-        mrp: { '1m': 29900, '3m': 59900, '1y': 99900 },
+        prices: { '1m': 14900, '3m': 29900, '1y': 59900 },
+        mrp: { '1m': 29900, '3m': 59900, '1y': 119900 },
     },
     PCB_COMBO: {
         key: 'PCB_COMBO',
@@ -60,8 +60,8 @@ const EXAM_PLANS = {
         category: 'combo',
         badge: 'POPULAR COMBO',
         recommended: true,
-        prices: { '1m': 14900, '3m': 22900, '1y': 34900 },
-        mrp: { '1m': 29900, '3m': 54900, '1y': 89900 },
+        prices: { '1m': 14900, '3m': 29900, '1y': 59900 },
+        mrp: { '1m': 29900, '3m': 59900, '1y': 119900 },
     },
     ALL_EXAMS: {
         key: 'ALL_EXAMS',
@@ -71,8 +71,8 @@ const EXAM_PLANS = {
         scopes: ['MHT_CET_PCM', 'MHT_CET_PCB', 'JEE_MAIN', 'JEE_ADV', 'NEET'],
         category: 'bundle',
         badge: 'BEST VALUE',
-        prices: { '1m': 17900, '3m': 29900, '1y': 44900 },
-        mrp: { '1m': 39900, '3m': 79900, '1y': 129900 },
+        prices: { '1m': 17900, '3m': 34900, '1y': 69900 },
+        mrp: { '1m': 39900, '3m': 79900, '1y': 149900 },
     },
 };
 
