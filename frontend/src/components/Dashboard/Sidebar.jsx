@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { Home, GraduationCap, Trophy, LogOut, Compass, Moon, Sun, X, FileText, HelpCircle, Menu, Users2, Radio, Gift, Crown, FileCheck2, ChevronDown, ChevronRight } from 'lucide-react';
+import { Home, GraduationCap, Trophy, LogOut, Compass, Moon, Sun, X, HelpCircle, Menu, Users2, Radio, Gift, Crown, FileCheck2, ChevronDown, ChevronRight } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useModal } from '../../context/ModalContext';
 import { useSocialMessageStore } from '../../store/socialMessageStore';
 import { useSocialFeedStore } from '../../store/socialFeedStore';
 import { examApi } from '../../exam/examApi';
 import UserAvatar from '../Common/UserAvatar.jsx';
-import { motion } from 'framer-motion';
 
 const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) => {
     const { user, logout } = useAuth();
@@ -72,7 +71,6 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                         { name: 'NEET (UG)', boardCode: 'NEET', path: '/exam?board=NEET' },
                     ],
                 },
-                { name: 'Ask My Notes', shortName: 'Notes', icon: <FileText size={20} />, path: '/dashboard/ask-my-notes' },
                 { name: 'Certificates', icon: <Trophy size={20} />, path: '/dashboard/certificates', hidden: true },
             ]
         },
@@ -169,7 +167,7 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                                         </a>
                                     ) : (
                                         <div key={item.name} className="flex flex-col">
-                                            <div className="relative flex items-center">
+                                            <div className="relative flex items-center gap-1">
                                                 <NavLink
                                                     to={item.path}
                                                     end={item.path === '/dashboard'}
@@ -185,9 +183,9 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                                                         if (onClose && !item.subItems) onClose();
                                                     }}
                                                     className={({ isActive }) =>
-                                                        `group relative flex-1 flex ${
+                                                        `group relative flex-1 min-w-0 flex ${
                                                             isExpanded 
-                                                                ? `flex-row items-center px-2.5 ${item.subItems ? 'pr-8' : ''} py-2 gap-3 rounded-xl` 
+                                                                ? 'flex-row items-center px-2.5 py-2 gap-2.5 rounded-xl' 
                                                                 : 'flex-col items-center justify-center py-1.5 px-1 rounded-xl'
                                                         } transition-all duration-200 ${isActive
                                                             ? isExpanded
@@ -202,8 +200,8 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                                                     {({ isActive }) => (
                                                         <div
                                                             className={`flex ${
-                                                                isExpanded ? 'flex-row items-center gap-3' : 'flex-col items-center justify-center'
-                                                            } w-full h-full relative active:scale-95 transition-transform duration-100`}
+                                                                isExpanded ? 'flex-row items-center gap-2.5' : 'flex-col items-center justify-center'
+                                                            } w-full min-w-0 h-full relative active:scale-95 transition-transform duration-100`}
                                                         >
                                                             <div className={`relative flex items-center justify-center shrink-0 transition-all duration-200 ${
                                                                 isExpanded
@@ -222,7 +220,7 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                                                                 )}
                                                             </div>
                                                             {isExpanded ? (
-                                                                <span className={`text-[13.5px] text-left transition-colors whitespace-nowrap ${isActive ? 'font-bold text-orange-600 dark:text-orange-400' : 'font-medium'}`}>
+                                                                <span className={`text-[13.5px] text-left transition-colors truncate flex-1 min-w-0 ${isActive ? 'font-bold text-orange-600 dark:text-orange-400' : 'font-medium'}`}>
                                                                     {item.name}
                                                                 </span>
                                                             ) : (
@@ -242,7 +240,7 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                                                             setExamsMenuOpen((prev) => !prev);
                                                         }}
                                                         aria-label={examsMenuOpen ? 'Collapse exam sections' : 'Expand exam sections'}
-                                                        className="absolute right-1.5 p-1.5 rounded-lg text-gray-400 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-500/10 transition-colors cursor-pointer"
+                                                        className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-500/10 transition-colors cursor-pointer"
                                                     >
                                                         {examsMenuOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                                                     </button>

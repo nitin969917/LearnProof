@@ -5,8 +5,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Atom, Check, Compass, Dna, Layers, Sparkles, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
+import { examApi } from '../../exam/examApi';
 
 const OPEN_ONBOARDING_STREAM_EVENT = 'learnproof:open-onboarding-stream';
 
@@ -64,7 +64,7 @@ const STREAM_OPTIONS = [
     {
         id: 'OTHER_SKILLS',
         label: "I'm here to learn other skills",
-        subtitle: 'YouTube courses, AI notes, quizzes & skills',
+        subtitle: 'Search any topic, skill path, AI notes & quizzes',
         path: '/dashboard',
         icon: Compass,
         iconStyle: 'bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-400',
@@ -81,7 +81,6 @@ export default function OnboardingStreamModal() {
     const location = useLocation();
     const [selectedStream, setSelectedStream] = useState('MHT_CET_PCM');
     const [manualOpen, setManualOpen] = useState(false);
-    const [saving, setSaving] = useState(false);
 
     useEffect(() => {
         const handleManualOpen = () => setManualOpen(true);
@@ -90,75 +89,55 @@ export default function OnboardingStreamModal() {
     }, []);
 
     const isOpen = manualOpen || Boolean(user && user.onboarding_completed === false);
+
+    useEffect(() => {
+        if (isOpen) {
+            examApi.prefetch();
+        }
+    }, [isOpen]);
+
     if (!isOpen) return null;
 
-    const handleContinue = async (e) => {
+    const handleContinue = (e) => {
         if (e) e.preventDefault();
-        if (saving) return;
 
         const chosen = STREAM_OPTIONS.find((opt) => opt.id === selectedStream) || STREAM_OPTIONS[0];
         const activeToken = token || localStorage.getItem('google_token');
 
-        if (chosen.id === 'OTHER_SKILLS') {
-            sessionStorage.removeItem('prompt_student_profile');
-            sessionStorage.removeItem('redirect_to');
-            localStorage.removeItem('redirect_to');
+        sessionStorage.removeItem('prompt_student_profile');
+        sessionStorage.removeItem('redirect_to');
+        localStorage.removeItem('redirect_to');
 
-            // Unmount overlay synchronously within the tap gesture, then focus search so mobile opens keyboard.
-            flushSync(() => {
-                updateUser({
-                    onboarding_completed: true,
-                    target_stream: chosen.id,
-                });
-                setManualOpen(false);
-            });
-
-            if (location.pathname === '/dashboard') {
-                focusCourseSearchSynchronously();
-            } else {
-                navigate('/dashboard', { replace: true, state: { focusSearch: true } });
-            }
-
-            axios
-                .post(
-                    `${import.meta.env.VITE_BACKEND_URL}/api/profile/onboarding-stream`,
-                    { stream: chosen.id },
-                    {
-                        headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : undefined,
-                    }
-                )
-                .catch((err) => {
-                    console.error('Failed to save onboarding stream:', err);
-                });
-            return;
-        }
-
-        setSaving(true);
-
-        try {
-            await axios.post(
-                `${import.meta.env.VITE_BACKEND_URL}/api/profile/onboarding-stream`,
-                { stream: chosen.id },
-                {
-                    headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : undefined,
-                }
-            );
-
-            sessionStorage.removeItem('prompt_student_profile');
-            sessionStorage.removeItem('redirect_to');
-            localStorage.removeItem('redirect_to');
+        // Close overlay and update auth state immediately so navigation has zero delay.
+        flushSync(() => {
             updateUser({
                 onboarding_completed: true,
                 target_stream: chosen.id,
             });
             setManualOpen(false);
+        });
+
+        if (chosen.id === 'OTHER_SKILLS') {
+            if (location.pathname === '/dashboard') {
+                focusCourseSearchSynchronously();
+            } else {
+                navigate('/dashboard', { replace: true, state: { focusSearch: true } });
+            }
+        } else {
             navigate(chosen.path, { replace: true });
-        } catch (err) {
-            console.error('Failed to save onboarding stream:', err);
-            toast.error('Could not save your preference right now. Please try again.');
-        } finally {
-            setSaving(false);
         }
+
+        axios
+            .post(
+                `${import.meta.env.VITE_BACKEND_URL}/api/profile/onboarding-stream`,
+                { stream: chosen.id },
+                {
+                    headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : undefined,
+                }
+            )
+            .catch((err) => {
+                console.error('Failed to save onboarding stream:', err);
+            });
     };
 
     return (
@@ -253,11 +232,10 @@ export default function OnboardingStreamModal() {
                         <div className="pt-2 flex justify-end">
                             <button
                                 type="submit"
-                                disabled={saving}
-                                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-6 rounded-xl bg-gradient-to-r from-[#FF5100] via-[#FF6315] to-[#FF7730] hover:from-[#E64900] hover:via-[#F55900] hover:to-[#FF6B1A] text-white text-sm font-bold shadow-md shadow-orange-500/25 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
+                                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-6 rounded-xl bg-gradient-to-r from-[#FF5100] via-[#FF6315] to-[#FF7730] hover:from-[#E64900] hover:via-[#F55900] hover:to-[#FF6B1A] text-white text-sm font-bold shadow-md shadow-orange-500/25 active:scale-[0.98] transition-all cursor-pointer"
                             >
-                                <span>{saving ? 'Saving...' : 'Continue'}</span>
-                                {!saving && <ArrowRight size={15} strokeWidth={2.5} />}
+                                <span>Continue</span>
+                                <ArrowRight size={15} strokeWidth={2.5} />
                             </button>
                         </div>
                     </div>

@@ -509,7 +509,7 @@ const DashboardHome = () => {
                                 Ready to start your learning journey?
                             </h3>
                             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium max-w-md mx-auto mt-2 mb-6 sm:mb-7 leading-relaxed">
-                                Explore any topic, course, or paste a YouTube link to get instant AI notes and quizzes.
+                                Choose a competitive exam track (CET, JEE, NEET) or explore any skill, subject, or course with AI notes and practice quizzes.
                             </p>
                             <button
                                 onClick={() => {
