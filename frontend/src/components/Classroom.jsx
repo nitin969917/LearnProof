@@ -140,6 +140,10 @@ const INDIAN_LANGS = [
 
 const preprocessMarkdown = preprocessMath;
 
+// Temporary feature pause switches (logic & components preserved cleanly for future re-enable)
+const PAUSE_DUOLINGO_FEATURE = true;
+const USE_OFFICIAL_YT_IFRAME = true;
+
 // Custom Modern Code Editor Component with Multi-Language Switcher & Prism Syntax Highlighting
 const CodeEditorBlock = ({ className, children, code, language, onOpenInEditor }) => {
   const [copied, setCopied] = useState(false);
@@ -792,13 +796,12 @@ const Classroom = () => {
         autoplay: 1,
         playsinline: 1,
         rel: 0,
-        modestbranding: handheldPlayer ? 1 : 0,
+        modestbranding: USE_OFFICIAL_YT_IFRAME ? 0 : (handheldPlayer ? 1 : 0),
         enablejsapi: 1,
-        // Always hide YouTube's fullscreen button. It fullscreens only the iframe, which
-        // cannot show a question, so the player had to leave fullscreen when a quiz opened.
-        fs: 0,
-        controls: handheldPlayer ? 0 : 1,
-        disablekb: handheldPlayer ? 1 : 0,
+        // Native YouTube fullscreen & controls when official iframe mode is enabled
+        fs: USE_OFFICIAL_YT_IFRAME ? 1 : 0,
+        controls: USE_OFFICIAL_YT_IFRAME ? 1 : (handheldPlayer ? 0 : 1),
+        disablekb: USE_OFFICIAL_YT_IFRAME ? 0 : (handheldPlayer ? 1 : 0),
         origin,
         widget_referrer: origin,
         iv_load_policy: 3,
@@ -864,6 +867,7 @@ const Classroom = () => {
   const checkpointCooldownUntilRef = useRef(0);
   const lastPlayheadRef = useRef(null);
   const [checkpointsEnabled, setCheckpointsEnabled] = useState(() => {
+    if (PAUSE_DUOLINGO_FEATURE) return false;
     try {
       const saved = localStorage.getItem('learnproof_checkpoints_enabled');
       // Default to OFF for new users; stays ON once the user explicitly enables it
@@ -1318,7 +1322,7 @@ const Classroom = () => {
 
   // Checkpoint loader on video change
   useEffect(() => {
-    if (!videoId) return;
+    if (!videoId || PAUSE_DUOLINGO_FEATURE) return;
 
     activeCheckpointRef.current = null;
     setActiveCheckpoint(null);
@@ -3396,7 +3400,7 @@ const Classroom = () => {
             const movedForward = previousTime != null && currentTime >= previousTime && currentTime - previousTime <= 20;
             lastPlayheadRef.current = currentTime;
 
-            if (isCpEnabled && movedForward && cpList && cpList.length > 0 && !curActiveCp && !isCelebrating && currentTime >= checkpointCooldownUntilRef.current) {
+            if (!PAUSE_DUOLINGO_FEATURE && isCpEnabled && movedForward && cpList && cpList.length > 0 && !curActiveCp && !isCelebrating && currentTime >= checkpointCooldownUntilRef.current) {
               const crossed = cpList.filter(cp =>
                 previousTime < cp.timestamp &&
                 currentTime >= cp.timestamp &&
@@ -3491,7 +3495,9 @@ const Classroom = () => {
 
     // YT.PlayerState.PLAYING is 1
     if (event.data === 1) {
-      disableCaptions(event.target);
+      if (!USE_OFFICIAL_YT_IFRAME) {
+        disableCaptions(event.target);
+      }
       setIsVideoPlaying(true);
       isCurrentlyPlayingRef.current = true;
       showControlsTemporarily();
@@ -3804,12 +3810,14 @@ const Classroom = () => {
                 playerRef.current = e.target;
                 setPlayer(e.target);
                 setPlayerError(false);
-                lockIframeToInline(e.target);
-                disableCaptions(e.target);
-                try {
-                  e.target.addEventListener('onApiChange', () => disableCaptions(e.target));
-                } catch (_) {}
-                [300, 800, 1600, 3000].forEach((ms) => setTimeout(() => disableCaptions(e.target), ms));
+                if (!USE_OFFICIAL_YT_IFRAME) {
+                  lockIframeToInline(e.target);
+                  disableCaptions(e.target);
+                  try {
+                    e.target.addEventListener('onApiChange', () => disableCaptions(e.target));
+                  } catch (_) {}
+                  [300, 800, 1600, 3000].forEach((ms) => setTimeout(() => disableCaptions(e.target), ms));
+                }
                 // Allow iframe postMessage channel handshake to settle before issuing playback commands
                 setTimeout(() => {
                   if (activeCheckpointRef.current || showCelebrationRef.current) return;
@@ -3847,8 +3855,10 @@ const Classroom = () => {
                 } catch (_) {}
               }}
               onEnd={() => {
-                showCelebrationRef.current = true;
-                setShowCelebration(true);
+                if (!PAUSE_DUOLINGO_FEATURE) {
+                  showCelebrationRef.current = true;
+                  setShowCelebration(true);
+                }
                 if (nextVideo) {
                   console.log("Video ended, triggering celebration & next overlay");
                   setShowNextOverlay(true);
@@ -3874,6 +3884,7 @@ const Classroom = () => {
             )}
 
             {/* Extension-Style Floating Speed Pill (Desktop & Mobile) */}
+            {!USE_OFFICIAL_YT_IFRAME && (
             <div className={`absolute top-3 left-3 z-30 flex items-center gap-1 bg-black/60 hover:bg-black/85 backdrop-blur-md border border-white/20 text-white rounded-xl px-2 py-1 shadow-lg transition-all duration-200 select-none ${
               speedHudVisible || (handheldPlayer && (!isVideoPlaying || controlsVisible))
                 ? 'opacity-100 scale-100 pointer-events-auto'
@@ -3930,6 +3941,7 @@ const Classroom = () => {
                 </button>
               )}
             </div>
+            )}
 
             {/* Quick Extension-Style Central Flash Indicator */}
             <AnimatePresence>
@@ -3947,8 +3959,8 @@ const Classroom = () => {
               )}
             </AnimatePresence>
 
-            {/* Phone / tablet controls. YouTube's own bar is hidden so its fullscreen button cannot take over. */}
-            {handheldPlayer && !activeCheckpoint && !showCelebration && !playerError && (
+            {/* Phone / tablet controls. Hidden when official YouTube iframe controls are enabled. */}
+            {!USE_OFFICIAL_YT_IFRAME && handheldPlayer && !activeCheckpoint && !showCelebration && !playerError && (
               <>
                 <button
                   type="button"
@@ -4040,8 +4052,8 @@ const Classroom = () => {
               </>
             )}
 
-            {/* One fullscreen control. It fullscreens the whole player, so a question can open on top without leaving fullscreen. */}
-            {!handheldPlayer && (
+            {/* One fullscreen control. Hidden when using official YouTube iframe fullscreen. */}
+            {!USE_OFFICIAL_YT_IFRAME && !handheldPlayer && (
             <button
               type="button"
               onMouseEnter={() => {
@@ -4143,7 +4155,7 @@ const Classroom = () => {
             )}
 
             {/* Quiz stays inside the fullscreen stage so it rotates with the video. Otherwise it covers the page. */}
-            {activeCheckpoint && (
+            {!PAUSE_DUOLINGO_FEATURE && activeCheckpoint && (
               createPortal(
                 <DuolingoCheckpointOverlay
                   checkpoint={activeCheckpoint}
@@ -4171,7 +4183,7 @@ const Classroom = () => {
             )}
 
             {/* Duolingo Lesson Victory Celebration Screen */}
-            {showCelebration && (
+            {!PAUSE_DUOLINGO_FEATURE && showCelebration && (
               createPortal(
                 <DuolingoCelebrationModal
                   isOpen={showCelebration}
@@ -4229,7 +4241,7 @@ const Classroom = () => {
                     transition={{ duration: 0.8, ease: 'easeOut' }}
                     className="h-2.5 bg-gradient-to-r from-orange-500 to-amber-400 rounded-full shadow-[0_0_8px_rgba(249,115,22,0.4)]"
                   />
-                  {checkpointsEnabled && (
+                  {!PAUSE_DUOLINGO_FEATURE && checkpointsEnabled && (
                     <TimelineCheckpointMarkers
                       checkpoints={checkpoints}
                       currentTime={(liveProgress / 100) * (videoDuration || 600)}
@@ -4251,6 +4263,7 @@ const Classroom = () => {
                   </span>
 
                   {/* Quizzes ON / OFF Toggle Button */}
+                  {!PAUSE_DUOLINGO_FEATURE && (
                   <button
                     type="button"
                     onClick={() => {
@@ -4275,6 +4288,7 @@ const Classroom = () => {
                     <span className={`w-1.5 h-1.5 rounded-full ${checkpointsEnabled ? 'bg-amber-500 animate-pulse' : 'bg-gray-400'}`} />
                     <span>{checkpointsEnabled ? 'Quizzes ON' : 'Quizzes OFF'}</span>
                   </button>
+                  )}
                 </div>
               </div>
 
