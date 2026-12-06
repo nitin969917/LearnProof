@@ -19,6 +19,17 @@ const EXAM_PLANS = {
         prices: { '1m': 9900, '3m': 19900, '1y': 39900 },
         mrp: { '1m': 19900, '3m': 39900, '1y': 79900 },
     },
+    CET_COMBO: {
+        key: 'CET_COMBO',
+        name: 'MHT-CET Complete (PCM + PCB)',
+        shortLabel: 'CET PCM + PCB',
+        description: 'Both MHT-CET PCM & MHT-CET PCB chapter sets, shift mocks, Mistake Vault & unlimited AI',
+        scopes: ['MHT_CET_PCM', 'MHT_CET_PCB'],
+        category: 'combo',
+        badge: 'CET COMBO',
+        prices: { '1m': 13900, '3m': 24900, '1y': 49900 },
+        mrp: { '1m': 29900, '3m': 59900, '1y': 119900 },
+    },
     NEET: {
         key: 'NEET',
         name: 'NEET (UG)',

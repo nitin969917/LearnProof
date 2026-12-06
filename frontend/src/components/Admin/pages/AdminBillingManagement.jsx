@@ -31,6 +31,7 @@ const API_BASE = `${import.meta.env.VITE_BACKEND_URL}/api/admin/billing`;
 const COURSE_LABELS = {
     MHT_CET_PCM: 'MHT-CET PCM',
     MHT_CET_PCB: 'MHT-CET PCB',
+    CET_COMBO: 'MHT-CET Complete (PCM + PCB)',
     NEET: 'NEET UG',
     JEE: 'JEE Main & Adv',
     PCM_COMBO: 'PCM Combo (CET + JEE)',
@@ -41,6 +42,7 @@ const COURSE_LABELS = {
 const STREAM_LABELS = {
     MHT_CET_PCM: 'MHT-CET PCM',
     MHT_CET_PCB: 'MHT-CET PCB',
+    CET_COMBO: 'MHT-CET Complete (PCM + PCB)',
     NEET: 'NEET UG',
     JEE: 'JEE',
 };
@@ -1223,6 +1225,7 @@ export default function AdminBillingManagement() {
                                         className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
                                     >
                                         <option value="ALL_EXAMS">All Exams Bundle</option>
+                                        <option value="CET_COMBO">MHT-CET Complete (PCM + PCB)</option>
                                         <option value="PCM_COMBO">PCM Combo (CET + JEE)</option>
                                         <option value="PCB_COMBO">PCB Combo (CET + NEET)</option>
                                         <option value="MHT_CET_PCM">MHT-CET PCM Only</option>

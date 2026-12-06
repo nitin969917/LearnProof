@@ -133,6 +133,9 @@ async function getUserEntitlementSummary(user) {
     for (const ent of entitlements) {
         if (ent.scopeCode === 'ALL_EXAMS') {
             for (const b of allBoards) unlockedSet.add(b);
+        } else if (ent.scopeCode === 'CET_COMBO') {
+            unlockedSet.add('MHT_CET_PCM');
+            unlockedSet.add('MHT_CET_PCB');
         } else if (ent.scopeCode === 'PCM_COMBO') {
             unlockedSet.add('MHT_CET_PCM');
             unlockedSet.add('JEE_MAIN');

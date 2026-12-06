@@ -23,6 +23,7 @@ const DURATION_LIST = [
 const SHORT_DESCRIPTIONS = {
     MHT_CET_PCM: 'All Physics, Chemistry & Maths PYQs + mocks',
     MHT_CET_PCB: 'All Physics, Chemistry & Biology PYQs + mocks',
+    CET_COMBO: 'Both MHT-CET PCM & PCB PYQs + shift mocks',
     NEET: 'All NEET Physics, Chemistry & Biology PYQs + mocks',
     JEE: 'JEE Main & Advanced PYQs + shift mocks',
     PCM_COMBO: 'MHT-CET PCM + JEE Main & Advanced together',
@@ -47,8 +48,12 @@ function defaultPlansForBoard(boardCode, allPlans = []) {
     const code = String(boardCode || 'MHT_CET_PCM').toUpperCase();
     const singleKey = (code === 'JEE_MAIN' || code === 'JEE_ADV') ? 'JEE' : code;
     const comboKey = (code === 'MHT_CET_PCB' || code === 'NEET') ? 'PCB_COMBO' : 'PCM_COMBO';
+    const isCet = code === 'MHT_CET_PCM' || code === 'MHT_CET_PCB';
     const byKey = new Map(allPlans.map((p) => [p.key, p]));
-    const picked = [byKey.get(singleKey), byKey.get(comboKey), byKey.get('ALL_EXAMS')].filter(Boolean);
+    const keys = isCet
+        ? [singleKey, 'CET_COMBO', comboKey, 'ALL_EXAMS']
+        : [singleKey, comboKey, 'ALL_EXAMS'];
+    const picked = keys.map((k) => byKey.get(k)).filter(Boolean);
     return picked.length ? picked : allPlans.slice(0, 3);
 }
 
