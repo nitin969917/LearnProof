@@ -513,13 +513,7 @@ const DashboardHome = () => {
                             </p>
                             <button
                                 onClick={() => {
-                                    const searchInput = document.querySelector('input[placeholder*="Search for courses"]');
-                                    if (searchInput) {
-                                        searchInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                                        searchInput.focus();
-                                    } else {
-                                        navigate('/dashboard');
-                                    }
+                                    window.dispatchEvent(new CustomEvent('learnproof:open-onboarding-stream'));
                                 }}
                                 className="inline-flex items-center justify-center gap-2.5 sm:gap-3 px-6 sm:px-7 py-3 sm:py-3.5 rounded-full bg-gradient-to-r from-[#FF5100] via-[#FF6315] to-[#FF7730] hover:from-[#E64900] hover:via-[#F55900] hover:to-[#FF6B1A] active:scale-95 text-white font-extrabold text-[14px] sm:text-[15px] shadow-[0_10px_25px_-5px_rgba(255,81,0,0.38)] hover:shadow-[0_14px_32px_-4px_rgba(255,81,0,0.48)] border border-white/20 transition-all duration-200 cursor-pointer group select-none"
                             >
