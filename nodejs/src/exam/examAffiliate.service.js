@@ -1,4 +1,5 @@
 const prisma = require('../lib/prisma');
+const { EXAM_PLANS, DURATION_OPTIONS } = require('./examBilling.plans');
 
 class AffiliateError extends Error {
     constructor(status, message, code) {
@@ -36,6 +37,7 @@ async function getAffiliateConfig() {
                 commissionPercent: 20,
                 minWithdrawalPaise: 10000,
                 holdHours: 24,
+                courseBonusPercent: 50,
             },
         }).catch(async () => prisma.examAffiliateConfig.findUnique({ where: { id: 1 } }));
     }
@@ -46,6 +48,7 @@ async function getAffiliateConfig() {
         commissionPercent: 20,
         minWithdrawalPaise: 10000,
         holdHours: 24,
+        courseBonusPercent: 50,
     };
 }
 
@@ -467,7 +470,25 @@ async function getMyAffiliateDashboard(user) {
             commissionPercent: rates.commissionPercent,
             minWithdrawalInr: toInr(cfg.minWithdrawalPaise),
             holdHours: cfg.holdHours,
+            courseBonusPercent: cfg.courseBonusPercent ?? 50,
         },
+        courseCreditValueInr: Math.round(balances.availableInr * (1 + (cfg.courseBonusPercent ?? 50) / 100)),
+        redeemPlans: Object.values(EXAM_PLANS).map((p) => {
+            const mult = 1 + (cfg.courseBonusPercent ?? 50) / 100;
+            return {
+                key: p.key,
+                name: p.name,
+                pricesInr: Object.fromEntries(
+                    Object.entries(p.prices).map(([dk, paise]) => [
+                        dk,
+                        {
+                            originalInr: toInr(paise),
+                            requiredWalletInr: Math.ceil(toInr(paise) / mult),
+                        },
+                    ])
+                ),
+            };
+        }),
         account: {
             id: account.id,
             code: account.code,
@@ -623,6 +644,113 @@ async function requestWithdrawal(user, body = {}) {
     };
 }
 
+/**
+ * Lets a student convert wallet cash balance into a Competitive Exam course pass with bonus buying power
+ * (e.g. +50% bonus: ₹100 wallet cash gives ₹150 course value — keeping cash inside the platform).
+ */
+async function redeemWalletForCourse(user, body = {}) {
+    const userId = userIdOf(user);
+    const cfg = await getAffiliateConfig();
+    const account = await ensureAffiliateAccount(userId);
+    if (!account.isActive || account.isBlocked) {
+        throw new AffiliateError(403, 'Your affiliate account is currently disabled.');
+    }
+
+    const plan = EXAM_PLANS[String(body.planKey || '').toUpperCase()];
+    if (!plan) throw new AffiliateError(400, 'Invalid exam course selected.');
+
+    const duration = DURATION_OPTIONS[String(body.durationKey || '3m').toLowerCase()];
+    if (!duration) throw new AffiliateError(400, 'Invalid duration selected.');
+
+    const bonusPct = Math.min(200, Math.max(0, Number(cfg.courseBonusPercent ?? 50)));
+    const multiplier = 1 + bonusPct / 100;
+    const originalPaise = plan.prices[duration.key];
+    const requiredWalletPaise = Math.ceil((originalPaise / multiplier) / 100) * 100; // whole INR rounded up
+
+    const result = await prisma.$transaction(async (tx) => {
+        const balances = await computeAffiliateBalances(account.id, tx);
+        if (balances.availablePaise < requiredWalletPaise) {
+            throw new AffiliateError(
+                400,
+                `Need ₹${toInr(requiredWalletPaise)} wallet balance (you have ₹${balances.availableInr} available).`
+            );
+        }
+
+        const now = new Date();
+        const payout = await tx.examAffiliatePayout.create({
+            data: {
+                affiliateId: account.id,
+                amountPaise: requiredWalletPaise,
+                payoutMethod: 'COURSE_CREDIT',
+                bankDetails: `Unlocked ${plan.name} (${duration.label}) via Wallet +${bonusPct}% Bonus`,
+                status: 'PAID',
+                transactionRef: 'COURSE_SWAP',
+                processedBy: 'SYSTEM_WALLET',
+                processedAt: now,
+            },
+        });
+
+        const order = await tx.examPaymentOrder.create({
+            data: {
+                userId,
+                planKey: plan.key,
+                planName: `${plan.name} (${duration.label})`,
+                scopeCodes: plan.scopes.join(','),
+                durationDays: duration.days,
+                baseAmountPaise: originalPaise,
+                discountPaise: originalPaise,
+                finalAmountPaise: 0,
+                status: 'COUPON_FREE',
+                platform: 'wallet',
+                notes: `Redeemed ₹${toInr(requiredWalletPaise)} wallet cash (+${bonusPct}% bonus)`,
+                paidAt: now,
+            },
+        });
+
+        for (const scopeCode of plan.scopes) {
+            const existing = await tx.examCourseEntitlement.findFirst({
+                where: { userId, scopeCode, isActive: true, expiresAt: { gt: now } },
+                orderBy: { expiresAt: 'desc' },
+            });
+            if (existing) {
+                const base = new Date(existing.expiresAt);
+                await tx.examCourseEntitlement.update({
+                    where: { id: existing.id },
+                    data: {
+                        expiresAt: new Date(base.getTime() + duration.days * 24 * 60 * 60 * 1000),
+                        planKey: plan.key,
+                        paymentOrderId: order.id,
+                    },
+                });
+            } else {
+                await tx.examCourseEntitlement.create({
+                    data: {
+                        userId,
+                        scopeCode,
+                        planKey: plan.key,
+                        source: 'WALLET_REDEEM',
+                        paymentOrderId: order.id,
+                        startsAt: now,
+                        expiresAt: new Date(now.getTime() + duration.days * 24 * 60 * 60 * 1000),
+                        isActive: true,
+                    },
+                });
+            }
+        }
+
+        return { payout, order };
+    });
+
+    const dashboard = await getMyAffiliateDashboard(user);
+    return {
+        redeemed: true,
+        walletSpentInr: toInr(requiredWalletPaise),
+        planName: `${plan.name} (${duration.label})`,
+        dashboard,
+        orderId: result.order.id,
+    };
+}
+
 /* ──────────────── ADMIN AFFILIATES & PAYOUTS ──────────────── */
 
 async function adminGetAffiliateOverview() {
@@ -653,6 +781,7 @@ async function adminGetAffiliateOverview() {
             commissionPercent: cfg.commissionPercent,
             minWithdrawalInr: toInr(cfg.minWithdrawalPaise),
             holdHours: cfg.holdHours,
+            courseBonusPercent: cfg.courseBonusPercent ?? 50,
         },
         stats: {
             totalPartners,
@@ -681,6 +810,9 @@ async function adminUpdateAffiliateConfig(adminUser, body = {}) {
     const holdHours = body.holdHours !== undefined
         ? Math.min(336, Math.max(0, Math.round(Number(body.holdHours))))
         : existing.holdHours;
+    const courseBonusPercent = body.courseBonusPercent !== undefined
+        ? Math.min(200, Math.max(0, Math.round(Number(body.courseBonusPercent))))
+        : (existing.courseBonusPercent ?? 50);
 
     const updated = await prisma.examAffiliateConfig.upsert({
         where: { id: 1 },
@@ -690,6 +822,7 @@ async function adminUpdateAffiliateConfig(adminUser, body = {}) {
             commissionPercent,
             minWithdrawalPaise,
             holdHours,
+            courseBonusPercent,
             updatedBy: adminUser?.email || adminUser?.name || 'Admin',
         },
         create: {
@@ -699,6 +832,7 @@ async function adminUpdateAffiliateConfig(adminUser, body = {}) {
             commissionPercent,
             minWithdrawalPaise,
             holdHours,
+            courseBonusPercent,
             updatedBy: adminUser?.email || adminUser?.name || 'Admin',
         },
     });
@@ -710,6 +844,7 @@ async function adminUpdateAffiliateConfig(adminUser, body = {}) {
             commissionPercent: updated.commissionPercent,
             minWithdrawalInr: toInr(updated.minWithdrawalPaise),
             holdHours: updated.holdHours,
+            courseBonusPercent: updated.courseBonusPercent,
         },
     };
 }
@@ -933,6 +1068,7 @@ module.exports = {
     getMyAffiliateDashboard,
     updatePayoutMethod,
     requestWithdrawal,
+    redeemWalletForCourse,
     adminGetAffiliateOverview,
     adminUpdateAffiliateConfig,
     adminListAffiliates,

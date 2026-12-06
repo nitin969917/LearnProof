@@ -1167,6 +1167,7 @@ model ExamAffiliateConfig {
   commissionPercent    Int      @default(20)
   minWithdrawalPaise   Int      @default(10000)
   holdHours            Int      @default(24)
+  courseBonusPercent   Int      @default(50)
   updatedBy            String?
   updatedAt            DateTime @updatedAt
 

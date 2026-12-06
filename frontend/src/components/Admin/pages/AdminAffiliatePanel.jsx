@@ -48,6 +48,7 @@ export default function AdminAffiliatePanel({ refreshSignal = 0 }) {
         commissionPercent: 20,
         minWithdrawalInr: 100,
         holdHours: 24,
+        courseBonusPercent: 50,
     });
     const [savingConfig, setSavingConfig] = useState(false);
 
@@ -328,7 +329,7 @@ export default function AdminAffiliatePanel({ refreshSignal = 0 }) {
                     </button>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
+                <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 items-end">
                     <div>
                         <label className="block text-[11px] font-bold text-slate-500 mb-1">Friend Discount (%)</label>
                         <input
@@ -369,6 +370,17 @@ export default function AdminAffiliatePanel({ refreshSignal = 0 }) {
                             max="336"
                             value={configForm.holdHours}
                             onChange={(e) => setConfigForm({ ...configForm, holdHours: Number(e.target.value) })}
+                            className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-bold text-slate-900 dark:text-white"
+                        />
+                    </div>
+                    <div>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-1">Pass Swap Bonus (%)</label>
+                        <input
+                            type="number"
+                            min="0"
+                            max="200"
+                            value={configForm.courseBonusPercent ?? 50}
+                            onChange={(e) => setConfigForm({ ...configForm, courseBonusPercent: Number(e.target.value) })}
                             className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-bold text-slate-900 dark:text-white"
                         />
                     </div>
@@ -472,21 +484,34 @@ export default function AdminAffiliatePanel({ refreshSignal = 0 }) {
                                                 <p className="text-[11px] text-slate-500">{p.affiliate?.user?.email}</p>
                                             </td>
                                             <td className="px-4 py-3">
-                                                <div className="flex items-center gap-1.5">
-                                                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
-                                                        {p.upiId || p.bankDetails}
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => copyText(p.upiId || p.bankDetails)}
-                                                        className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 cursor-pointer"
-                                                        title="Copy payment details"
-                                                    >
-                                                        <Copy size={12} />
-                                                    </button>
-                                                </div>
+                                                {p.payoutMethod === 'COURSE_CREDIT' ? (
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="inline-flex px-2 py-0.5 rounded bg-orange-50 dark:bg-orange-500/15 text-orange-600 dark:text-orange-400 text-[10px] font-extrabold uppercase">
+                                                            Pass Swap
+                                                        </span>
+                                                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                                            {p.bankDetails || 'Wallet → Exam Pass'}
+                                                        </span>
+                                                    </div>
+                                                ) : (
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                                            {p.upiId || p.bankDetails || '—'}
+                                                        </span>
+                                                        {(p.upiId || p.bankDetails) && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => copyText(p.upiId || p.bankDetails)}
+                                                                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 cursor-pointer"
+                                                                title="Copy payment details"
+                                                            >
+                                                                <Copy size={12} />
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                )}
                                                 <p className="text-[11px] text-slate-400">
-                                                    {p.payoutMethod} · {formatDate(p.createdAt)}
+                                                    {p.payoutMethod === 'COURSE_CREDIT' ? 'Course Pass Swap' : p.payoutMethod} · {formatDate(p.createdAt)}
                                                     {p.transactionRef ? ` · Ref: ${p.transactionRef}` : ''}
                                                 </p>
                                             </td>
@@ -591,13 +616,23 @@ export default function AdminAffiliatePanel({ refreshSignal = 0 }) {
                                                 <p className="text-[11px] text-slate-500">{pt.user?.email}</p>
                                             </td>
                                             <td className="px-4 py-3">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => copyText(pt.code)}
-                                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-orange-50 dark:bg-orange-500/10 text-orange-600 text-xs font-extrabold cursor-pointer"
-                                                >
-                                                    {pt.code} <Copy size={10} />
-                                                </button>
+                                                <div className="inline-flex items-center gap-1.5 flex-wrap">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => copyText(pt.code)}
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-orange-50 dark:bg-orange-500/10 text-orange-600 text-xs font-extrabold cursor-pointer"
+                                                    >
+                                                        {pt.code} <Copy size={10} />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => copyText(`https://learnproofai.com/exam?examRef=${pt.code}`)}
+                                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold cursor-pointer"
+                                                        title="Copy partner referral link"
+                                                    >
+                                                        <Copy size={10} /> Link
+                                                    </button>
+                                                </div>
                                                 <p className="text-[11px] text-slate-500 mt-0.5">
                                                     {pt.buyerDiscountPercent}% off · {pt.commissionPercent}% earn
                                                     {pt.customRateOverride ? ' (Custom)' : ''}
@@ -830,6 +865,33 @@ export default function AdminAffiliatePanel({ refreshSignal = 0 }) {
                             />
                             Use custom discount &amp; commission % (for creators / coaching partners)
                         </label>
+
+                        <div className="space-y-1.5">
+                            <p className="text-[11px] font-bold text-slate-500">Quick Creator Presets</p>
+                            <div className="flex flex-wrap gap-1.5">
+                                {[
+                                    { label: 'Micro-YouTuber 15%/25%', discount: 15, commission: 25 },
+                                    { label: 'Telegram Admin 15%/30%', discount: 15, commission: 30 },
+                                    { label: 'Coaching 20%/25%', discount: 20, commission: 25 },
+                                ].map((preset) => (
+                                    <button
+                                        key={preset.label}
+                                        type="button"
+                                        onClick={() =>
+                                            setPartnerForm({
+                                                ...partnerForm,
+                                                customRateOverride: true,
+                                                buyerDiscountPercent: preset.discount,
+                                                commissionPercent: preset.commission,
+                                            })
+                                        }
+                                        className="px-2.5 py-1 rounded-lg border border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/10 text-orange-700 dark:text-orange-300 text-[11px] font-bold cursor-pointer hover:bg-orange-100"
+                                    >
+                                        {preset.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
 
                         {partnerForm.customRateOverride && (
                             <div className="grid grid-cols-2 gap-3">

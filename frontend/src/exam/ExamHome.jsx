@@ -486,6 +486,66 @@ export default function ExamHome() {
         );
     }
 
+    function passAppliesToBoard(scopeCode, targetBoardCode) {
+        if (!targetBoardCode) return true;
+        if (scopeCode === targetBoardCode || scopeCode === 'ALL_EXAMS') return true;
+        if (scopeCode === 'CET_COMBO') return targetBoardCode === 'MHT_CET_PCM' || targetBoardCode === 'MHT_CET_PCB';
+        if (scopeCode === 'PCM_COMBO') return ['MHT_CET_PCM', 'JEE_MAIN', 'JEE_ADV'].includes(targetBoardCode);
+        if (scopeCode === 'PCB_COMBO') return ['MHT_CET_PCB', 'NEET'].includes(targetBoardCode);
+        return false;
+    }
+
+    function renderExpiringPassBanner(targetBoardCode = null) {
+        const expiring = (billingStatus?.expiringSoonPasses || [])
+            .filter((p) => passAppliesToBoard(p.scopeCode, targetBoardCode))
+            .sort((a, b) => (a.daysLeft ?? 99) - (b.daysLeft ?? 99));
+        if (expiring.length === 0) return null;
+
+        const soonest = expiring[0];
+        const planLabel = billingStatus?.plans?.find((pl) => pl.key === soonest.planKey)?.label || soonest.scopeCode;
+        const expiryLabel = soonest.daysLeft <= 0
+            ? 'expires today'
+            : soonest.daysLeft === 1
+                ? 'expires in 1 day'
+                : `expires in ${soonest.daysLeft} days`;
+        const fallbackBoard =
+            soonest.scopeCode === 'PCB_COMBO' ? 'MHT_CET_PCB'
+                : soonest.scopeCode === 'JEE' ? 'JEE_MAIN'
+                    : ['MHT_CET_PCM', 'MHT_CET_PCB', 'JEE_MAIN', 'JEE_ADV', 'NEET'].includes(soonest.scopeCode) ? soonest.scopeCode
+                        : 'MHT_CET_PCM';
+
+        return (
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/70">
+                <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                        <Clock size={15} />
+                    </div>
+                    <div className="min-w-0">
+                        <p className="text-xs sm:text-sm font-black text-amber-950 dark:text-amber-100 truncate">
+                            Your {planLabel} pass {expiryLabel}
+                        </p>
+                        <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                            Extend with a 3-Month Exam Season Pass to keep full access without interruption.
+                        </p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={() => setPaywallState({
+                        open: true,
+                        boardCode: targetBoardCode || fallbackBoard,
+                        defaultDurationKey: '3m',
+                        reason: `Extend your ${planLabel} access before it expires.`,
+                    })}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-black shadow-xs transition-colors cursor-pointer shrink-0"
+                >
+                    <Crown size={13} />
+                    <span>Extend Pass</span>
+                </button>
+            </div>
+        );
+    }
+
     return (
         <div
             onTouchStart={isHubView || isHubHistory ? undefined : handleSwipeStart}
@@ -611,6 +671,8 @@ export default function ExamHome() {
                         </div>
                     </div>
 
+                    {renderExpiringPassBanner()}
+
                     {/* Section 1: State CET (2 Balanced Columns) */}
                     {cetBoards.length > 0 && (
                         <section className="space-y-2.5">
@@ -687,6 +749,7 @@ export default function ExamHome() {
                             )}
                         </div>
                     </div>
+                    {renderExpiringPassBanner(board?.code)}
                     {/* Mode Navigation Tabs (Chapters | Mock Papers | History) */}
                     <div className="grid grid-cols-3 sm:flex sm:items-center sm:gap-6 border-b border-gray-200/80 dark:border-gray-800">
                         <button
@@ -1126,6 +1189,7 @@ export default function ExamHome() {
             <ExamPaywallModal
                 isOpen={paywallState.open}
                 boardCode={paywallState.boardCode}
+                defaultDurationKey={paywallState.defaultDurationKey || '1m'}
                 reasonMessage={paywallState.reason}
                 billingStatus={billingStatus}
                 onUnlocked={(newStatus) => {
@@ -1137,6 +1201,9 @@ export default function ExamHome() {
 
             <ExamAffiliateModal
                 isOpen={affiliateOpen}
+                onCourseUnlocked={() => {
+                    examApi.billingStatus(true).then(setBillingStatus).catch(() => {});
+                }}
                 onClose={() => setAffiliateOpen(false)}
             />
         </div>

@@ -183,6 +183,11 @@ export const examApi = {
         socialApi.post('/exam/affiliate/payout-method', body).then((res) => res.data),
     requestWithdrawal: (body) =>
         socialApi.post('/exam/affiliate/withdraw', body).then((res) => res.data),
+    redeemWalletForCourse: (body) =>
+        socialApi.post('/exam/affiliate/redeem-course', body).then((res) => {
+            apiCache.invalidate('exam:billing:');
+            return res.data;
+        }),
 };
 
 export function clearAttemptSessionCache(attemptIds) {

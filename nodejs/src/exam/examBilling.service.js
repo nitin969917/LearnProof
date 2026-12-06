@@ -153,17 +153,31 @@ async function getUserEntitlementSummary(user) {
     }
 
     const unlockedBoards = allBoards.filter((b) => unlockedSet.has(b));
-    return {
-        isAdmin: false,
-        hasGlobalPro: false,
-        unlockedBoards,
-        activePasses: entitlements.map((e) => ({
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+    const activePasses = entitlements.map((e) => {
+        const msLeft = new Date(e.expiresAt).getTime() - now.getTime();
+        const daysLeft = Math.max(0, Math.ceil(msLeft / (1000 * 60 * 60 * 24)));
+        return {
             id: e.id,
             scopeCode: e.scopeCode,
             planKey: e.planKey,
             source: e.source,
             expiresAt: e.expiresAt,
-        })),
+            daysLeft,
+            isExpiringSoon: msLeft > 0 && msLeft <= sevenDaysMs,
+        };
+    });
+    const hasPriorPaidOrder = (await prisma.examPaymentOrder.count({
+        where: { userId, status: 'PAID', finalAmountPaise: { gt: 0 } },
+    })) > 0;
+
+    return {
+        isAdmin: false,
+        hasGlobalPro: false,
+        unlockedBoards,
+        activePasses,
+        expiringSoonPasses: activePasses.filter((p) => p.isExpiringSoon),
+        hasPriorPaidOrder,
         isFreeTier: unlockedBoards.length === 0,
         limits: FREE_LIMITS,
         plans: Object.values(EXAM_PLANS),

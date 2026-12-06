@@ -61,6 +61,7 @@ export default function ExamPaywallModal({
     isOpen,
     boardCode = 'MHT_CET_PCM',
     reasonMessage = '',
+    defaultDurationKey = '1m',
     billingStatus,
     onUnlocked,
     onClose,
@@ -81,7 +82,7 @@ export default function ExamPaywallModal({
     }, [boardCode, visiblePlans]);
 
     const [selectedPlanKey, setSelectedPlanKey] = useState(defaultPlanKey);
-    const [durationKey, setDurationKey] = useState('1m');
+    const [durationKey, setDurationKey] = useState(defaultDurationKey || '1m');
     const [showCouponBox, setShowCouponBox] = useState(false);
     const [couponInput, setCouponInput] = useState('');
     const [appliedCoupon, setAppliedCoupon] = useState('');
@@ -95,11 +96,11 @@ export default function ExamPaywallModal({
     useEffect(() => {
         if (!isOpen) return;
         setSelectedPlanKey(defaultPlanKey);
-        setDurationKey('1m');
+        setDurationKey(defaultDurationKey || '1m');
         setCouponError('');
         setPendingLinkOrder(null);
         setShowCouponBox(Boolean(appliedCoupon));
-    }, [isOpen, defaultPlanKey, appliedCoupon]);
+    }, [isOpen, defaultPlanKey, defaultDurationKey, appliedCoupon]);
 
     useEffect(() => {
         if (!isOpen || !selectedPlanKey) return;

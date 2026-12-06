@@ -11,6 +11,7 @@ import {
     Landmark,
     Share2,
     Smartphone,
+    Sparkles,
     Users,
     Wallet,
     X,
@@ -24,16 +25,18 @@ const formatDate = (iso) => {
     return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 
-export default function ExamAffiliateModal({ isOpen, onClose }) {
+export default function ExamAffiliateModal({ isOpen, onCourseUnlocked, onClose }) {
     const [loading, setLoading] = useState(true);
     const [data, setData] = useState(null);
     const [tab, setTab] = useState('earn'); // earn | wallet | history
-    const [payoutMethod, setPayoutMethod] = useState('UPI');
+    const [payoutMethod, setPayoutMethod] = useState('UPI'); // UPI | BANK | COURSE_CREDIT
     const [upiId, setUpiId] = useState('');
     const [bankAccountName, setBankAccountName] = useState('');
     const [bankAccountNumber, setBankAccountNumber] = useState('');
     const [bankIfsc, setBankIfsc] = useState('');
     const [withdrawAmount, setWithdrawAmount] = useState('');
+    const [redeemPlanKey, setRedeemPlanKey] = useState('MHT_CET_PCM');
+    const [redeemDurationKey, setRedeemDurationKey] = useState('3m');
     const [submitting, setSubmitting] = useState(false);
 
     const loadDashboard = async () => {
@@ -127,6 +130,31 @@ export default function ExamAffiliateModal({ isOpen, onClose }) {
             setSubmitting(false);
         }
     };
+
+    const handleRedeemCourse = async () => {
+        setSubmitting(true);
+        try {
+            const res = await examApi.redeemWalletForCourse({
+                planKey: redeemPlanKey,
+                durationKey: redeemDurationKey,
+            });
+            toast.success(`${res?.planName || 'Course'} unlocked using ₹${res?.walletSpentInr} wallet!`);
+            if (res?.dashboard) {
+                setData(res.dashboard);
+                setWithdrawAmount(String(res.dashboard?.stats?.availableInr || ''));
+            }
+            onCourseUnlocked?.();
+            onClose?.();
+        } catch (err) {
+            toast.error(examError(err));
+        } finally {
+            setSubmitting(false);
+        }
+    };
+
+    const redeemPlans = data?.redeemPlans || [];
+    const selectedRedeemPlan = redeemPlans.find((p) => p.key === redeemPlanKey) || redeemPlans[0];
+    const selectedRedeemQuote = selectedRedeemPlan?.pricesInr?.[redeemDurationKey];
 
     const modal = (
         <div
@@ -282,12 +310,12 @@ export default function ExamAffiliateModal({ isOpen, onClose }) {
                                 </span>
                             </div>
 
-                            {/* Simple 3-step explanation */}
+                            {/* Fast Payout Tip + 3-step explanation */}
                             <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-3.5 space-y-2 text-xs text-gray-600 dark:text-gray-300">
-                                <p className="font-bold text-gray-900 dark:text-white">How it works</p>
+                                <p className="font-bold text-gray-900 dark:text-white">How to hit ₹{minWithdraw} fastest</p>
                                 <p>1. Share your link or code in college WhatsApp groups &amp; with friends.</p>
-                                <p>2. Friend gets <strong>{config.buyerDiscountPercent}% OFF</strong> on their first Competitive Exam pass purchase.</p>
-                                <p>3. You earn <strong>{config.commissionPercent}% cash</strong> automatically. Once you reach ₹{minWithdraw}, withdraw straight to your UPI or Bank Account.</p>
+                                <p>2. Friend gets <strong>{config.buyerDiscountPercent}% OFF</strong> on their first pass purchase.</p>
+                                <p>3. <strong>2 friends on Combos</strong> (₹42–₹59 each) or <strong>3 friends on 3-Month</strong> (₹34 each) unlocks instant UPI payout — or unlock your own pass with <strong>+{config.courseBonusPercent ?? 50}% bonus</strong>!</p>
                             </div>
                         </>
                     )}
@@ -310,32 +338,96 @@ export default function ExamAffiliateModal({ isOpen, onClose }) {
                             </div>
 
                             {/* Method Toggle */}
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-3 gap-2">
                                 <button
                                     type="button"
                                     onClick={() => setPayoutMethod('UPI')}
-                                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                                    className={`py-2 px-2 rounded-xl border text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
                                         payoutMethod === 'UPI'
                                             ? 'border-orange-500 bg-orange-50 dark:bg-orange-950/30 text-orange-600 dark:text-orange-400'
                                             : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'
                                     }`}
                                 >
-                                    <Smartphone size={14} /> UPI (GPay / PhonePe)
+                                    <Smartphone size={13} /> UPI Cash
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setPayoutMethod('BANK')}
-                                    className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                                    className={`py-2 px-2 rounded-xl border text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
                                         payoutMethod === 'BANK'
                                             ? 'border-orange-500 bg-orange-50 dark:bg-orange-950/30 text-orange-600 dark:text-orange-400'
                                             : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'
                                     }`}
                                 >
-                                    <Landmark size={14} /> Bank Transfer
+                                    <Landmark size={13} /> Bank
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setPayoutMethod('COURSE_CREDIT')}
+                                    className={`py-2 px-2 rounded-xl border text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 cursor-pointer ${
+                                        payoutMethod === 'COURSE_CREDIT'
+                                            ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
+                                            : 'border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300'
+                                    }`}
+                                >
+                                    <Sparkles size={13} /> Pass (+{config.courseBonusPercent ?? 50}%)
                                 </button>
                             </div>
 
-                            {payoutMethod === 'UPI' ? (
+                            {payoutMethod === 'COURSE_CREDIT' ? (
+                                <div className="space-y-3 p-3.5 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/50">
+                                    <p className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
+                                        Your ₹{stats.availableInr || 0} wallet = ₹{data?.courseCreditValueInr || 0} Pass Value (+{config.courseBonusPercent ?? 50}% bonus!)
+                                    </p>
+
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                        <div>
+                                            <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">
+                                                Choose Course
+                                            </label>
+                                            <select
+                                                value={redeemPlanKey}
+                                                onChange={(e) => setRedeemPlanKey(e.target.value)}
+                                                className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-semibold text-gray-900 dark:text-white"
+                                            >
+                                                {redeemPlans.map((p) => (
+                                                    <option key={p.key} value={p.key}>{p.name}</option>
+                                                ))}
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">
+                                                Duration
+                                            </label>
+                                            <select
+                                                value={redeemDurationKey}
+                                                onChange={(e) => setRedeemDurationKey(e.target.value)}
+                                                className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs font-semibold text-gray-900 dark:text-white"
+                                            >
+                                                <option value="1m">1 Month</option>
+                                                <option value="3m">3 Months</option>
+                                                <option value="1y">1 Year</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    {selectedRedeemQuote && (
+                                        <div className="flex items-center justify-between text-xs pt-1">
+                                            <span className="text-gray-600 dark:text-gray-300">
+                                                Price ₹{selectedRedeemQuote.originalInr} → Needs <strong>₹{selectedRedeemQuote.requiredWalletInr}</strong> wallet
+                                            </span>
+                                            <button
+                                                type="button"
+                                                disabled={submitting || (stats.availableInr || 0) < selectedRedeemQuote.requiredWalletInr}
+                                                onClick={handleRedeemCourse}
+                                                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                                            >
+                                                {submitting ? 'Unlocking...' : 'Unlock Pass'}
+                                            </button>
+                                        </div>
+                                    )}
+                                </div>
+                            ) : payoutMethod === 'UPI' ? (
                                 <div>
                                     <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">
                                         Your UPI ID *
@@ -395,36 +487,40 @@ export default function ExamAffiliateModal({ isOpen, onClose }) {
                                 </div>
                             )}
 
-                            <div>
-                                <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">
-                                    Amount to Withdraw (₹)
-                                </label>
-                                <input
-                                    type="number"
-                                    min={minWithdraw}
-                                    max={Math.max(minWithdraw, stats.availableInr || 0)}
-                                    value={withdrawAmount}
-                                    onChange={(e) => setWithdrawAmount(e.target.value)}
-                                    placeholder={`Min ₹${minWithdraw}`}
-                                    className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white"
-                                />
-                            </div>
+                            {payoutMethod !== 'COURSE_CREDIT' && (
+                                <>
+                                    <div>
+                                        <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">
+                                            Amount to Withdraw (₹)
+                                        </label>
+                                        <input
+                                            type="number"
+                                            min={minWithdraw}
+                                            max={Math.max(minWithdraw, stats.availableInr || 0)}
+                                            value={withdrawAmount}
+                                            onChange={(e) => setWithdrawAmount(e.target.value)}
+                                            placeholder={`Min ₹${minWithdraw}`}
+                                            className="w-full px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm font-bold text-gray-900 dark:text-white"
+                                        />
+                                    </div>
 
-                            {!canWithdraw ? (
-                                <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
-                                    Earn at least ₹{minWithdraw} in available balance to withdraw (need ₹{Math.max(0, minWithdraw - (stats.availableInr || 0))} more).
-                                </p>
-                            ) : null}
+                                    {!canWithdraw ? (
+                                        <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
+                                            Earn at least ₹{minWithdraw} in available balance to withdraw (need ₹{Math.max(0, minWithdraw - (stats.availableInr || 0))} more), or convert to a Pass above!
+                                        </p>
+                                    ) : null}
 
-                            <div className="flex justify-end">
-                                <button
-                                    type="submit"
-                                    disabled={!canWithdraw || submitting}
-                                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-50"
-                                >
-                                    {submitting ? 'Submitting...' : `Withdraw ₹${withdrawAmount || stats.availableInr || 0}`}
-                                </button>
-                            </div>
+                                    <div className="flex justify-end">
+                                        <button
+                                            type="submit"
+                                            disabled={!canWithdraw || submitting}
+                                            className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold cursor-pointer disabled:opacity-50"
+                                        >
+                                            {submitting ? 'Submitting...' : `Withdraw ₹${withdrawAmount || stats.availableInr || 0}`}
+                                        </button>
+                                    </div>
+                                </>
+                            )}
                         </form>
                     )}
 

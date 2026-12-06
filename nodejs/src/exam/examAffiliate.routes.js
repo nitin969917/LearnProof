@@ -30,5 +30,6 @@ router.post('/attribute', wrap(async (req) => affiliate.attributeUserToAffiliate
 router.get('/dashboard', wrap(async (req) => affiliate.getMyAffiliateDashboard(req.user)));
 router.post('/payout-method', wrap(async (req) => affiliate.updatePayoutMethod(req.user, req.body || {})));
 router.post('/withdraw', wrap(async (req) => affiliate.requestWithdrawal(req.user, req.body || {})));
+router.post('/redeem-course', wrap(async (req) => affiliate.redeemWalletForCourse(req.user, req.body || {})));
 
 module.exports = router;
