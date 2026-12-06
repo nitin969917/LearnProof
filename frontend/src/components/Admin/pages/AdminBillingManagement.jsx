@@ -8,41 +8,36 @@ import {
     Copy,
     CreditCard,
     Crown,
-    ExternalLink,
     Gift,
     IndianRupee,
-    KeyRound,
     Plus,
     RefreshCw,
     Search,
-    ShieldAlert,
-    ShieldCheck,
-    Sparkles,
     Tag,
     ToggleLeft,
     ToggleRight,
     Trash2,
-    UserCheck,
     Users,
     X,
     XCircle,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useModal } from '../../../context/ModalContext';
+import ProCrownIcon from '../../Common/ProCrownIcon.jsx';
 
 const API_BASE = `${import.meta.env.VITE_BACKEND_URL}/api/admin/billing`;
 
-const PLAN_LABELS = {
+const COURSE_LABELS = {
     MHT_CET_PCM: 'MHT-CET PCM',
     MHT_CET_PCB: 'MHT-CET PCB',
     NEET: 'NEET UG',
     JEE: 'JEE Main & Adv',
-    PCM_COMBO: 'PCM Combo',
-    PCB_COMBO: 'PCB Combo',
-    ALL_EXAMS: 'All-Exams Mega Pass',
+    PCM_COMBO: 'PCM Combo (CET + JEE)',
+    PCB_COMBO: 'PCB Combo (CET + NEET)',
+    ALL_EXAMS: 'All Exams Bundle',
 };
 
-const SCOPE_LABELS = {
+const STREAM_LABELS = {
     MHT_CET_PCM: 'MHT-CET PCM',
     MHT_CET_PCB: 'MHT-CET PCB',
     NEET: 'NEET UG',
@@ -51,22 +46,23 @@ const SCOPE_LABELS = {
 
 const formatInr = (val) => `₹${Number(val || 0).toLocaleString('en-IN')}`;
 const formatDate = (iso) => {
-    if (!iso) return 'Lifetime / No expiry';
+    if (!iso) return 'Lifetime';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return '—';
     return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 };
-const formatDateTime = (iso) => {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '—';
-    return d.toLocaleString('en-IN', {
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-    });
+
+const SOURCE_LABELS = {
+    RAZORPAY: 'Online Payment',
+    COUPON_FREE: 'Free Coupon',
+    ADMIN_GRANT: 'Direct Grant',
+};
+
+const ORDER_STATUS_LABELS = {
+    PAID: 'Paid',
+    ADMIN_GRANT: 'Direct Grant',
+    CREATED: 'Pending',
+    FAILED: 'Failed',
 };
 
 export default function AdminBillingManagement() {
@@ -77,11 +73,10 @@ export default function AdminBillingManagement() {
         [token]
     );
 
-    const [activeTab, setActiveTab] = useState('users'); // users | coupons | orders | setup
+    const [activeTab, setActiveTab] = useState('users'); // users | coupons | orders
     const [overview, setOverview] = useState(null);
-    const [loadingOverview, setLoadingOverview] = useState(true);
 
-    // Paid Users state
+    // Paid Students state
     const [userSearch, setUserSearch] = useState('');
     const [userFilter, setUserFilter] = useState('active');
     const [scopeFilter, setScopeFilter] = useState('');
@@ -118,20 +113,17 @@ export default function AdminBillingManagement() {
     });
     const [creatingCoupon, setCreatingCoupon] = useState(false);
 
-    // Orders state
+    // Payments state
     const [ordersData, setOrdersData] = useState({ orders: [], page: 1, totalPages: 1, total: 0 });
     const [orderFilter, setOrderFilter] = useState({ status: 'ALL', search: '', page: 1 });
     const [loadingOrders, setLoadingOrders] = useState(false);
 
     const loadOverview = useCallback(async () => {
-        setLoadingOverview(true);
         try {
             const res = await axios.get(`${API_BASE}/overview`, authHeaders);
             setOverview(res.data);
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load billing overview');
-        } finally {
-            setLoadingOverview(false);
+            toast.error(err.response?.data?.message || 'Failed to load summary');
         }
     }, [authHeaders]);
 
@@ -146,7 +138,7 @@ export default function AdminBillingManagement() {
             const res = await axios.get(`${API_BASE}/paid-users?${params.toString()}`, authHeaders);
             setPaidData(res.data || { entitlements: [], globalPros: [] });
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load paid users');
+            toast.error(err.response?.data?.message || 'Failed to load paid students');
         } finally {
             setLoadingUsers(false);
         }
@@ -176,7 +168,7 @@ export default function AdminBillingManagement() {
             const res = await axios.get(`${API_BASE}/orders?${params.toString()}`, authHeaders);
             setOrdersData(res.data || { orders: [], page: 1, totalPages: 1, total: 0 });
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to load orders');
+            toast.error(err.response?.data?.message || 'Failed to load payments');
         } finally {
             setLoadingOrders(false);
         }
@@ -204,7 +196,6 @@ export default function AdminBillingManagement() {
         return () => clearTimeout(timer);
     }, [token, activeTab, loadOrders]);
 
-    // Student search inside Promote Modal
     useEffect(() => {
         if (!promoteOpen || !token) return;
         const q = promoteSearch.trim();
@@ -233,7 +224,7 @@ export default function AdminBillingManagement() {
         e.preventDefault();
         const email = selectedStudent?.email || promoteForm.email.trim();
         if (!selectedStudent?.id && !email) {
-            toast.error('Select a student or enter their email address.');
+            toast.error('Please pick a student or enter their email.');
             return;
         }
         setPromoting(true);
@@ -248,7 +239,7 @@ export default function AdminBillingManagement() {
             };
             const res = await axios.post(`${API_BASE}/promote`, payload, authHeaders);
             toast.success(
-                `Unlocked ${PLAN_LABELS[promoteForm.planKey] || promoteForm.planKey} for ${res.data?.student?.name || email}`
+                `${COURSE_LABELS[promoteForm.planKey] || 'Course'} unlocked for ${res.data?.student?.name || email}`
             );
             setPromoteOpen(false);
             setSelectedStudent(null);
@@ -264,7 +255,7 @@ export default function AdminBillingManagement() {
             loadOverview();
             loadPaidUsers();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Could not promote student');
+            toast.error(err.response?.data?.message || 'Could not update student');
         } finally {
             setPromoting(false);
         }
@@ -273,28 +264,28 @@ export default function AdminBillingManagement() {
     const handleExtendEntitlement = async (entitlementId, days = 30) => {
         try {
             await axios.post(`${API_BASE}/entitlements/${entitlementId}/extend`, { days }, authHeaders);
-            toast.success(`Extended pass by +${days} days`);
+            toast.success(`Added +${days} days`);
             loadPaidUsers();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to extend pass');
+            toast.error(err.response?.data?.message || 'Could not extend access');
         }
     };
 
     const handleRevokeEntitlement = async (ent) => {
         const ok = await confirm({
-            title: 'Revoke Course Access?',
-            message: `This will immediately deactivate ${ent.user?.name || ent.user?.email}'s access to ${SCOPE_LABELS[ent.scopeCode] || ent.scopeCode}.`,
-            confirmText: 'Revoke Pass',
+            title: 'Remove Course Access?',
+            message: `Remove ${STREAM_LABELS[ent.scopeCode] || ent.scopeCode} access for ${ent.user?.name || ent.user?.email}?`,
+            confirmText: 'Remove Access',
             variant: 'danger',
         });
         if (!ok) return;
         try {
             await axios.post(`${API_BASE}/entitlements/${ent.id}/revoke`, {}, authHeaders);
-            toast.success('Pass revoked');
+            toast.success('Access removed');
             loadOverview();
             loadPaidUsers();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to revoke pass');
+            toast.error(err.response?.data?.message || 'Could not remove access');
         }
     };
 
@@ -319,7 +310,7 @@ export default function AdminBillingManagement() {
                 },
                 authHeaders
             );
-            toast.success(`Coupon ${couponForm.code.trim().toUpperCase()} created!`);
+            toast.success(`Coupon ${couponForm.code.trim().toUpperCase()} created`);
             setCouponForm({
                 code: '',
                 description: '',
@@ -345,15 +336,15 @@ export default function AdminBillingManagement() {
             loadOverview();
             loadCoupons();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to toggle coupon');
+            toast.error(err.response?.data?.message || 'Could not update coupon');
         }
     };
 
     const handleDeleteCoupon = async (coupon) => {
         const ok = await confirm({
-            title: `Delete coupon ${coupon.code}?`,
-            message: 'Students will no longer be able to apply this discount code.',
-            confirmText: 'Delete Coupon',
+            title: `Delete ${coupon.code}?`,
+            message: 'Students will no longer be able to use this promo code.',
+            confirmText: 'Delete',
             variant: 'danger',
         });
         if (!ok) return;
@@ -363,295 +354,248 @@ export default function AdminBillingManagement() {
             loadOverview();
             loadCoupons();
         } catch (err) {
-            toast.error(err.response?.data?.message || 'Failed to delete coupon');
+            toast.error(err.response?.data?.message || 'Could not delete coupon');
         }
     };
 
-    const copyText = (txt, label = 'Copied') => {
+    const copyText = (txt) => {
         navigator.clipboard?.writeText(txt);
-        toast.success(label);
+        toast.success(`Copied ${txt}`);
     };
 
     const stats = overview?.stats || {};
     const plans = overview?.plans || [];
 
     return (
-        <div className="space-y-6 pb-16">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <div>
-                    <div className="flex items-center gap-2.5">
-                        <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-500">
-                            <Crown size={20} />
-                        </div>
-                        <div>
-                            <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
-                                Paid Users, Grants & Coupons
-                            </h1>
-                            <p className="text-sm text-gray-500 dark:text-gray-400">
-                                Manage course passes, Razorpay orders, friend/direct Pro promotions & promo codes across Web, iOS & Android
-                            </p>
-                        </div>
+        <div className="space-y-5 pb-12">
+            {/* Simple Summary Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between">
+                    <div>
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Revenue</p>
+                        <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
+                            {formatInr(stats.totalRevenueInr)}
+                        </p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">{stats.paidOrderCount || 0} paid orders</p>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                        <IndianRupee size={18} />
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2.5">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            loadOverview();
-                            if (activeTab === 'users') loadPaidUsers();
-                            if (activeTab === 'coupons') loadCoupons();
-                            if (activeTab === 'orders') loadOrders();
-                        }}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700 transition-colors"
-                    >
-                        <RefreshCw size={14} /> Refresh
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => setPromoteOpen(true)}
-                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-amber-500/20 hover:opacity-95 transition-opacity"
-                    >
-                        <Gift size={16} /> Promote Student / Friend
-                    </button>
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between">
+                    <div>
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Active Course Passes</p>
+                        <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
+                            {stats.activePassesCount || 0}
+                        </p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">Paid & direct grants</p>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-orange-50 dark:bg-orange-500/10 text-orange-500 flex items-center justify-center">
+                        <Crown size={18} />
+                    </div>
+                </div>
+
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between">
+                    <div>
+                        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Active Coupons</p>
+                        <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
+                            {stats.activeCouponsCount || 0}
+                        </p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">Promo codes live</p>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-500 flex items-center justify-center">
+                        <Tag size={18} />
+                    </div>
                 </div>
             </div>
 
-            {/* Razorpay Status Banner */}
-            {!loadingOverview && (
-                <div
-                    className={`rounded-2xl border px-4 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
-                        stats.razorpayConfigured
-                            ? 'bg-emerald-500/5 border-emerald-500/25'
-                            : 'bg-amber-500/5 border-amber-500/30'
-                    }`}
-                >
-                    <div className="flex items-start sm:items-center gap-3">
-                        {stats.razorpayConfigured ? (
-                            <ShieldCheck size={20} className="text-emerald-500 shrink-0 mt-0.5 sm:mt-0" />
-                        ) : (
-                            <ShieldAlert size={20} className="text-amber-500 shrink-0 mt-0.5 sm:mt-0" />
-                        )}
-                        <div className="text-xs sm:text-sm">
-                            {stats.razorpayConfigured ? (
-                                <p className="text-gray-800 dark:text-gray-100 font-medium">
-                                    <span className="font-bold text-emerald-600 dark:text-emerald-400">Razorpay Live Ready</span>
-                                    {' · '}Key <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">{stats.razorpayKeyPrefix}</code>
-                                    {stats.webhookConfigured
-                                        ? ' · Webhook signature secret active'
-                                        : ' · Webhook falling back to key secret (set RAZORPAY_WEBHOOK_SECRET recommended)'}
-                                </p>
-                            ) : (
-                                <p className="text-gray-800 dark:text-gray-100">
-                                    <span className="font-bold text-amber-600 dark:text-amber-400">Razorpay API keys not set in backend .env yet.</span>{' '}
-                                    Direct Admin Grants & 100% Free Coupons already work immediately. Add <code className="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">RAZORPAY_KEY_ID</code> & <code className="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">RAZORPAY_KEY_SECRET</code> to enable paid UPI/card checkout.
-                                </p>
-                            )}
-                        </div>
+            {/* Main Panel matching AdminUsersList */}
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
+                {/* Header */}
+                <div className="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-50/50 dark:bg-slate-800/10">
+                    <div>
+                        <h2 className="text-xl font-bold text-slate-800 dark:text-white">
+                            Paid Users & Coupons
+                        </h2>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                            Manage student course passes, give free access to friends, and create promo codes
+                        </p>
                     </div>
-                    <button
-                        type="button"
-                        onClick={() => setActiveTab('setup')}
-                        className="self-start sm:self-auto shrink-0 text-xs font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-1"
-                    >
-                        <KeyRound size={13} /> Gateway Setup Guide
-                    </button>
-                </div>
-            )}
 
-            {/* KPI Strip */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 p-4">
-                    <div className="flex items-center justify-between text-xs font-semibold text-gray-500 dark:text-gray-400">
-                        <span>Total Revenue</span>
-                        <IndianRupee size={15} className="text-emerald-500" />
-                    </div>
-                    <p className="mt-2 text-2xl font-black text-gray-900 dark:text-white">
-                        {formatInr(stats.totalRevenueInr)}
-                    </p>
-                    <p className="mt-1 text-[11px] text-gray-500">{stats.paidOrderCount || 0} completed Razorpay orders</p>
-                </div>
-
-                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 p-4">
-                    <div className="flex items-center justify-between text-xs font-semibold text-gray-500 dark:text-gray-400">
-                        <span>Active Course Passes</span>
-                        <UserCheck size={15} className="text-blue-500" />
-                    </div>
-                    <p className="mt-2 text-2xl font-black text-gray-900 dark:text-white">
-                        {stats.activePassesCount || 0}
-                    </p>
-                    <p className="mt-1 text-[11px] text-gray-500">Live unlocked stream entitlements</p>
-                </div>
-
-                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 p-4">
-                    <div className="flex items-center justify-between text-xs font-semibold text-gray-500 dark:text-gray-400">
-                        <span>Active Coupons</span>
-                        <Tag size={15} className="text-amber-500" />
-                    </div>
-                    <p className="mt-2 text-2xl font-black text-gray-900 dark:text-white">
-                        {stats.activeCouponsCount || 0}
-                    </p>
-                    <p className="mt-1 text-[11px] text-gray-500">Ready for student checkout</p>
-                </div>
-
-                <div className="rounded-2xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 p-4">
-                    <div className="flex items-center justify-between text-xs font-semibold text-gray-500 dark:text-gray-400">
-                        <span>Free Tier Policy</span>
-                        <Sparkles size={15} className="text-purple-500" />
-                    </div>
-                    <p className="mt-2 text-lg font-extrabold text-gray-900 dark:text-white">
-                        Set 1 + 2 Mocks + AI
-                    </p>
-                    <p className="mt-1 text-[11px] text-gray-500">45 free AI doubts/day (GCP credits)</p>
-                </div>
-            </div>
-
-            {/* Tabs */}
-            <div className="flex flex-wrap gap-2 border-b border-gray-200 dark:border-slate-800 pb-3">
-                {[
-                    { id: 'users', label: 'Paid Users & Direct Grants', icon: Users },
-                    { id: 'coupons', label: 'Discount Coupons', icon: BadgePercent },
-                    { id: 'orders', label: 'Orders & Transactions', icon: CreditCard },
-                    { id: 'setup', label: 'Razorpay & App Setup', icon: KeyRound },
-                ].map((tab) => {
-                    const Icon = tab.icon;
-                    const active = activeTab === tab.id;
-                    return (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => setActiveTab(tab.id)}
-                            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all ${
-                                active
-                                    ? 'bg-gray-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                                    : 'bg-white dark:bg-slate-900 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-slate-800 hover:bg-gray-50 dark:hover:bg-slate-800'
-                            }`}
-                        >
-                            <Icon size={15} /> {tab.label}
-                        </button>
-                    );
-                })}
-            </div>
-
-            {/* ──────────────── TAB 1: PAID USERS & DIRECT GRANTS ──────────────── */}
-            {activeTab === 'users' && (
-                <div className="space-y-5">
-                    <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4">
-                        <div className="relative flex-1 max-w-md">
-                            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                            <input
-                                type="text"
-                                value={userSearch}
-                                onChange={(e) => setUserSearch(e.target.value)}
-                                placeholder="Search student by name or email..."
-                                className="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500/40"
-                            />
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                            {['active', 'expired', 'all'].map((f) => (
-                                <button
-                                    key={f}
-                                    type="button"
-                                    onClick={() => setUserFilter(f)}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize transition-colors ${
-                                        userFilter === f
-                                            ? 'bg-amber-500 text-white'
-                                            : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300'
-                                    }`}
-                                >
-                                    {f}
-                                </button>
-                            ))}
-
-                            <select
-                                value={scopeFilter}
-                                onChange={(e) => setScopeFilter(e.target.value)}
-                                className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-gray-700 dark:text-gray-200"
+                    <div className="flex flex-wrap items-center gap-3">
+                        {/* Segmented Tabs */}
+                        <div className="flex items-center p-1 bg-slate-200/70 dark:bg-slate-800 rounded-xl text-xs font-bold">
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('users')}
+                                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+                                    activeTab === 'users'
+                                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                }`}
                             >
-                                <option value="">All Streams</option>
-                                {Object.entries(SCOPE_LABELS).map(([k, lbl]) => (
-                                    <option key={k} value={k}>
-                                        {lbl}
-                                    </option>
-                                ))}
-                            </select>
+                                <Users size={14} /> Paid Students
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('coupons')}
+                                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+                                    activeTab === 'coupons'
+                                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                }`}
+                            >
+                                <BadgePercent size={14} /> Coupons
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('orders')}
+                                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+                                    activeTab === 'orders'
+                                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                                }`}
+                            >
+                                <CreditCard size={14} /> Payments
+                            </button>
                         </div>
-                    </div>
 
-                    {/* Course Entitlements Table */}
-                    <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-                        <div className="px-5 py-3.5 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between">
-                            <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-                                Course Passes ({paidData.entitlements?.length || 0})
-                            </h2>
-                            <span className="text-xs text-gray-500">Razorpay purchases, 100% coupons & Admin Grants</span>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                loadOverview();
+                                if (activeTab === 'users') loadPaidUsers();
+                                if (activeTab === 'coupons') loadCoupons();
+                                if (activeTab === 'orders') loadOrders();
+                            }}
+                            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+                            title="Refresh"
+                        >
+                            <RefreshCw size={15} />
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setPromoteOpen(true)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-colors"
+                        >
+                            <Gift size={15} /> Promote Student
+                        </button>
+                    </div>
+                </div>
+
+                {/* ─────────────── TAB 1: PAID STUDENTS ─────────────── */}
+                {activeTab === 'users' && (
+                    <div>
+                        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                            <div className="relative w-full sm:w-72">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
+                                <input
+                                    type="text"
+                                    value={userSearch}
+                                    onChange={(e) => setUserSearch(e.target.value)}
+                                    placeholder="Search by name or email..."
+                                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+                                />
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                                {['active', 'expired', 'all'].map((f) => (
+                                    <button
+                                        key={f}
+                                        type="button"
+                                        onClick={() => setUserFilter(f)}
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-bold capitalize cursor-pointer ${
+                                            userFilter === f
+                                                ? 'bg-orange-500 text-white'
+                                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                                        }`}
+                                    >
+                                        {f}
+                                    </button>
+                                ))}
+
+                                <select
+                                    value={scopeFilter}
+                                    onChange={(e) => setScopeFilter(e.target.value)}
+                                    className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                                >
+                                    <option value="">All Courses</option>
+                                    {Object.entries(STREAM_LABELS).map(([k, lbl]) => (
+                                        <option key={k} value={k}>
+                                            {lbl}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
                         </div>
 
                         {loadingUsers ? (
-                            <div className="p-8 text-center text-sm text-gray-500">Loading paid users...</div>
-                        ) : !paidData.entitlements?.length ? (
-                            <div className="p-10 text-center space-y-2">
-                                <p className="text-sm font-semibold text-gray-700 dark:text-gray-200">
-                                    No course passes found for this filter yet.
+                            <div className="flex h-48 items-center justify-center">
+                                <div className="w-8 h-8 border-4 border-slate-200 border-t-orange-500 rounded-full animate-spin"></div>
+                            </div>
+                        ) : !paidData.entitlements?.length && !paidData.globalPros?.length ? (
+                            <div className="p-12 text-center space-y-2">
+                                <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                    No paid students yet
                                 </p>
-                                <p className="text-xs text-gray-500">
-                                    Click "Promote Student / Friend" above to unlock access for any user immediately.
+                                <p className="text-xs text-slate-500">
+                                    Students who purchase a course or get promoted using "Promote Student" will appear here.
                                 </p>
                             </div>
                         ) : (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm">
-                                    <thead className="bg-gray-50 dark:bg-slate-800/60 text-[11px] uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                                    <thead className="bg-slate-50 dark:bg-slate-800/50 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                         <tr>
                                             <th className="px-5 py-3">Student</th>
-                                            <th className="px-4 py-3">Unlocked Stream</th>
-                                            <th className="px-4 py-3">Plan / Source</th>
-                                            <th className="px-4 py-3">Expires</th>
+                                            <th className="px-4 py-3">Course</th>
+                                            <th className="px-4 py-3">Added Via</th>
+                                            <th className="px-4 py-3">Valid Until</th>
                                             <th className="px-4 py-3">Status</th>
                                             <th className="px-5 py-3 text-right">Actions</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                         {paidData.entitlements.map((ent) => {
                                             const active = ent.isActive && ent.daysRemaining > 0;
                                             return (
-                                                <tr key={ent.id} className="hover:bg-gray-50/70 dark:hover:bg-slate-800/30">
+                                                <tr key={ent.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
                                                     <td className="px-5 py-3.5">
-                                                        <p className="font-bold text-gray-900 dark:text-white">
+                                                        <p className="font-bold text-slate-900 dark:text-white">
                                                             {ent.user?.name || 'Student'}
                                                         </p>
-                                                        <p className="text-xs text-gray-500">{ent.user?.email}</p>
+                                                        <p className="text-xs text-slate-500">{ent.user?.email}</p>
                                                     </td>
                                                     <td className="px-4 py-3.5">
-                                                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400 text-xs font-bold">
-                                                            {SCOPE_LABELS[ent.scopeCode] || ent.scopeCode}
+                                                        <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-400 text-xs font-bold">
+                                                            {STREAM_LABELS[ent.scopeCode] || ent.scopeCode}
                                                         </span>
                                                     </td>
                                                     <td className="px-4 py-3.5">
-                                                        <p className="text-xs font-semibold text-gray-800 dark:text-gray-200">
-                                                            {PLAN_LABELS[ent.planKey] || ent.planKey}
+                                                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                                            {SOURCE_LABELS[ent.source] || ent.source}
                                                         </p>
-                                                        <p className="text-[11px] text-gray-500">
-                                                            {ent.source} {ent.grantedBy ? `· ${ent.grantedBy}` : ''}
-                                                        </p>
+                                                        {ent.grantedBy && (
+                                                            <p className="text-[11px] text-slate-500">{ent.grantedBy}</p>
+                                                        )}
                                                     </td>
                                                     <td className="px-4 py-3.5">
-                                                        <p className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+                                                        <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                                                             {formatDate(ent.expiresAt)}
                                                         </p>
-                                                        <p className="text-[11px] text-gray-500">
-                                                            {active ? `${ent.daysRemaining}d left` : 'Ended'}
+                                                        <p className="text-[11px] text-slate-500">
+                                                            {active ? `${ent.daysRemaining} days left` : 'Expired'}
                                                         </p>
                                                     </td>
                                                     <td className="px-4 py-3.5">
                                                         {active ? (
-                                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold">
+                                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold">
                                                                 <CheckCircle2 size={12} /> Active
                                                             </span>
                                                         ) : (
-                                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-500/10 text-red-500 text-[11px] font-bold">
+                                                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-red-50 dark:bg-red-500/10 text-red-500 text-[11px] font-bold">
                                                                 <XCircle size={12} /> Inactive
                                                             </span>
                                                         )}
@@ -661,18 +605,17 @@ export default function AdminBillingManagement() {
                                                             <button
                                                                 type="button"
                                                                 onClick={() => handleExtendEntitlement(ent.id, 30)}
-                                                                title="Extend by +30 days"
-                                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 text-xs font-bold"
+                                                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 text-xs font-bold cursor-pointer"
                                                             >
-                                                                <CalendarPlus size={13} /> +30d
+                                                                <CalendarPlus size={13} /> +30 Days
                                                             </button>
                                                             {ent.isActive && (
                                                                 <button
                                                                     type="button"
                                                                     onClick={() => handleRevokeEntitlement(ent)}
-                                                                    className="px-2.5 py-1.5 rounded-lg bg-red-500/10 text-red-500 hover:bg-red-500/20 text-xs font-bold"
+                                                                    className="px-2.5 py-1.5 rounded-lg bg-red-50 dark:bg-red-500/10 text-red-500 hover:bg-red-100 text-xs font-bold cursor-pointer"
                                                                 >
-                                                                    Revoke
+                                                                    Remove
                                                                 </button>
                                                             )}
                                                         </div>
@@ -684,329 +627,331 @@ export default function AdminBillingManagement() {
                                 </table>
                             </div>
                         )}
-                    </div>
 
-                    {/* Global Pro Users */}
-                    {!!paidData.globalPros?.length && (
-                        <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-                            <div className="px-5 py-3.5 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between">
-                                <h3 className="text-sm font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                                    <Crown size={15} className="text-amber-500" /> Global Premium Profiles ({paidData.globalPros.length})
+                        {!!paidData.globalPros?.length && (
+                            <div className="border-t border-slate-200 dark:border-slate-800 p-4 bg-slate-50/40 dark:bg-slate-800/20">
+                                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center gap-1.5">
+                                    <ProCrownIcon className="w-3.5 h-3.5" /> Pro Profiles ({paidData.globalPros.length})
                                 </h3>
-                                <span className="text-xs text-gray-500">Users with `is_premium = true`</span>
-                            </div>
-                            <div className="divide-y divide-gray-100 dark:divide-slate-800">
-                                {paidData.globalPros.map((u) => (
-                                    <div key={u.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
-                                        <div>
-                                            <p className="text-sm font-bold text-gray-900 dark:text-white">{u.name || 'Student'}</p>
-                                            <p className="text-xs text-gray-500">{u.email} · {u.premium_granted_by || u.premium_tier || 'Premium'}</p>
-                                        </div>
-                                        <div className="text-right">
-                                            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 text-xs font-bold">
-                                                {u.premium_expires_at ? `Until ${formatDate(u.premium_expires_at)}` : 'Permanent Pro'}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                                    {paidData.globalPros.map((u) => (
+                                        <div
+                                            key={u.id}
+                                            className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2"
+                                        >
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                                                    {u.name || 'Student'}
+                                                </p>
+                                                <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
+                                            </div>
+                                            <span className="shrink-0 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 text-[11px] font-bold">
+                                                {u.premium_expires_at ? formatDate(u.premium_expires_at) : 'Pro'}
                                             </span>
                                         </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    )}
-                </div>
-            )}
-
-            {/* ──────────────── TAB 2: DISCOUNT COUPONS ──────────────── */}
-            {activeTab === 'coupons' && (
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    {/* Create Coupon Card */}
-                    <form
-                        onSubmit={handleCreateCoupon}
-                        className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 h-fit"
-                    >
-                        <h2 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                            <Plus size={17} className="text-amber-500" /> Create Promo Coupon
-                        </h2>
-
-                        <div>
-                            <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">
-                                Coupon Code *
-                            </label>
-                            <input
-                                type="text"
-                                value={couponForm.code}
-                                onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })}
-                                placeholder="e.g. LAUNCH50 or FRIEND100"
-                                className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm font-mono uppercase text-gray-900 dark:text-white"
-                                required
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <div>
-                                <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">
-                                    Type
-                                </label>
-                                <select
-                                    value={couponForm.discountType}
-                                    onChange={(e) => setCouponForm({ ...couponForm, discountType: e.target.value })}
-                                    className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm text-gray-900 dark:text-white"
-                                >
-                                    <option value="PERCENT">Percent (%)</option>
-                                    <option value="FLAT">Flat INR (₹)</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">
-                                    Value *
-                                </label>
-                                <input
-                                    type="number"
-                                    min="1"
-                                    max={couponForm.discountType === 'PERCENT' ? 100 : 100000}
-                                    value={couponForm.discountValue}
-                                    onChange={(e) => setCouponForm({ ...couponForm, discountValue: e.target.value })}
-                                    className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm text-gray-900 dark:text-white"
-                                    required
-                                />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">
-                                Restrict to Plan (Optional)
-                            </label>
-                            <select
-                                value={couponForm.applicablePlan}
-                                onChange={(e) => setCouponForm({ ...couponForm, applicablePlan: e.target.value })}
-                                className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm text-gray-900 dark:text-white"
-                            >
-                                <option value="">All Courses & Combos</option>
-                                {plans.map((p) => (
-                                    <option key={p.key} value={p.key}>
-                                        {p.name}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <div>
-                                <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">
-                                    Max Redemptions
-                                </label>
-                                <input
-                                    type="number"
-                                    min="1"
-                                    placeholder="Unlimited"
-                                    value={couponForm.maxUses}
-                                    onChange={(e) => setCouponForm({ ...couponForm, maxUses: e.target.value })}
-                                    className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm text-gray-900 dark:text-white"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">
-                                    Expires On
-                                </label>
-                                <input
-                                    type="date"
-                                    value={couponForm.expiresAt}
-                                    onChange={(e) => setCouponForm({ ...couponForm, expiresAt: e.target.value })}
-                                    className="w-full px-3 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm text-gray-900 dark:text-white"
-                                />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">
-                                Internal Note
-                            </label>
-                            <input
-                                type="text"
-                                placeholder="Batchmates 100% off / Early bird offer"
-                                value={couponForm.description}
-                                onChange={(e) => setCouponForm({ ...couponForm, description: e.target.value })}
-                                className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm text-gray-900 dark:text-white"
-                            />
-                        </div>
-
-                        <button
-                            type="submit"
-                            disabled={creatingCoupon}
-                            className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold transition-colors disabled:opacity-60"
-                        >
-                            {creatingCoupon ? 'Creating...' : 'Create Coupon'}
-                        </button>
-                    </form>
-
-                    {/* Coupon List */}
-                    <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
-                        <div className="px-5 py-3.5 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between">
-                            <h2 className="text-sm font-bold text-gray-900 dark:text-white">
-                                Existing Coupons ({coupons.length})
-                            </h2>
-                            <span className="text-xs text-gray-500">100% coupons unlock instantly without Razorpay</span>
-                        </div>
-
-                        {loadingCoupons ? (
-                            <div className="p-8 text-center text-sm text-gray-500">Loading coupons...</div>
-                        ) : !coupons.length ? (
-                            <div className="p-10 text-center text-sm text-gray-500">
-                                No coupons created yet. Use the form on the left to add discount or 100% free codes.
-                            </div>
-                        ) : (
-                            <div className="divide-y divide-gray-100 dark:divide-slate-800">
-                                {coupons.map((c) => (
-                                    <div key={c.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                        <div className="space-y-1">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => copyText(c.code, `Copied ${c.code}`)}
-                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 font-mono text-xs font-extrabold"
-                                                >
-                                                    {c.code} <Copy size={11} />
-                                                </button>
-                                                <span className="text-xs font-bold text-gray-900 dark:text-white">
-                                                    {c.discountType === 'PERCENT' ? `${c.discountValue}% OFF` : `₹${c.discountValue} OFF`}
-                                                </span>
-                                                <span className="text-[11px] px-2 py-0.5 rounded bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300 font-semibold">
-                                                    {c.applicablePlan ? PLAN_LABELS[c.applicablePlan] || c.applicablePlan : 'All Plans'}
-                                                </span>
-                                                {!c.isActive && (
-                                                    <span className="text-[11px] px-2 py-0.5 rounded bg-red-500/10 text-red-500 font-bold">
-                                                        Paused
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <p className="text-xs text-gray-500">
-                                                Used {c.usedCount}{c.maxUses ? ` / ${c.maxUses}` : ' (∞)'}
-                                                {c.expiresAt ? ` · Expires ${formatDate(c.expiresAt)}` : ''}
-                                                {c.description ? ` · ${c.description}` : ''}
-                                            </p>
-                                        </div>
-
-                                        <div className="flex items-center gap-2">
-                                            <button
-                                                type="button"
-                                                onClick={() => handleToggleCoupon(c)}
-                                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-slate-700 text-xs font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-800"
-                                            >
-                                                {c.isActive ? <ToggleRight size={15} className="text-emerald-500" /> : <ToggleLeft size={15} className="text-gray-400" />}
-                                                {c.isActive ? 'Active' : 'Paused'}
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleDeleteCoupon(c)}
-                                                className="p-2 rounded-lg text-red-500 hover:bg-red-500/10"
-                                                title="Delete coupon"
-                                            >
-                                                <Trash2 size={15} />
-                                            </button>
-                                        </div>
-                                    </div>
-                                ))}
+                                    ))}
+                                </div>
                             </div>
                         )}
                     </div>
-                </div>
-            )}
+                )}
 
-            {/* ──────────────── TAB 3: ORDERS & TRANSACTIONS ──────────────── */}
-            {activeTab === 'orders' && (
-                <div className="space-y-4">
-                    <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-4">
-                        <div className="relative flex-1 max-w-md">
-                            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-                            <input
-                                type="text"
-                                value={orderFilter.search}
-                                onChange={(e) => setOrderFilter({ ...orderFilter, search: e.target.value, page: 1 })}
-                                placeholder="Search student, coupon, or Razorpay payment ID..."
-                                className="w-full pl-10 pr-4 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm text-gray-900 dark:text-white"
-                            />
-                        </div>
+                {/* ─────────────── TAB 2: COUPONS ─────────────── */}
+                {activeTab === 'coupons' && (
+                    <div className="p-5 grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <form
+                            onSubmit={handleCreateCoupon}
+                            className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/30 p-5 space-y-4 h-fit"
+                        >
+                            <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                <Plus size={16} className="text-orange-500" /> Create Promo Code
+                            </h3>
 
-                        <div className="flex flex-wrap gap-2">
-                            {['ALL', 'PAID', 'CREATED', 'ADMIN_GRANT'].map((st) => (
-                                <button
-                                    key={st}
-                                    type="button"
-                                    onClick={() => setOrderFilter({ ...orderFilter, status: st, page: 1 })}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
-                                        orderFilter.status === st
-                                            ? 'bg-gray-900 text-white dark:bg-white dark:text-slate-900'
-                                            : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-gray-300'
-                                    }`}
+                            <div>
+                                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                    Code *
+                                </label>
+                                <input
+                                    type="text"
+                                    value={couponForm.code}
+                                    onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })}
+                                    placeholder="e.g. WELCOME50 or FRIEND100"
+                                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-bold uppercase text-slate-900 dark:text-white"
+                                    required
+                                />
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                        Discount Type
+                                    </label>
+                                    <select
+                                        value={couponForm.discountType}
+                                        onChange={(e) => setCouponForm({ ...couponForm, discountType: e.target.value })}
+                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white"
+                                    >
+                                        <option value="PERCENT">Percentage (%)</option>
+                                        <option value="FLAT">Flat Amount (₹)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                        Discount Value *
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        max={couponForm.discountType === 'PERCENT' ? 100 : 100000}
+                                        value={couponForm.discountValue}
+                                        onChange={(e) => setCouponForm({ ...couponForm, discountValue: e.target.value })}
+                                        className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white"
+                                        required
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                    Valid For
+                                </label>
+                                <select
+                                    value={couponForm.applicablePlan}
+                                    onChange={(e) => setCouponForm({ ...couponForm, applicablePlan: e.target.value })}
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white"
                                 >
-                                    {st}
-                                </button>
-                            ))}
+                                    <option value="">All Courses & Bundles</option>
+                                    {plans.map((p) => (
+                                        <option key={p.key} value={p.key}>
+                                            {p.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                        Max Uses
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        placeholder="Unlimited"
+                                        value={couponForm.maxUses}
+                                        onChange={(e) => setCouponForm({ ...couponForm, maxUses: e.target.value })}
+                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                        Expiry Date
+                                    </label>
+                                    <input
+                                        type="date"
+                                        value={couponForm.expiresAt}
+                                        onChange={(e) => setCouponForm({ ...couponForm, expiresAt: e.target.value })}
+                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white"
+                                    />
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                    Note (Optional)
+                                </label>
+                                <input
+                                    type="text"
+                                    placeholder="e.g. Early bird batch offer"
+                                    value={couponForm.description}
+                                    onChange={(e) => setCouponForm({ ...couponForm, description: e.target.value })}
+                                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white"
+                                />
+                            </div>
+
+                            <button
+                                type="submit"
+                                disabled={creatingCoupon}
+                                className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
+                            >
+                                {creatingCoupon ? 'Saving...' : 'Create Coupon'}
+                            </button>
+                        </form>
+
+                        <div className="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                            <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-slate-800/30">
+                                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                                    Promo Codes ({coupons.length})
+                                </h3>
+                                <span className="text-xs text-slate-500">100% codes unlock courses for free</span>
+                            </div>
+
+                            {loadingCoupons ? (
+                                <div className="flex h-40 items-center justify-center">
+                                    <div className="w-7 h-7 border-4 border-slate-200 border-t-orange-500 rounded-full animate-spin"></div>
+                                </div>
+                            ) : !coupons.length ? (
+                                <div className="p-10 text-center text-sm text-slate-500">
+                                    No promo codes created yet.
+                                </div>
+                            ) : (
+                                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                                    {coupons.map((c) => (
+                                        <div key={c.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                            <div className="space-y-1">
+                                                <div className="flex flex-wrap items-center gap-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => copyText(c.code)}
+                                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-orange-50 dark:bg-orange-500/10 text-orange-600 dark:text-orange-400 text-xs font-extrabold cursor-pointer"
+                                                    >
+                                                        {c.code} <Copy size={11} />
+                                                    </button>
+                                                    <span className="text-xs font-bold text-slate-900 dark:text-white">
+                                                        {c.discountType === 'PERCENT' ? `${c.discountValue}% Off` : `₹${c.discountValue} Off`}
+                                                    </span>
+                                                    <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
+                                                        {c.applicablePlan ? COURSE_LABELS[c.applicablePlan] || c.applicablePlan : 'All Courses'}
+                                                    </span>
+                                                    {!c.isActive && (
+                                                        <span className="text-[11px] px-2 py-0.5 rounded bg-red-50 dark:bg-red-500/10 text-red-500 font-bold">
+                                                            Paused
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <p className="text-xs text-slate-500">
+                                                    Used {c.usedCount}{c.maxUses ? ` of ${c.maxUses}` : ' times'}
+                                                    {c.expiresAt ? ` · Ends ${formatDate(c.expiresAt)}` : ''}
+                                                    {c.description ? ` · ${c.description}` : ''}
+                                                </p>
+                                            </div>
+
+                                            <div className="flex items-center gap-2">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleToggleCoupon(c)}
+                                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                                                >
+                                                    {c.isActive ? <ToggleRight size={15} className="text-emerald-500" /> : <ToggleLeft size={15} className="text-slate-400" />}
+                                                    {c.isActive ? 'Active' : 'Paused'}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleDeleteCoupon(c)}
+                                                    className="p-2 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 cursor-pointer"
+                                                    title="Delete coupon"
+                                                >
+                                                    <Trash2 size={15} />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     </div>
+                )}
 
-                    <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+                {/* ─────────────── TAB 3: PAYMENTS HISTORY ─────────────── */}
+                {activeTab === 'orders' && (
+                    <div>
+                        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+                            <div className="relative w-full sm:w-72">
+                                <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-4 h-4" />
+                                <input
+                                    type="text"
+                                    value={orderFilter.search}
+                                    onChange={(e) => setOrderFilter({ ...orderFilter, search: e.target.value, page: 1 })}
+                                    placeholder="Search student or coupon..."
+                                    className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
+                                />
+                            </div>
+
+                            <div className="flex flex-wrap gap-2">
+                                {[
+                                    { key: 'ALL', label: 'All' },
+                                    { key: 'PAID', label: 'Paid' },
+                                    { key: 'ADMIN_GRANT', label: 'Direct Grants' },
+                                    { key: 'CREATED', label: 'Pending' },
+                                ].map((st) => (
+                                    <button
+                                        key={st.key}
+                                        type="button"
+                                        onClick={() => setOrderFilter({ ...orderFilter, status: st.key, page: 1 })}
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                                            orderFilter.status === st.key
+                                                ? 'bg-orange-500 text-white'
+                                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                                        }`}
+                                    >
+                                        {st.label}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
                         {loadingOrders ? (
-                            <div className="p-8 text-center text-sm text-gray-500">Loading orders...</div>
+                            <div className="flex h-48 items-center justify-center">
+                                <div className="w-8 h-8 border-4 border-slate-200 border-t-orange-500 rounded-full animate-spin"></div>
+                            </div>
                         ) : !ordersData.orders?.length ? (
-                            <div className="p-10 text-center text-sm text-gray-500">No orders match this filter.</div>
+                            <div className="p-12 text-center text-sm text-slate-500">
+                                No payments found yet.
+                            </div>
                         ) : (
                             <div className="overflow-x-auto">
                                 <table className="w-full text-left text-sm">
-                                    <thead className="bg-gray-50 dark:bg-slate-800/60 text-[11px] uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                                    <thead className="bg-slate-50 dark:bg-slate-800/50 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
                                         <tr>
-                                            <th className="px-5 py-3">Order & Student</th>
-                                            <th className="px-4 py-3">Plan & Platform</th>
-                                            <th className="px-4 py-3">Pricing</th>
-                                            <th className="px-4 py-3">Gateway Ref</th>
+                                            <th className="px-5 py-3">Student</th>
+                                            <th className="px-4 py-3">Course</th>
+                                            <th className="px-4 py-3">Amount</th>
                                             <th className="px-4 py-3">Status</th>
                                             <th className="px-5 py-3 text-right">Date</th>
                                         </tr>
                                     </thead>
-                                    <tbody className="divide-y divide-gray-100 dark:divide-slate-800">
+                                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                                         {ordersData.orders.map((o) => (
-                                            <tr key={o.id} className="hover:bg-gray-50/70 dark:hover:bg-slate-800/30">
+                                            <tr key={o.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
                                                 <td className="px-5 py-3.5">
-                                                    <p className="font-bold text-gray-900 dark:text-white">
-                                                        #{o.id} · {o.user?.name || 'Student'}
+                                                    <p className="font-bold text-slate-900 dark:text-white">
+                                                        {o.user?.name || 'Student'}
                                                     </p>
-                                                    <p className="text-xs text-gray-500">{o.user?.email}</p>
+                                                    <p className="text-xs text-slate-500">{o.user?.email}</p>
                                                 </td>
                                                 <td className="px-4 py-3.5">
-                                                    <p className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+                                                    <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                                                         {o.planName}
                                                     </p>
-                                                    <p className="text-[11px] text-gray-500 uppercase">
-                                                        {o.platform || 'web'} · {o.durationDays}d
+                                                    <p className="text-[11px] text-slate-500">
+                                                        {o.durationDays} days
                                                     </p>
                                                 </td>
                                                 <td className="px-4 py-3.5">
-                                                    <p className="text-sm font-extrabold text-gray-900 dark:text-white">
+                                                    <p className="text-sm font-bold text-slate-900 dark:text-white">
                                                         {formatInr(o.finalAmountInr)}
                                                     </p>
-                                                    {(o.discountInr > 0 || o.couponCode) && (
-                                                        <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
-                                                            -{formatInr(o.discountInr)} {o.couponCode ? `(${o.couponCode})` : ''}
+                                                    {o.couponCode && (
+                                                        <p className="text-[11px] text-emerald-600">
+                                                            Coupon: {o.couponCode}
                                                         </p>
                                                     )}
-                                                </td>
-                                                <td className="px-4 py-3.5 text-xs font-mono text-gray-500">
-                                                    {o.razorpayPaymentId || o.razorpayOrderId || o.razorpayLinkId || o.notes || '—'}
                                                 </td>
                                                 <td className="px-4 py-3.5">
                                                     <span
                                                         className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                                                             o.status === 'PAID'
-                                                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                                                ? 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                                                                 : o.status === 'ADMIN_GRANT'
-                                                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
-                                                                : 'bg-gray-500/10 text-gray-500'
+                                                                ? 'bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400'
+                                                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                                                         }`}
                                                     >
-                                                        {o.status}
+                                                        {ORDER_STATUS_LABELS[o.status] || o.status}
                                                     </span>
                                                 </td>
-                                                <td className="px-5 py-3.5 text-right text-xs text-gray-500">
-                                                    {formatDateTime(o.paidAt || o.createdAt)}
+                                                <td className="px-5 py-3.5 text-right text-xs text-slate-500">
+                                                    {formatDate(o.paidAt || o.createdAt)}
                                                 </td>
                                             </tr>
                                         ))}
@@ -1016,16 +961,16 @@ export default function AdminBillingManagement() {
                         )}
 
                         {ordersData.totalPages > 1 && (
-                            <div className="px-5 py-3 border-t border-gray-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                                <span className="text-gray-500">
-                                    Page {ordersData.page} of {ordersData.totalPages} ({ordersData.total} total)
+                            <div className="px-5 py-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                                <span className="text-slate-500">
+                                    Page {ordersData.page} of {ordersData.totalPages}
                                 </span>
                                 <div className="flex gap-2">
                                     <button
                                         type="button"
                                         disabled={ordersData.page <= 1}
                                         onClick={() => setOrderFilter({ ...orderFilter, page: orderFilter.page - 1 })}
-                                        className="px-3 py-1 rounded-lg border border-gray-200 dark:border-slate-700 disabled:opacity-40"
+                                        className="px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40"
                                     >
                                         Prev
                                     </button>
@@ -1033,7 +978,7 @@ export default function AdminBillingManagement() {
                                         type="button"
                                         disabled={ordersData.page >= ordersData.totalPages}
                                         onClick={() => setOrderFilter({ ...orderFilter, page: orderFilter.page + 1 })}
-                                        className="px-3 py-1 rounded-lg border border-gray-200 dark:border-slate-700 disabled:opacity-40"
+                                        className="px-3 py-1 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40"
                                     >
                                         Next
                                     </button>
@@ -1041,108 +986,36 @@ export default function AdminBillingManagement() {
                             </div>
                         )}
                     </div>
-                </div>
-            )}
+                )}
+            </div>
 
-            {/* ──────────────── TAB 4: RAZORPAY & APP SETUP ──────────────── */}
-            {activeTab === 'setup' && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
-                        <h2 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                            <KeyRound size={18} className="text-amber-500" /> Razorpay Keys (.env on Origin VM)
-                        </h2>
-                        <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
-                            In your Razorpay Dashboard → <strong>Account & Settings → API Keys</strong>, generate keys and add these 3 lines to <code className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">nodejs/.env</code> on your server, then restart the app container:
-                        </p>
-                        <pre className="p-4 rounded-xl bg-slate-950 text-emerald-300 text-xs overflow-x-auto leading-relaxed">
-{`RAZORPAY_KEY_ID=rzp_live_xxxxxxxxxxxx
-RAZORPAY_KEY_SECRET=xxxxxxxxxxxxxxxxxxxxxxxx
-RAZORPAY_WEBHOOK_SECRET=your_webhook_secret_here`}
-                        </pre>
-
-                        <div className="pt-2 space-y-2">
-                            <p className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                                Webhook Endpoint URL
-                            </p>
-                            <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700">
-                                <code className="text-xs text-gray-800 dark:text-gray-200 break-all">
-                                    https://api.learnproofai.com/api/exam/billing/razorpay/webhook
-                                </code>
-                                <button
-                                    type="button"
-                                    onClick={() =>
-                                        copyText(
-                                            'https://api.learnproofai.com/api/exam/billing/razorpay/webhook',
-                                            'Webhook URL copied'
-                                        )
-                                    }
-                                    className="shrink-0 p-1.5 rounded-lg hover:bg-gray-200 dark:hover:bg-slate-700 text-gray-600 dark:text-gray-300"
-                                >
-                                    <Copy size={14} />
-                                </button>
-                            </div>
-                            <p className="text-xs text-gray-500">
-                                Subscribe to events: <strong>payment.captured</strong> and <strong>payment_link.paid</strong>.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 rounded-2xl p-6 space-y-4">
-                        <h2 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                            <ExternalLink size={18} className="text-emerald-500" /> Zero-Rebuild iOS & Android Compatibility
-                        </h2>
-                        <ul className="space-y-3 text-sm text-gray-600 dark:text-gray-300">
-                            <li className="flex gap-2.5">
-                                <CheckCircle2 size={16} className="text-emerald-500 shrink-0 mt-0.5" />
-                                <span>
-                                    <strong>Web Browser:</strong> Uses official Razorpay Checkout modal with UPI QR, GPay, PhonePe, Cards & Netbanking, plus server HMAC-SHA256 signature verification.
-                                </span>
-                            </li>
-                            <li className="flex gap-2.5">
-                                <CheckCircle2 size={16} className="text-emerald-500 shrink-0 mt-0.5" />
-                                <span>
-                                    <strong>iOS & Android Capacitor Apps:</strong> Automatically detects native shell, creates a hosted Razorpay Payment Link, opens it in SFSafariViewController / Chrome Custom Tabs via <code className="text-xs">@capacitor/browser</code>, and auto-syncs entitlements when the student returns to the app.
-                                </span>
-                            </li>
-                            <li className="flex gap-2.5">
-                                <CheckCircle2 size={16} className="text-emerald-500 shrink-0 mt-0.5" />
-                                <span>
-                                    <strong>Pricing Architecture:</strong> Set 1 (Q1–30) + First 2 Official Mock Papers per stream + AI Doubt Solver (45/day) remain free; Set 2+, Paper #3+, Subject Tests, and Mistake Vault require a Course Pass or Combo.
-                                </span>
-                            </li>
-                        </ul>
-                    </div>
-                </div>
-            )}
-
-            {/* ──────────────── PROMOTE STUDENT / FRIEND MODAL ──────────────── */}
+            {/* ──────────────── PROMOTE STUDENT MODAL ──────────────── */}
             {promoteOpen && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                    <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-                        <div className="px-6 py-4 border-b border-gray-100 dark:border-slate-800 flex items-center justify-between">
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+                    <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+                        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                             <div>
-                                <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                                    <Gift size={18} className="text-amber-500" /> Promote Student to Pro / Course Pass
+                                <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                                    <Gift size={17} className="text-orange-500" /> Promote Student to Paid
                                 </h3>
-                                <p className="text-xs text-gray-500">Instant unlock for friends, UPI manual payers, or scholarship winners</p>
+                                <p className="text-xs text-slate-500">Unlock any exam pass for friends or direct payers</p>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setPromoteOpen(false)}
-                                className="p-2 rounded-xl hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-500"
+                                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 cursor-pointer"
                             >
-                                <X size={18} />
+                                <X size={17} />
                             </button>
                         </div>
 
-                        <form onSubmit={handlePromoteSubmit} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
-                            {/* Student lookup */}
+                        <form onSubmit={handlePromoteSubmit} className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
                             <div>
-                                <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1.5">
-                                    Find Student (Name or Email)
+                                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1.5">
+                                    Find Student
                                 </label>
                                 <div className="relative">
-                                    <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+                                    <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                                     <input
                                         type="text"
                                         value={promoteSearch}
@@ -1152,34 +1025,34 @@ RAZORPAY_WEBHOOK_SECRET=your_webhook_secret_here`}
                                             setPromoteForm({ ...promoteForm, email: e.target.value });
                                         }}
                                         placeholder="Type student name or email..."
-                                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm text-gray-900 dark:text-white"
+                                        className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
                                     />
                                 </div>
 
                                 {selectedStudent ? (
-                                    <div className="mt-2 px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between">
+                                    <div className="mt-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/25 flex items-center justify-between">
                                         <div>
                                             <p className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                                                Selected: {selectedStudent.name || 'Student'}
+                                                {selectedStudent.name || 'Student'}
                                             </p>
-                                            <p className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80">
-                                                {selectedStudent.email} (ID #{selectedStudent.id})
+                                            <p className="text-[11px] text-emerald-600 dark:text-emerald-400">
+                                                {selectedStudent.email}
                                             </p>
                                         </div>
                                         <button
                                             type="button"
                                             onClick={() => setSelectedStudent(null)}
-                                            className="text-xs font-bold text-emerald-600 hover:underline"
+                                            className="text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
                                         >
                                             Change
                                         </button>
                                     </div>
                                 ) : (
-                                    <div className="mt-2 max-h-40 overflow-y-auto rounded-xl border border-gray-200 dark:border-slate-800 divide-y divide-gray-100 dark:divide-slate-800">
+                                    <div className="mt-2 max-h-36 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
                                         {searchingStudents ? (
-                                            <p className="p-3 text-xs text-gray-500">Searching students...</p>
+                                            <p className="p-3 text-xs text-slate-500">Searching...</p>
                                         ) : !searchResults.length ? (
-                                            <p className="p-3 text-xs text-gray-500">No matching users (you can still paste exact email).</p>
+                                            <p className="p-3 text-xs text-slate-500">No students matched.</p>
                                         ) : (
                                             searchResults.map((u) => (
                                                 <button
@@ -1189,16 +1062,16 @@ RAZORPAY_WEBHOOK_SECRET=your_webhook_secret_here`}
                                                         setSelectedStudent(u);
                                                         setPromoteForm({ ...promoteForm, email: u.email });
                                                     }}
-                                                    className="w-full text-left px-3.5 py-2 hover:bg-gray-50 dark:hover:bg-slate-800 flex items-center justify-between gap-2"
+                                                    className="w-full text-left px-3 py-2 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center justify-between gap-2 cursor-pointer"
                                                 >
                                                     <div className="min-w-0">
-                                                        <p className="text-xs font-bold text-gray-900 dark:text-white truncate">
+                                                        <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
                                                             {u.name || 'Student'}
                                                         </p>
-                                                        <p className="text-[11px] text-gray-500 truncate">{u.email}</p>
+                                                        <p className="text-[11px] text-slate-500 truncate">{u.email}</p>
                                                     </div>
                                                     {u.is_premium && (
-                                                        <span className="text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold shrink-0">
+                                                        <span className="text-[10px] px-2 py-0.5 rounded bg-amber-50 dark:bg-amber-500/15 text-amber-600 font-bold shrink-0">
                                                             Pro
                                                         </span>
                                                     )}
@@ -1211,92 +1084,79 @@ RAZORPAY_WEBHOOK_SECRET=your_webhook_secret_here`}
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
-                                    <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">
-                                        Course / Bundle *
+                                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                        Course *
                                     </label>
                                     <select
                                         value={promoteForm.planKey}
                                         onChange={(e) => setPromoteForm({ ...promoteForm, planKey: e.target.value })}
-                                        className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm text-gray-900 dark:text-white"
+                                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
                                     >
-                                        <option value="ALL_EXAMS">All-Exams Mega Pass (All 4)</option>
-                                        <option value="PCM_COMBO">PCM Combo (MHT-CET PCM + JEE)</option>
-                                        <option value="PCB_COMBO">PCB Combo (MHT-CET PCB + NEET)</option>
+                                        <option value="ALL_EXAMS">All Exams Bundle</option>
+                                        <option value="PCM_COMBO">PCM Combo (CET + JEE)</option>
+                                        <option value="PCB_COMBO">PCB Combo (CET + NEET)</option>
                                         <option value="MHT_CET_PCM">MHT-CET PCM Only</option>
                                         <option value="MHT_CET_PCB">MHT-CET PCB Only</option>
-                                        <option value="JEE">JEE Main & Adv Only</option>
-                                        <option value="NEET">NEET UG Only</option>
+                                        <option value="JEE">JEE Only</option>
+                                        <option value="NEET">NEET Only</option>
                                     </select>
                                 </div>
 
                                 <div>
-                                    <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">
-                                        Duration
+                                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                        Validity
                                     </label>
                                     <select
                                         value={promoteForm.durationDays}
                                         onChange={(e) => setPromoteForm({ ...promoteForm, durationDays: Number(e.target.value) })}
-                                        className="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm text-gray-900 dark:text-white"
+                                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
                                     >
-                                        <option value={7}>7 Days (Trial)</option>
-                                        <option value={30}>30 Days (1 Month)</option>
-                                        <option value={90}>90 Days (3 Months)</option>
-                                        <option value={180}>180 Days (6 Months)</option>
-                                        <option value={365}>365 Days (1 Year)</option>
-                                        <option value={1095}>3 Years (VIP Friend)</option>
+                                        <option value={7}>7 Days</option>
+                                        <option value={30}>1 Month</option>
+                                        <option value={90}>3 Months</option>
+                                        <option value={180}>6 Months</option>
+                                        <option value={365}>1 Year</option>
                                     </select>
                                 </div>
                             </div>
 
                             <div>
-                                <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">
-                                    Custom Expiry Override (Optional)
-                                </label>
-                                <input
-                                    type="date"
-                                    value={promoteForm.customExpiry}
-                                    onChange={(e) => setPromoteForm({ ...promoteForm, customExpiry: e.target.value })}
-                                    className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm text-gray-900 dark:text-white"
-                                />
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-bold text-gray-600 dark:text-gray-300 mb-1">
-                                    Grant Reason / Note
+                                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                                    Note (Optional)
                                 </label>
                                 <input
                                     type="text"
                                     value={promoteForm.note}
                                     onChange={(e) => setPromoteForm({ ...promoteForm, note: e.target.value })}
-                                    placeholder="e.g. Friend / Direct GPay ₹249 / Ranker reward"
-                                    className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-slate-700 bg-gray-50 dark:bg-slate-800 text-sm text-gray-900 dark:text-white"
+                                    placeholder="e.g. Friend / Direct GPay payment"
+                                    className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white"
                                 />
                             </div>
 
-                            <label className="flex items-center gap-2.5 text-xs text-gray-700 dark:text-gray-300 cursor-pointer">
+                            <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
                                 <input
                                     type="checkbox"
                                     checked={promoteForm.grantGlobalPro || promoteForm.planKey === 'ALL_EXAMS'}
                                     onChange={(e) => setPromoteForm({ ...promoteForm, grantGlobalPro: e.target.checked })}
-                                    className="rounded border-gray-300 text-amber-500 focus:ring-amber-500"
+                                    className="rounded border-slate-300 text-orange-500 focus:ring-orange-500"
                                 />
-                                Also set <code className="px-1 py-0.5 rounded bg-black/5 dark:bg-white/10">is_premium = true</code> on student profile
+                                Also mark student as Pro across the app
                             </label>
 
-                            <div className="flex items-center justify-end gap-3 pt-2">
+                            <div className="flex items-center justify-end gap-2.5 pt-2">
                                 <button
                                     type="button"
                                     onClick={() => setPromoteOpen(false)}
-                                    className="px-4 py-2.5 rounded-xl border border-gray-200 dark:border-slate-700 text-xs font-bold text-gray-600 dark:text-gray-300"
+                                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
                                 >
                                     Cancel
                                 </button>
                                 <button
                                     type="submit"
                                     disabled={promoting}
-                                    className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-amber-500/20 disabled:opacity-60"
+                                    className="px-5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer disabled:opacity-60"
                                 >
-                                    {promoting ? 'Granting...' : 'Grant Instant Access'}
+                                    {promoting ? 'Unlocking...' : 'Unlock Access'}
                                 </button>
                             </div>
                         </form>
