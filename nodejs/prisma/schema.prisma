@@ -30,6 +30,10 @@ model UserProfile {
   premium_expires_at DateTime?
   premium_granted_by String?
 
+  // First-Login Stream Onboarding
+  target_stream        String?
+  onboarding_completed Boolean   @default(true)
+
   playlists    Playlist[]
   videos       Video[]
   quizzes      Quiz[]

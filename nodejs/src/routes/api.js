@@ -75,6 +75,7 @@ router.get('/auth/linkedin/callback', authController.handleLinkedInNativeCallbac
 // GET: app polls every 2s to retrieve JWT after user completes LinkedIn auth in browser
 router.get('/auth/linkedin/session/:sessionId', authController.pollLinkedInSession);
 router.post('/profile/', authMiddleware, authController.getProfile);
+router.post('/profile/onboarding-stream', authMiddleware, authController.saveOnboardingStream);
 router.delete('/profile', authMiddleware, authController.deleteAccount);
 router.post('/delete-account', authMiddleware, authController.deleteAccount);
 router.post('/save-fcm-token', authMiddleware, fcmController.saveFcmToken);

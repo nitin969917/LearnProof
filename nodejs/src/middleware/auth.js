@@ -121,7 +121,8 @@ const authMiddleware = async (req, res, next) => {
                                 uid: userUid,
                                 email: decoded.email || '',
                                 name: decoded.name || 'User',
-                                profile_pic: decoded.picture || ''
+                                profile_pic: decoded.picture || '',
+                                onboarding_completed: false
                             }
                         });
                     }
@@ -162,7 +163,8 @@ const authMiddleware = async (req, res, next) => {
                         uid,
                         email: email || '',
                         name: name || 'User',
-                        profile_pic: picture || ''
+                        profile_pic: picture || '',
+                        onboarding_completed: false
                     }
                 });
             }

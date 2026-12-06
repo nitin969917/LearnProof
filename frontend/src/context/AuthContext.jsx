@@ -165,7 +165,9 @@ export const AuthProvider = ({ children }) => {
                                 premium_expires_at: res.data.premium_expires_at,
                                 premiumExpiresAt: res.data.premiumExpiresAt,
                                 days_remaining: res.data.days_remaining,
-                                daysRemaining: res.data.daysRemaining
+                                daysRemaining: res.data.daysRemaining,
+                                target_stream: res.data.target_stream ?? prev?.target_stream,
+                                onboarding_completed: res.data.onboarding_completed ?? prev?.onboarding_completed
                             }));
                             if (res.data.matrixCredentials) {
                                 safeInitMatrix(res.data.matrixCredentials).then(clientInstance => {
@@ -237,7 +239,9 @@ export const AuthProvider = ({ children }) => {
                     premium_expires_at: res.data?.premium_expires_at,
                     premiumExpiresAt: res.data?.premiumExpiresAt,
                     days_remaining: res.data?.days_remaining,
-                    daysRemaining: res.data?.daysRemaining
+                    daysRemaining: res.data?.daysRemaining,
+                    target_stream: res.data?.target_stream ?? prev?.target_stream,
+                    onboarding_completed: res.data?.onboarding_completed ?? prev?.onboarding_completed
                 }));
                 setToken(sessionToken);
 

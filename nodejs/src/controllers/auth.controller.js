@@ -26,6 +26,8 @@ const loginOrRegister = async (req, res) => {
         premiumExpiresAt: expiresAt,
         days_remaining: daysRemaining,
         daysRemaining,
+        target_stream: req.user?.target_stream || null,
+        onboarding_completed: req.user?.onboarding_completed !== undefined ? Boolean(req.user.onboarding_completed) : true,
         token: req.newSessionToken || null
     };
 
@@ -80,7 +82,9 @@ const getProfile = async (req, res) => {
         premium_expires_at: expiresAt,
         premiumExpiresAt: expiresAt,
         days_remaining: daysRemaining,
-        daysRemaining
+        daysRemaining,
+        target_stream: req.user?.target_stream || null,
+        onboarding_completed: req.user?.onboarding_completed !== undefined ? Boolean(req.user.onboarding_completed) : true
     };
 
     try {
@@ -188,7 +192,8 @@ const handleAppleLogin = async (req, res) => {
                     uid,
                     email: userEmail,
                     name: displayName,
-                    profile_pic: ''
+                    profile_pic: '',
+                    onboarding_completed: false
                 }
             });
         }
@@ -429,7 +434,8 @@ const handleLinkedInLogin = async (req, res) => {
                     uid,
                     email: userEmail,
                     name: displayName,
-                    profile_pic: pictureUrl
+                    profile_pic: pictureUrl,
+                    onboarding_completed: false
                 }
             });
         } else if (!user.profile_pic && pictureUrl) {
@@ -683,7 +689,7 @@ const handleLinkedInNativeCallback = async (req, res) => {
         if (!user) {
             isNewUser = true;
             user = await prisma.userProfile.create({
-                data: { uid, email: userEmail, name: displayName, profile_pic: pictureUrl }
+                data: { uid, email: userEmail, name: displayName, profile_pic: pictureUrl, onboarding_completed: false }
             });
         } else if (!user.profile_pic && pictureUrl) {
             user = await prisma.userProfile.update({ where: { id: user.id }, data: { profile_pic: pictureUrl } });
@@ -903,7 +909,8 @@ const verifyEmailOtp = async (req, res) => {
                     uid: newUid,
                     email: cleanEmail,
                     name: displayName,
-                    profile_pic: avatarUrl
+                    profile_pic: avatarUrl,
+                    onboarding_completed: false
                 }
             });
         }
@@ -962,9 +969,66 @@ const verifyEmailOtp = async (req, res) => {
     }
 };
 
+const VALID_ONBOARDING_STREAMS = new Set([
+    'MHT_CET_PCM',
+    'MHT_CET_PCB',
+    'JEE_MAIN',
+    'JEE_ADV',
+    'NEET',
+    'OTHER_SKILLS',
+]);
+
+/**
+ * Persists the user's one-time onboarding stream / exam selection and updates ExamProfile.
+ */
+const saveOnboardingStream = async (req, res) => {
+    try {
+        const userId = Number(req.user?.id);
+        if (!userId) {
+            return res.status(401).json({ error: 'Unauthorized' });
+        }
+
+        const stream = String(req.body?.stream || '').trim().toUpperCase();
+        if (!VALID_ONBOARDING_STREAMS.has(stream)) {
+            return res.status(400).json({ error: 'Invalid target stream selection.' });
+        }
+
+        const updatedUser = await prisma.userProfile.update({
+            where: { id: userId },
+            data: {
+                target_stream: stream,
+                onboarding_completed: true,
+            },
+        });
+
+        if (stream !== 'OTHER_SKILLS') {
+            await prisma.examProfile.upsert({
+                where: { userId },
+                create: { userId, targetBoardCode: stream },
+                update: { targetBoardCode: stream },
+            });
+        }
+
+        if (updatedUser.uid) {
+            await cacheService.set(`user:profile:${updatedUser.uid}`, updatedUser, 3600);
+        }
+        await cacheService.set(`user:profile:id:${updatedUser.id}`, updatedUser, 3600);
+
+        return res.status(200).json({
+            success: true,
+            target_stream: updatedUser.target_stream,
+            onboarding_completed: true,
+        });
+    } catch (err) {
+        console.error('saveOnboardingStream error:', err);
+        return res.status(500).json({ error: 'Failed to save onboarding stream preference.' });
+    }
+};
+
 module.exports = {
     loginOrRegister,
     getProfile,
+    saveOnboardingStream,
     handleGoogleCallback,
     getPublicStats,
     handleAppleLogin,
