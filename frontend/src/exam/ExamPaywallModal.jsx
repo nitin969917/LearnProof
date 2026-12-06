@@ -73,13 +73,15 @@ export default function ExamPaywallModal({
         return defaultPlansForBoard(boardCode, allPlans);
     }, [showAllPlans, boardCode, allPlans]);
 
-    const recommendedKey = useMemo(() => {
-        const code = String(boardCode || '').toUpperCase();
-        return (code === 'MHT_CET_PCB' || code === 'NEET') ? 'PCB_COMBO' : 'PCM_COMBO';
-    }, [boardCode]);
+    const defaultPlanKey = useMemo(() => {
+        const code = String(boardCode || 'MHT_CET_PCM').toUpperCase();
+        if (code === 'JEE_MAIN' || code === 'JEE_ADV') return 'JEE';
+        if (code === 'MHT_CET_PCM' || code === 'MHT_CET_PCB' || code === 'NEET') return code;
+        return visiblePlans[0]?.key || 'MHT_CET_PCM';
+    }, [boardCode, visiblePlans]);
 
-    const [selectedPlanKey, setSelectedPlanKey] = useState(recommendedKey);
-    const [durationKey, setDurationKey] = useState('3m');
+    const [selectedPlanKey, setSelectedPlanKey] = useState(defaultPlanKey);
+    const [durationKey, setDurationKey] = useState('1m');
     const [showCouponBox, setShowCouponBox] = useState(false);
     const [couponInput, setCouponInput] = useState('');
     const [appliedCoupon, setAppliedCoupon] = useState('');
@@ -92,11 +94,12 @@ export default function ExamPaywallModal({
 
     useEffect(() => {
         if (!isOpen) return;
-        setSelectedPlanKey(recommendedKey);
+        setSelectedPlanKey(defaultPlanKey);
+        setDurationKey('1m');
         setCouponError('');
         setPendingLinkOrder(null);
         setShowCouponBox(Boolean(appliedCoupon));
-    }, [isOpen, recommendedKey, appliedCoupon]);
+    }, [isOpen, defaultPlanKey, appliedCoupon]);
 
     useEffect(() => {
         if (!isOpen || !selectedPlanKey) return;
