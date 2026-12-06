@@ -1,52 +1,240 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Award, BookOpen, CheckCircle, Star, ArrowRight, Youtube, Shield, Zap, Trophy, Target, Clock, Coffee, Lightbulb, TrendingUp, Sparkles, FileText, MessageSquare, CheckSquare, Search, AlertTriangle, Users, ChevronDown, ChevronLeft, ChevronRight, Download, Laptop, Monitor, AlertCircle, Smartphone, Linkedin, Menu, X, Gift, School, Share2, Mail } from 'lucide-react';
-import { GoogleLogin, useGoogleLogin } from '@react-oauth/google';
+import React, { useState, useEffect, useRef } from 'react';
+// eslint-disable-next-line no-unused-vars
+import { motion, AnimatePresence, useScroll, useTransform, useSpring, useReducedMotion } from 'framer-motion';
+import {
+  Award,
+  BookOpen,
+  CheckCircle,
+  ArrowRight,
+  Zap,
+  Target,
+  Clock,
+  TrendingUp,
+  Sparkles,
+  FileText,
+  MessageSquare,
+  CheckSquare,
+  AlertTriangle,
+  Users,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Laptop,
+  Monitor,
+  AlertCircle,
+  Smartphone,
+  Linkedin,
+  Menu,
+  X,
+  Atom,
+  Dna,
+  Layers,
+  History,
+  Play,
+  PauseCircle,
+  BarChart3,
+  ListChecks,
+  Shield,
+} from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
-import { useNavigate, useLocation, Navigate } from "react-router-dom";
-import axios from "axios";
+import { useNavigate, useLocation, Navigate, Link } from 'react-router-dom';
+import axios from 'axios';
 import UserAvatar from './Common/UserAvatar.jsx';
-import { resolvePostAuthRedirect, setAuthRedirect, clearAuthRedirect } from '../utils/authRedirect';
+import { resolvePostAuthRedirect, setAuthRedirect } from '../utils/authRedirect';
+import { TopScrollRail, SeamBridge, ConnectedSection } from './LandingTransitions';
 
 const faqs = [
-    {
-        q: "What is LearnProof AI?",
-        a: "LearnProof AI is an advanced educational platform that uses artificial intelligence to transform YouTube videos into comprehensive learning experiences, complete with automated notes, interactive quizzes, and verifiable certificates."
-    },
-    {
-        q: "How does the YouTube Course Tracker work?",
-        a: "By simply importing a YouTube video or playlist, LearnProof AI tracks your progress, parses the content for intuition, and ensures you're mastering the material through AI-grounded assessments."
-    },
-    {
-        q: "Are the certificates truly verifiable?",
-        a: "Yes. Every certificate issued by LearnProof AI comes with a unique Verification ID and a public link that can be shared on LinkedIn, resumes, or portfolios for employers to authenticate."
-    },
-    {
-        q: "Is LearnProof AI free to use?",
-        a: "We offer a generous free tier that allows anyone to start learning immediately without a credit card. Advanced features and higher limits are available for power learners."
-    },
-    {
-        q: "How does the AI generate quizzes and notes?",
-        a: "Our proprietary AI engine analyzes the video content and descriptions to extract key insights, creating contextually accurate summaries and challenging quizzes tailored to the specific material."
-    }
+  {
+    category: 'Exams',
+    q: 'Which competitive exams are supported?',
+    a: 'LearnProof AI supports MHT-CET PCM, MHT-CET PCB, JEE Main, JEE Advanced and NEET UG.',
+  },
+  {
+    category: 'Exams',
+    q: 'How many practice questions are available?',
+    a: 'Our examination platform contains over 55,000 listed practice questions across MHT-CET, JEE Main, JEE Advanced and NEET UG, along with over 440 examination papers.',
+  },
+  {
+    category: 'Practice',
+    q: 'Can I practise chapter-wise PYQs?',
+    a: 'Yes. Select your examination, choose Physics, Chemistry, Mathematics or Biology, pick any chapter and practise in focused question sets.',
+  },
+  {
+    category: 'Practice',
+    q: 'Can I attempt full examination papers?',
+    a: 'Yes. Each examination includes available shift and previous examination papers that you can attempt in our timed, exam-style interface.',
+  },
+  {
+    category: 'Practice',
+    q: 'Can I resume incomplete practice attempts?',
+    a: 'Yes. Eligible paused or in-progress attempts appear in your Exam Attempt History so you can pick up where you left off.',
+  },
+  {
+    category: 'AI & Analysis',
+    q: 'What information is available in my scorecard?',
+    a: 'After submitting a test, your scorecard displays total marks, percentage, accuracy, correct, incorrect and skipped question counts, time taken and a question-by-question breakdown.',
+  },
+  {
+    category: 'AI & Analysis',
+    q: 'How does the AI Study Analyser work?',
+    a: 'The AI Study Analyser reviews your submitted test performance, pace and wrong answers to highlight focus topics and concepts that need revision.',
+  },
+  {
+    category: 'AI & Analysis',
+    q: 'Can AI explain my incorrect answers?',
+    a: 'Yes. From the question breakdown, the AI Solution & Doubt Solver provides step-by-step mathematical explanations, why your chosen option was incorrect, and follow-up doubt support.',
+  },
+  {
+    category: 'Exams',
+    q: 'Is LearnProof AI free to use?',
+    a: 'Creating an account and accessing competitive examination practice on LearnProof AI — including chapter-wise PYQs, examination papers, scorecards and AI doubt solving — is currently free after signing in.',
+  },
+];
+
+const examCategories = [
+  {
+    code: 'MHT_CET_PCM',
+    name: 'MHT-CET PCM',
+    tag: 'Maharashtra CET',
+    subjects: 'Physics, Chemistry & Maths',
+    subjectPills: ['Physics', 'Chemistry', 'Maths'],
+    pyqs: '15,758',
+    papers: '98',
+    icon: <Atom className="w-5 h-5" />,
+    gradient: 'from-orange-500 to-red-500',
+    glow: 'rgba(249,115,22,0.16)',
+    badge: 'bg-orange-50 text-orange-600 border-orange-200',
+  },
+  {
+    code: 'MHT_CET_PCB',
+    name: 'MHT-CET PCB',
+    tag: 'Maharashtra CET',
+    subjects: 'Physics, Chemistry & Biology',
+    subjectPills: ['Physics', 'Chemistry', 'Biology'],
+    pyqs: '14,532',
+    papers: '16',
+    icon: <Dna className="w-5 h-5" />,
+    gradient: 'from-violet-500 to-purple-600',
+    glow: 'rgba(139,92,246,0.16)',
+    badge: 'bg-purple-50 text-purple-700 border-purple-200',
+  },
+  {
+    code: 'JEE_MAIN',
+    name: 'JEE Main',
+    tag: 'National · NTA',
+    subjects: 'Physics, Chemistry & Maths',
+    subjectPills: ['Physics', 'Chemistry', 'Maths'],
+    pyqs: '15,202',
+    papers: '202',
+    icon: <Atom className="w-5 h-5" />,
+    gradient: 'from-blue-500 to-indigo-600',
+    glow: 'rgba(59,130,246,0.16)',
+    badge: 'bg-blue-50 text-blue-700 border-blue-200',
+  },
+  {
+    code: 'JEE_ADV',
+    name: 'JEE Advanced',
+    tag: 'IIT Entrance',
+    subjects: 'Paper 1 & Paper 2 practice',
+    subjectPills: ['Paper 1', 'Paper 2', 'PCM'],
+    pyqs: '3,081',
+    papers: '77',
+    icon: <Layers className="w-5 h-5" />,
+    gradient: 'from-indigo-500 to-blue-700',
+    glow: 'rgba(99,102,241,0.16)',
+    badge: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  },
+  {
+    code: 'NEET',
+    name: 'NEET UG',
+    tag: 'Medical · NTA',
+    subjects: 'Physics, Chemistry & Biology',
+    subjectPills: ['Physics', 'Chemistry', 'Biology'],
+    pyqs: '8,243',
+    papers: '51',
+    icon: <Dna className="w-5 h-5" />,
+    gradient: 'from-emerald-500 to-green-600',
+    glow: 'rgba(16,185,129,0.16)',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  },
+];
+
+const demoScreens = [
+  {
+    id: 'portal',
+    label: 'Exam Portal',
+    title: 'Competitive Exams Portal',
+    caption: 'Choose from MHT-CET PCM, MHT-CET PCB, JEE Main, JEE Advanced and NEET UG.',
+    src: '/assets/01-exam-portal-hero.png',
+  },
+  {
+    id: 'subjects',
+    label: 'Subjects',
+    title: 'Subject & Mock Selection',
+    caption: 'Jump into Physics, Chemistry, Mathematics, Biology or full shift mock papers.',
+    src: '/assets/02-subject-selection.png',
+  },
+  {
+    id: 'chapters',
+    label: 'Chapters',
+    title: 'Chapter-wise Practice',
+    caption: 'Browse chapters with question counts and your completed set progress.',
+    src: '/assets/03-chapter-practice.png',
+  },
+  {
+    id: 'sets',
+    label: 'Practice Sets',
+    title: 'Focused Question Sets',
+    caption: 'Solve manageable 30-question sets with clear duration and marks.',
+    src: '/assets/04-practice-set-selection.png',
+  },
+  {
+    id: 'cbt',
+    label: 'Exam Interface',
+    title: 'Timed CBT Examination Screen',
+    caption: 'Countdown timer, question palette, mark for review, save & next and full-screen mode.',
+    src: '/assets/05-exam-interface.png',
+  },
+  {
+    id: 'scorecard',
+    label: 'Scorecard & AI',
+    title: 'Scorecard & AI Study Analyser',
+    caption: 'Marks, accuracy, time taken and AI-identified focus topics after every test.',
+    src: '/assets/07-score-and-analysis.png',
+  },
+  {
+    id: 'ai-doubt',
+    label: 'AI Solutions',
+    title: 'Step-by-Step AI Doubt Solver',
+    caption: 'See mathematical derivations, why wrong options fail, and ask follow-up doubts.',
+    src: '/assets/10-ai-solution.png',
+  },
+  {
+    id: 'history',
+    label: 'History',
+    title: 'Exam Attempt History',
+    caption: 'Resume paused attempts or revisit completed scorecards anytime.',
+    src: '/assets/06-attempt-history.png',
+  },
 ];
 
 const teamMembers = [
   {
-    name: "Nitin Gaikwad",
-    role: "Founder & CTO",
-    avatar: "/founders/nitin.jpg",
-    bio: "Nitin is the creator and lead developer of LearnProof AI, building AI-powered study tools for lifelong learners.",
-    linkedin: "https://www.linkedin.com/in/nitin9699"
+    name: 'Nitin Gaikwad',
+    role: 'Founder & CTO',
+    avatar: '/founders/nitin.jpg',
+    bio: 'Nitin is the creator and lead developer of LearnProof AI, building AI-powered study tools for lifelong learners.',
+    linkedin: 'https://www.linkedin.com/in/nitin9699',
   },
   {
-    name: "Avishkar Kakade",
-    role: "Co-Founder & CEO",
-    avatar: "/founders/avishkar.jpg",
-    bio: "Avishkar is the Co-Founder of LearnProof AI, driving strategic vision, growth, and community partnerships.",
-    linkedin: "https://www.linkedin.com/in/avishkar-kakade-16536124b/"
-  }
+    name: 'Avishkar Kakade',
+    role: 'Co-Founder & CEO',
+    avatar: '/founders/avishkar.jpg',
+    bio: 'Avishkar is the Co-Founder of LearnProof AI, driving strategic vision, growth, and community partnerships.',
+    linkedin: 'https://www.linkedin.com/in/avishkar-kakade-16536124b/',
+  },
 ];
 
 const TeamLeadershipCarousel = () => {
@@ -57,2000 +245,2646 @@ const TeamLeadershipCarousel = () => {
     if (isPaused) return;
     const timer = setInterval(() => {
       setActiveIdx((prev) => (prev + 1) % teamMembers.length);
-    }, 4500);
+    }, 5000);
     return () => clearInterval(timer);
   }, [isPaused]);
 
+  const activeMember = teamMembers[activeIdx];
+
   return (
-    <motion.div 
-      initial={{ opacity: 0, x: 35 }}
-      whileInView={{ opacity: 1, x: 0 }}
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
-      transition={{ duration: 0.7 }}
+      transition={{ duration: 0.5 }}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      className="lg:col-span-5 flex flex-col justify-between bg-gradient-to-br from-white via-orange-50/10 to-orange-50/30 backdrop-blur-md border border-orange-100 dark:border-gray-700 rounded-3xl p-6 sm:p-8 shadow-lg shadow-orange-100/50 hover:shadow-xl transition-all duration-300 relative overflow-hidden group min-h-[440px]"
+      className="lg:col-span-5 flex flex-col justify-between bg-white/95 backdrop-blur-md border border-orange-100/90 hover:border-orange-300 rounded-3xl p-6 sm:p-7 shadow-[0_8px_28px_rgba(16,24,40,0.05)] transition-all duration-300 relative overflow-hidden"
     >
-      {/* Decorative background circle */}
-      <div className="absolute -top-10 -right-10 w-40 h-40 bg-orange-100/50 rounded-full blur-2xl group-hover:bg-orange-200/50 transition-all duration-500" />
-      
-      <div className="relative z-10 flex flex-col h-full justify-between gap-6">
+      <div className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 bg-orange-100/50 rounded-full blur-3xl" />
+
+      <div className="relative z-10 flex flex-col h-full justify-between gap-5">
+        {/* Top bar */}
         <div>
-          <div className="flex items-center justify-between mb-4">
-            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-orange-100 text-orange-600 text-xs sm:text-sm font-bold border border-orange-200">
-              <Users size={14} /> Our Team
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-600 text-[11px] font-bold uppercase tracking-wider border border-orange-200/80">
+              <Users size={12} /> Leadership
             </span>
             <div className="flex items-center gap-1.5">
               <button
                 onClick={() => setActiveIdx((prev) => (prev - 1 + teamMembers.length) % teamMembers.length)}
-                className="p-1.5 rounded-xl bg-orange-50 dark:bg-gray-800 hover:bg-orange-100 dark:hover:bg-gray-700 text-orange-600 dark:text-orange-400 transition cursor-pointer border border-orange-100 dark:border-gray-700"
+                className="w-8 h-8 rounded-xl bg-gray-50 hover:bg-orange-50 text-gray-500 hover:text-orange-600 transition cursor-pointer border border-gray-200/80 hover:border-orange-200 flex items-center justify-center"
                 title="Previous Leader"
+                aria-label="Previous Leader"
               >
-                <ChevronLeft size={16} />
+                <ChevronLeft size={15} />
               </button>
               <button
                 onClick={() => setActiveIdx((prev) => (prev + 1) % teamMembers.length)}
-                className="p-1.5 rounded-xl bg-orange-50 dark:bg-gray-800 hover:bg-orange-100 dark:hover:bg-gray-700 text-orange-600 dark:text-orange-400 transition cursor-pointer border border-orange-100 dark:border-gray-700"
+                className="w-8 h-8 rounded-xl bg-gray-50 hover:bg-orange-50 text-gray-500 hover:text-orange-600 transition cursor-pointer border border-gray-200/80 hover:border-orange-200 flex items-center justify-center"
                 title="Next Leader"
+                aria-label="Next Leader"
               >
-                <ChevronRight size={16} />
+                <ChevronRight size={15} />
               </button>
             </div>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 dark:text-white leading-tight mb-2">
-            Team & <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">Leadership</span>
-          </h2>
-          <p className="text-gray-500 text-xs sm:text-sm mb-4 leading-relaxed">
-            Meet the leadership driving LearnProof AI's vision and platform growth.
+
+          <h3 className="text-xl sm:text-2xl font-black text-gray-900 tracking-tight">
+            Team &amp; <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">Leadership</span>
+          </h3>
+          <p className="text-gray-500 text-xs sm:text-sm mt-1 leading-relaxed">
+            Meet the founders building LearnProof AI&apos;s platform and learning experience.
           </p>
         </div>
 
-        {/* Auto-Swapping Horizontal Member Card */}
-        <div className="relative overflow-hidden min-h-[200px]">
+        {/* Founder Switcher Strip */}
+        <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2 sm:gap-2.5">
+          {teamMembers.map((member, idx) => {
+            const isSelected = idx === activeIdx;
+            return (
+              <button
+                key={member.name}
+                type="button"
+                onClick={() => setActiveIdx(idx)}
+                className={`flex items-center gap-2 sm:gap-2.5 p-2 sm:p-2.5 rounded-2xl border text-left transition-all cursor-pointer ${
+                  isSelected
+                    ? 'bg-orange-50/70 border-orange-300 shadow-sm'
+                    : 'bg-gray-50/70 border-gray-200/70 hover:border-orange-200 hover:bg-orange-50/30'
+                }`}
+                aria-label={`View ${member.name}`}
+              >
+                <UserAvatar
+                  src={member.avatar}
+                  name={member.name}
+                  className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl shrink-0 border ${
+                    isSelected ? 'border-orange-400' : 'border-gray-200'
+                  }`}
+                  textClassName="text-xs sm:text-sm font-black"
+                />
+                <div className="min-w-0">
+                  <p className="text-xs font-extrabold text-gray-900 truncate">{member.name}</p>
+                  <p className={`text-[10px] font-semibold truncate ${isSelected ? 'text-orange-600' : 'text-gray-500'}`}>
+                    {member.role}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Active Founder Spotlight Card */}
+        <div className="relative overflow-hidden">
           <AnimatePresence mode="wait">
             <motion.div
               key={activeIdx}
-              initial={{ opacity: 0, x: 25 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -25 }}
-              transition={{ duration: 0.35, ease: "easeInOut" }}
-              className="bg-white/90 dark:bg-gray-800/90 border border-orange-100 dark:border-gray-700 rounded-2xl p-5 shadow-md flex flex-col justify-between"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+              className="bg-gradient-to-br from-[#FFF9F2] to-white border border-orange-100 rounded-2xl p-4 sm:p-5"
             >
-              <div className="flex items-center gap-4 mb-3">
-                <UserAvatar 
-                  src={teamMembers[activeIdx].avatar} 
-                  name={teamMembers[activeIdx].name} 
-                  className="w-16 h-16 rounded-2xl border-2 border-orange-500/20 shadow-md shadow-orange-200 shrink-0"
-                  textClassName="text-xl font-black"
+              <div className="flex items-center gap-3.5 mb-3">
+                <UserAvatar
+                  src={activeMember.avatar}
+                  name={activeMember.name}
+                  className="w-14 h-14 rounded-2xl border-2 border-orange-200 shadow-sm shrink-0"
+                  textClassName="text-lg font-black"
                 />
                 <div className="min-w-0 flex-1">
-                  <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white truncate">
-                    {teamMembers[activeIdx].name}
-                  </h3>
-                  <p className="text-xs font-bold text-orange-600 dark:text-orange-400">
-                    {teamMembers[activeIdx].role}
-                  </p>
+                  <h4 className="text-base sm:text-lg font-extrabold text-gray-900 truncate">
+                    {activeMember.name}
+                  </h4>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-orange-100/80 text-orange-700 text-[11px] font-bold mt-0.5">
+                    {activeMember.role}
+                  </span>
                 </div>
               </div>
-              <p className="text-gray-600 dark:text-gray-300 text-xs sm:text-sm leading-relaxed mb-4 min-h-[42px]">
-                {teamMembers[activeIdx].bio}
+
+              <p className="text-gray-600 text-xs sm:text-sm leading-relaxed mb-4 min-h-[40px]">
+                {activeMember.bio}
               </p>
-              <div>
-                <a 
-                  href={teamMembers[activeIdx].linkedin} 
-                  target="_blank" 
+
+              <div className="flex items-center justify-between gap-3">
+                <a
+                  href={activeMember.linkedin}
+                  target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-[#0a66c2] hover:bg-[#004182] text-white rounded-xl font-bold text-xs shadow-sm hover:shadow transition-all duration-300 transform hover:-translate-y-0.5"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 bg-[#0a66c2] hover:bg-[#004182] text-white rounded-xl font-bold text-xs shadow-sm transition-all duration-200"
                 >
-                  <Linkedin size={14} fill="currentColor" />
+                  <Linkedin size={13} fill="currentColor" />
                   <span>LinkedIn Profile</span>
                 </a>
+                <span className="text-[11px] font-semibold text-gray-400">
+                  {activeIdx + 1} / {teamMembers.length}
+                </span>
               </div>
             </motion.div>
           </AnimatePresence>
         </div>
 
-        {/* Footer & Carousel Pagination Dots */}
-        <div>
-          <div className="flex items-center justify-center gap-2 mb-4">
-            {teamMembers.map((member, idx) => (
-              <button
-                key={member.name}
-                onClick={() => setActiveIdx(idx)}
-                className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer ${
-                  idx === activeIdx 
-                    ? 'w-7 bg-orange-500 shadow-sm shadow-orange-300' 
-                    : 'w-2.5 bg-orange-200 hover:bg-orange-300'
-                }`}
-                title={member.name}
-              />
-            ))}
-          </div>
-
-          <div className="pt-4 border-t border-orange-100/80 dark:border-gray-700">
-            <p className="text-xs text-gray-400 leading-relaxed text-center sm:text-left">
-              Interested in collaborating or joining the team? Contact us at <a href="mailto:founder@learnproofai.com" className="text-orange-500 hover:underline font-semibold">founder@learnproofai.com</a>.
-            </p>
-          </div>
+        {/* Contact Footer */}
+        <div className="pt-3.5 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="text-gray-400 font-medium">Collaborate or join the team:</span>
+          <a href="mailto:founder@learnproofai.com" className="text-orange-600 hover:text-orange-700 hover:underline font-bold">
+            founder@learnproofai.com
+          </a>
         </div>
       </div>
     </motion.div>
   );
 };
 
+const faqCategories = ['All', 'Exams', 'Practice', 'AI & Analysis'];
+
 const FAQSection = () => {
-    const [openIndex, setOpenIndex] = useState(null);
-    const toggle = (i) => setOpenIndex(openIndex === i ? null : i);
+  const [activeCategory, setActiveCategory] = useState('All');
+  const [openQuestion, setOpenQuestion] = useState(faqs[0].q);
 
-    return (
-        <section id="faq" className="py-24 px-4 sm:px-8 lg:px-16 bg-gradient-to-br from-gray-50 to-orange-50/40 border-t border-orange-100">
-            <div className="max-w-5xl mx-auto">
-                {/* Header */}
-                <motion.div
-                    initial={{ opacity: 0, y: 30 }}
-                    whileInView={{ opacity: 1, y: 0 }}
-                    viewport={{ once: true }}
-                    className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-16"
-                >
-                    <div>
-                        <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-orange-100 text-orange-600 text-sm font-bold mb-4">
-                            <Sparkles size={14} /> FAQs
-                        </span>
-                        <h2 className="text-3xl lg:text-5xl font-black text-gray-900 leading-tight">
-                            Common <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">Questions</span>
-                        </h2>
-                    </div>
-                    <p className="text-gray-500 text-base lg:text-lg max-w-sm leading-relaxed">
-                        Everything you need to know about the LearnProof AI ecosystem.
-                    </p>
-                </motion.div>
+  const visibleFaqs =
+    activeCategory === 'All'
+      ? faqs
+      : faqs.filter((item) => item.category === activeCategory);
 
-                {/* Accordion Items */}
-                <div className="space-y-3">
-                    {faqs.map((item, i) => {
-                        const isOpen = openIndex === i;
-                        return (
-                            <motion.div
-                                key={i}
-                                initial={{ opacity: 0, y: 20 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true }}
-                                transition={{ delay: i * 0.08 }}
-                            >
-                                <button
-                                    onClick={() => toggle(i)}
-                                    className={`w-full text-left rounded-2xl border transition-all duration-300 overflow-hidden focus:outline-none ${
-                                        isOpen
-                                            ? 'bg-white border-orange-300 shadow-lg shadow-orange-100'
-                                            : 'bg-white/70 border-gray-200 hover:border-orange-200 hover:shadow-md'
-                                    }`}
-                                >
-                                    {/* Question row */}
-                                    <div className="flex items-center gap-4 px-6 py-5">
-                                        {/* Number badge */}
-                                        <div className={`flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center text-sm font-black transition-colors duration-300 ${
-                                            isOpen ? 'bg-gradient-to-br from-orange-500 to-red-500 text-white shadow-md shadow-orange-200' : 'bg-orange-50 text-orange-400'
-                                        }`}>
-                                            {String(i + 1).padStart(2, '0')}
-                                        </div>
+  const handleCategoryChange = (cat) => {
+    setActiveCategory(cat);
+    const nextList = cat === 'All' ? faqs : faqs.filter((item) => item.category === cat);
+    if (nextList.length > 0 && !nextList.some((item) => item.q === openQuestion)) {
+      setOpenQuestion(nextList[0].q);
+    }
+  };
 
-                                        <span className={`flex-1 text-base sm:text-lg font-bold transition-colors duration-300 ${isOpen ? 'text-orange-600' : 'text-gray-800'}`}>
-                                            {item.q}
-                                        </span>
+  const supportCard = (
+    <div className="bg-white/95 border border-orange-100/90 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_8px_24px_rgba(16,24,40,0.04)]">
+      <div className="flex items-start gap-3 sm:gap-3.5">
+        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-center text-orange-600 shrink-0">
+          <MessageSquare size={17} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm sm:text-base font-extrabold text-gray-900">
+            Still have questions?
+          </h3>
+          <p className="text-xs text-gray-500 mt-1 leading-relaxed">
+            Reach out directly to our team or explore all supported exams inside the portal.
+          </p>
+          <div className="mt-3.5 flex flex-wrap items-center gap-2">
+            <a
+              href="mailto:founder@learnproofai.com"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-bold border border-orange-200/80 transition"
+            >
+              <span>Contact Support</span>
+              <ArrowRight size={13} />
+            </a>
+            <a
+              href="#exams"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:py-2 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-bold border border-gray-200/80 transition"
+            >
+              <span>Browse Exams</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 
-                                        {/* Chevron */}
-                                        <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 ${
-                                            isOpen ? 'bg-orange-500 text-white rotate-180' : 'bg-gray-100 text-gray-400'
-                                        }`}>
-                                            <ChevronDown size={16} />
-                                        </div>
-                                    </div>
-
-                                    {/* Answer — animated */}
-                                    <AnimatePresence initial={false}>
-                                        {isOpen && (
-                                            <motion.div
-                                                key="answer"
-                                                initial={{ height: 0, opacity: 0 }}
-                                                animate={{ height: 'auto', opacity: 1 }}
-                                                exit={{ height: 0, opacity: 0 }}
-                                                transition={{ duration: 0.3, ease: 'easeInOut' }}
-                                                className="overflow-hidden"
-                                            >
-                                                <div className="px-6 pb-6 pt-0">
-                                                    <div className="h-px bg-orange-100 mb-4" />
-                                                    <p className="text-gray-600 leading-relaxed text-sm sm:text-base pl-[52px]">
-                                                        {item.a}
-                                                    </p>
-                                                </div>
-                                            </motion.div>
-                                        )}
-                                    </AnimatePresence>
-                                </button>
-                            </motion.div>
-                        );
-                    })}
-                </div>
+  return (
+    <ConnectedSection
+      id="faq"
+      enterY={30}
+      exitY={-12}
+      enterScale={1}
+      exitScale={1}
+      className="py-12 sm:py-20 px-4 sm:px-8 lg:px-16 bg-gradient-to-b from-orange-50/35 via-[#FFFBF7] to-orange-50"
+    >
+      <div className="max-w-6xl mx-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-10 items-start">
+          {/* Left Sticky Column on Desktop: Header, Filter Pills & Support Card tightly stacked */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.45 }}
+            className="lg:col-span-5 lg:sticky lg:top-24 flex flex-col gap-4 sm:gap-5 text-center lg:text-left"
+          >
+            <div>
+              <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-orange-100 text-orange-600 text-xs sm:text-sm font-bold mb-3 border border-orange-200">
+                <Sparkles size={14} /> FAQs
+              </span>
+              <h2 className="text-2xl min-[380px]:text-3xl sm:text-4xl lg:text-5xl font-black text-gray-900 leading-tight tracking-tight">
+                Common <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">Questions</span>
+              </h2>
+              <p className="text-gray-500 text-xs sm:text-base mt-2.5 max-w-lg mx-auto lg:mx-0 leading-relaxed">
+                Everything you need to know about practising for CET, JEE and NEET on LearnProof AI.
+              </p>
             </div>
 
-            {/* FAQ Schema for Google */}
-            <script type="application/ld+json">
-                {JSON.stringify({
-                    "@context": "https://schema.org",
-                    "@type": "FAQPage",
-                    "mainEntity": faqs.map(f => ({
-                        "@type": "Question",
-                        "name": f.q,
-                        "acceptedAnswer": { "@type": "Answer", "text": f.a }
-                    }))
-                })}
-            </script>
-        </section>
-    );
+            {/* Category Filter Pills */}
+            <div className="flex flex-wrap justify-center lg:justify-start gap-1.5 sm:gap-2">
+              {faqCategories.map((cat) => {
+                const count =
+                  cat === 'All'
+                    ? faqs.length
+                    : faqs.filter((item) => item.category === cat).length;
+                const isSelected = activeCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => handleCategoryChange(cat)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] sm:text-xs font-bold transition-all cursor-pointer border ${
+                      isSelected
+                        ? 'bg-gradient-to-r from-orange-500 to-red-500 text-white border-transparent shadow-sm shadow-orange-200'
+                        : 'bg-white/90 text-gray-600 border-orange-100 hover:border-orange-300 hover:text-orange-600'
+                    }`}
+                  >
+                    <span>{cat}</span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        isSelected ? 'bg-white/20 text-white' : 'bg-orange-50 text-orange-600'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Desktop Support Card directly beneath filter pills */}
+            <div className="hidden lg:block pt-1 text-left">
+              {supportCard}
+            </div>
+          </motion.div>
+
+          {/* Right Column: Unified Sleek Accordion Panel */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.45, delay: 0.08 }}
+            className="lg:col-span-7 bg-white/95 border border-orange-100/90 rounded-2xl sm:rounded-3xl p-2 sm:p-3.5 shadow-[0_10px_32px_rgba(16,24,40,0.05)] divide-y divide-orange-100/60"
+          >
+            {visibleFaqs.map((item, idx) => {
+              const isOpen = openQuestion === item.q;
+              const numLabel = String(idx + 1).padStart(2, '0');
+              return (
+                <div key={item.q} className="py-1 first:pt-0 last:pb-0">
+                  <button
+                    type="button"
+                    onClick={() => setOpenQuestion(isOpen ? null : item.q)}
+                    className={`w-full text-left rounded-xl sm:rounded-2xl transition-all duration-200 focus:outline-none cursor-pointer ${
+                      isOpen ? 'bg-[#FFF9F2]/90' : 'hover:bg-orange-50/40'
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 sm:gap-3.5 px-2.5 sm:px-4 py-3 sm:py-4">
+                      <span
+                        className={`flex-shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl flex items-center justify-center text-[11px] sm:text-xs font-black transition-all duration-200 ${
+                          isOpen
+                            ? 'bg-gradient-to-br from-orange-500 to-red-500 text-white shadow-sm shadow-orange-200'
+                            : 'bg-orange-50 text-orange-500 border border-orange-100'
+                        }`}
+                      >
+                        {numLabel}
+                      </span>
+
+                      <div className="flex-1 min-w-0">
+                        <span
+                          className={`block text-[13px] sm:text-base font-bold leading-snug transition-colors duration-200 ${
+                            isOpen ? 'text-gray-900' : 'text-gray-800'
+                          }`}
+                        >
+                          {item.q}
+                        </span>
+                      </div>
+
+                      <span className="hidden sm:inline-flex px-2 py-0.5 rounded-md bg-white border border-orange-100 text-[10px] font-bold text-gray-400 shrink-0">
+                        {item.category}
+                      </span>
+
+                      <div
+                        className={`flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200 ${
+                          isOpen
+                            ? 'bg-orange-500 text-white rotate-180'
+                            : 'bg-gray-100 text-gray-500'
+                        }`}
+                      >
+                        <ChevronDown size={15} />
+                      </div>
+                    </div>
+
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          key="answer"
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.25, ease: 'easeInOut' }}
+                          className="overflow-hidden"
+                        >
+                          <div className="px-2.5 sm:px-4 pb-3.5 sm:pb-4 pt-0">
+                            <p className="text-gray-600 leading-relaxed text-xs sm:text-sm pl-[38px] sm:pl-[46px] pr-1 sm:pr-2">
+                              {item.a}
+                            </p>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </button>
+                </div>
+              );
+            })}
+          </motion.div>
+
+          {/* Mobile Support Card directly below FAQ list */}
+          <div className="lg:hidden">
+            {supportCard}
+          </div>
+        </div>
+      </div>
+
+      <script type="application/ld+json">
+        {JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: faqs.map((f) => ({
+            '@type': 'Question',
+            name: f.q,
+            acceptedAnswer: { '@type': 'Answer', text: f.a },
+          })),
+        })}
+      </script>
+    </ConnectedSection>
+  );
 };
 
 const LandingPage = () => {
-    const navigate = useNavigate();
-    const location = useLocation();
-    const { login, user, loading } = useAuth();
-    
-    const [showContent, setShowContent] = useState(false);
-    const [scrollY, setScrollY] = useState(0);
-    const [userCount, setUserCount] = useState(null);
-    const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-    // Only treat as logging in if the URL hash actually contains an incoming Google OAuth token
-    const [isLoggingIn, setIsLoggingIn] = useState(() => {
-        const hash = window.location.hash;
-        return hash.includes("id_token") || hash.includes("credential");
-    });
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { login, user, loading } = useAuth();
 
-    // Dynamic Device Detection (Apple iOS/macOS, Android, Desktop)
-    const [deviceInfo, setDeviceInfo] = useState(() => {
-        if (typeof window === 'undefined' || typeof navigator === 'undefined') {
-            return { isApple: false, isIOS: false, isAndroid: false, isMac: false };
-        }
-        const ua = navigator.userAgent || '';
-        const platform = navigator.platform || '';
-        const isIOSDevice = /iPhone|iPad|iPod/i.test(ua) || (platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-        const isMacDevice = /Macintosh|MacIntel|MacPPC|Mac68K/i.test(ua) && !isIOSDevice;
-        const isApple = isIOSDevice || isMacDevice;
-        const isAndroidDevice = /Android/i.test(ua);
-        return {
-            isApple,
-            isIOS: isIOSDevice,
-            isAndroid: isAndroidDevice,
-            isMac: isMacDevice,
-        };
-    });
+  const [showContent, setShowContent] = useState(false);
+  const [userCount, setUserCount] = useState(null);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [activeDemoIdx, setActiveDemoIdx] = useState(0);
+  const [isDemoPaused, setIsDemoPaused] = useState(false);
+  const [isLoggingIn, setIsLoggingIn] = useState(() => {
+    const hash = window.location.hash;
+    return hash.includes('id_token') || hash.includes('credential');
+  });
 
-    // Safety watchdog & bfcache return listener: Never allow isLoggingIn to freeze the UI in an infinite loading state
-    useEffect(() => {
-        const handlePageShow = () => {
-            const hash = window.location.hash || '';
-            if (!hash.includes("id_token") && !hash.includes("credential")) {
-                setIsLoggingIn(false);
-                sessionStorage.removeItem("is_logging_in");
-            }
-        };
+  useEffect(() => {
+    if (isDemoPaused) return;
+    const id = setInterval(() => {
+      setActiveDemoIdx((prev) => (prev + 1) % demoScreens.length);
+    }, 3800);
+    return () => clearInterval(id);
+  }, [isDemoPaused]);
 
-        window.addEventListener('pageshow', handlePageShow);
-        return () => window.removeEventListener('pageshow', handlePageShow);
-    }, []);
-
-    useEffect(() => {
-        if (isLoggingIn) {
-            const watchdog = setTimeout(() => {
-                setIsLoggingIn(false);
-                sessionStorage.removeItem("is_logging_in");
-            }, 6000);
-            return () => clearTimeout(watchdog);
-        }
-    }, [isLoggingIn]);
-
-    const handleMobileLinkClick = (id) => {
-        setIsMobileMenuOpen(false);
-        setTimeout(() => {
-            const element = document.getElementById(id);
-            if (element) {
-                element.scrollIntoView({ behavior: 'smooth' });
-            }
-        }, 150);
+  useEffect(() => {
+    const handlePageShow = () => {
+      const hash = window.location.hash || '';
+      if (!hash.includes('id_token') && !hash.includes('credential')) {
+        setIsLoggingIn(false);
+        sessionStorage.removeItem('is_logging_in');
+      }
     };
 
-    const getRedirectTarget = () => resolvePostAuthRedirect();
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
+  }, []);
 
-    const clearRedirectTarget = () => clearAuthRedirect();
+  useEffect(() => {
+    if (isLoggingIn) {
+      const watchdog = setTimeout(() => {
+        setIsLoggingIn(false);
+        sessionStorage.removeItem('is_logging_in');
+      }, 6000);
+      return () => clearTimeout(watchdog);
+    }
+  }, [isLoggingIn]);
 
-    const handleGoogleSuccess = async (credentialResponse, targetRedirect = null) => {
-        try {
-            const idToken = credentialResponse.credential || credentialResponse.id_token;
-            
-            if (!idToken) {
-                console.error("No ID token received", credentialResponse);
-                setIsLoggingIn(false);
-                sessionStorage.removeItem("is_logging_in");
-                return;
-            }
+  const handleMobileLinkClick = (id) => {
+    setIsMobileMenuOpen(false);
+    setTimeout(() => {
+      const element = document.getElementById(id);
+      if (element) {
+        element.scrollIntoView({ behavior: 'smooth' });
+      }
+    }, 150);
+  };
 
-            const target = targetRedirect || getRedirectTarget();
+  const getRedirectTarget = () => resolvePostAuthRedirect();
 
-            // Optimistic instant login (< 1ms)
-            login({ credential: idToken });
-            
-            setIsLoggingIn(false);
-            sessionStorage.removeItem("is_logging_in");
-            navigate(target, { replace: true });
-        } catch (err) {
-            console.error("Google login error:", err);
-            toast.error(`Login failed: ${err.message || 'Please try again.'}`);
-            setIsLoggingIn(false);
+  const handleExamAction = (boardCode = null) => {
+    const targetPath = boardCode ? `/exam?board=${boardCode}` : '/exam';
+    setAuthRedirect(targetPath);
+    if (user) {
+      navigate(targetPath);
+    } else {
+      navigate('/login');
+    }
+  };
+
+  const handleGoogleSuccess = async (credentialResponse, targetRedirect = null) => {
+    try {
+      const idToken = credentialResponse.credential || credentialResponse.id_token;
+
+      if (!idToken) {
+        console.error('No ID token received', credentialResponse);
+        setIsLoggingIn(false);
+        sessionStorage.removeItem('is_logging_in');
+        return;
+      }
+
+      const target = targetRedirect || getRedirectTarget();
+      login({ credential: idToken });
+
+      setIsLoggingIn(false);
+      sessionStorage.removeItem('is_logging_in');
+      navigate(target, { replace: true });
+    } catch (err) {
+      console.error('Google login error:', err);
+      toast.error(`Login failed: ${err.message || 'Please try again.'}`);
+      setIsLoggingIn(false);
+    }
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => setShowContent(true), 50);
+
+    const fetchUserCount = async () => {
+      try {
+        const response = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/public-stats`);
+        if (response.ok) {
+          const data = await response.json();
+          setUserCount(data.totalUsers);
         }
+      } catch (err) {
+        console.error('Error fetching user count:', err);
+      }
+    };
+    fetchUserCount();
+
+    const seoMap = {
+      '/youtube-learning': {
+        title: 'Learn YouTube Smarter | AI Learning Assistant',
+        desc: 'Turn any YouTube video into an interactive course with LearnProof AI. Track progress and earn certificates.',
+      },
+      '/ai-video-notes': {
+        title: 'AI Video Notes & Summaries | LearnProof AI',
+        desc: 'Instantly generate rich, searchable notes from YouTube videos using our advanced AI Video Intuition engine.',
+      },
+      '/youtube-certificates': {
+        title: 'Earn Verifiable YouTube Certificates | LearnProof AI',
+        desc: 'Get cryptographic certificates for completing your YouTube learning journeys. Boost your portfolio today.',
+      },
+      '/track-youtube-progress': {
+        title: 'YouTube Progress Tracker | AI Course Management',
+        desc: 'Never lose track of where you left off. Manage your YouTube-based learning with professional progress analytics.',
+      },
+      '/ai-study-planner': {
+        title: 'AI Learning Workspace | LearnProof AI',
+        desc: 'Practise competitive exams and organise your learning on LearnProof AI.',
+      },
     };
 
-    useEffect(() => {
-        const timer = setTimeout(() => setShowContent(true), 50);
-
-        const fetchUserCount = async () => {
-            try {
-                const response = await fetch(`${import.meta.env.VITE_BACKEND_URL}/api/public-stats`);
-                if (response.ok) {
-                    const data = await response.json();
-                    setUserCount(data.totalUsers);
-                }
-            } catch (err) {
-                console.error("Error fetching user count:", err);
-            }
-        };
-        fetchUserCount();
-
-        // SEO Map
-        const seoMap = {
-            '/youtube-learning': {
-                title: 'Learn YouTube Smarter | AI Learning Assistant',
-                desc: 'Turn any YouTube video into an interactive course with LearnProof AI. Track progress and earn certificates.'
-            },
-            '/ai-video-notes': {
-                title: 'AI Video Notes & Summaries | LearnProof AI',
-                desc: 'Instantly generate rich, searchable notes from YouTube videos using our advanced AI Video Intuition engine.'
-            },
-            '/youtube-certificates': {
-                title: 'Earn Verifiable YouTube Certificates | LearnProof AI',
-                desc: 'Get cryptographic certificates for completing your YouTube learning journeys. Boost your portfolio today.'
-            },
-            '/track-youtube-progress': {
-                title: 'YouTube Progress Tracker | AI Course Management',
-                desc: 'Never lose track of where you left off. Manage your YouTube-based learning with professional progress analytics.'
-            },
-            '/ai-study-planner': {
-                title: 'AI Personalized Study Roadmaps | LearnProof AI',
-                desc: 'Generate complete, step-by-step learning paths for any topic using our AI roadmap generator.'
-            }
-        };
-
-        const seo = seoMap[location.pathname];
-        if (seo) {
-            document.title = seo.title;
-            const metaDesc = document.querySelector('meta[name="description"]');
-            if (metaDesc) metaDesc.setAttribute('content', seo.desc);
-        } else {
-            // Default SEO
-            document.title = 'LearnProof AI | Verified YouTube Learning Certificates';
-        }
-
-        // Handle Google Redirect Fragment
-        const hash = window.location.hash;
-        if (hash) {
-            const params = new URLSearchParams(hash.substring(1));
-            const idToken = params.get('id_token') || params.get('credential');
-            const state = params.get('state');
-            let stateRedirect = null;
-            if (state) {
-                try {
-                    stateRedirect = decodeURIComponent(state);
-                } catch (e) {
-                    stateRedirect = state;
-                }
-            }
-            if (idToken) {
-                // Clean the hash from URL cleanly before calling handler
-                window.history.replaceState(null, '', window.location.pathname);
-                handleGoogleSuccess({ credential: idToken }, stateRedirect);
-            }
-        }
-
-        const handleScroll = () => setScrollY(window.scrollY);
-        window.addEventListener('scroll', handleScroll);
-
-        return () => {
-            clearTimeout(timer);
-            window.removeEventListener('scroll', handleScroll);
-        };
-    }, []);
-
-    useEffect(() => {
-        // Preload Apple Web SDK to avoid Safari popup blocker on click
-        if (typeof window !== 'undefined' && !window.AppleID) {
-            const script = document.createElement('script');
-            script.src = 'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js';
-            script.async = true;
-            document.head.appendChild(script);
-        }
-    }, []);
-
-    useEffect(() => {
-        const isFlutter = navigator.userAgent.includes('LearnProofApp') || !!window.GoogleSignInChannel;
-        if (isFlutter && !loading) {
-            if (user) {
-                const target = getRedirectTarget();
-                navigate(target, { replace: true });
-            } else {
-                navigate('/login');
-            }
-            return;
-        }
-
-        if (!loading && user) {
-            if (location.pathname === '/') {
-                const target = getRedirectTarget();
-                navigate(target, { replace: true });
-            }
-        }
-    }, [user, loading, navigate, location.pathname]);
-
-    if (loading || (isLoggingIn && !user)) {
-        return (
-            <div className="flex items-center justify-center min-h-screen bg-slate-900 text-white">
-                <div className="flex flex-col items-center gap-3">
-                    <div className="w-10 h-10 border-4 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
-                    <p className="text-sm font-medium text-slate-400">
-                        {isLoggingIn ? "Signing you in..." : "Loading LearnProof AI..."}
-                    </p>
-                </div>
-            </div>
+    const seo = seoMap[location.pathname];
+    if (seo) {
+      document.title = seo.title;
+      const metaDesc = document.querySelector('meta[name="description"]');
+      if (metaDesc) metaDesc.setAttribute('content', seo.desc);
+    } else {
+      document.title = 'CET, JEE & NEET Practice | PYQs, Mock Tests & AI Solutions — LearnProof AI';
+      const metaDesc = document.querySelector('meta[name="description"]');
+      if (metaDesc) {
+        metaDesc.setAttribute(
+          'content',
+          'Practise over 55,000 questions for MHT-CET, JEE Main, JEE Advanced and NEET. Explore chapter-wise PYQs, mock examinations, scorecards and AI doubt solving with LearnProof AI.'
         );
+      }
     }
 
-    if (user && location.pathname === '/') {
-        const target = getRedirectTarget() || "/dashboard";
-        return <Navigate to={target} replace />;
-    }
-
-    const handleManualGoogleLogin = (customTarget = "/dashboard") => {
-        setAuthRedirect(customTarget);
-        setIsLoggingIn(true);
-        
-        const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-        const redirectUri = window.location.origin;
-        const nonce = Math.random().toString(36).substring(2);
-        const state = encodeURIComponent(customTarget);
-        
-        // Construct the Google OAuth URL manually to guarantee same-tab redirect and account selection
-        const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?` + 
-            `client_id=${clientId}` +
-            `&redirect_uri=${encodeURIComponent(redirectUri)}` +
-            `&response_type=id_token` +
-            `&scope=${encodeURIComponent('openid email profile')}` +
-            `&state=${state}` +
-            `&nonce=${nonce}` +
-            `&ux_mode=redirect` +
-            `&prompt=select_account`;
-            
-        window.location.assign(authUrl);
-    };
-
-    const handleManualLinkedInLogin = (customTarget = "/dashboard") => {
-        setAuthRedirect(customTarget);
-        setIsLoggingIn(true);
-
-        const isCapacitorNative = typeof window !== 'undefined' && !!window.Capacitor?.isNativePlatform?.();
-        if (isCapacitorNative) {
-            navigate('/login');
-            return;
-        }
-
-        const clientId = import.meta.env.VITE_LINKEDIN_CLIENT_ID || '77qo9l0sx1sbav';
-        const redirectUri = `${window.location.origin}/auth/linkedin/callback`;
-        const state = Math.random().toString(36).substring(2);
-        sessionStorage.setItem("linkedin_oauth_state", state);
-        sessionStorage.setItem("redirect_to", customTarget);
-
-        const authUrl = `https://www.linkedin.com/oauth/v2/authorization?` +
-            `response_type=code` +
-            `&client_id=${clientId}` +
-            `&redirect_uri=${encodeURIComponent(redirectUri)}` +
-            `&state=${state}` +
-            `&scope=${encodeURIComponent('openid profile email')}`;
-
-        window.location.assign(authUrl);
-    };
-
-    const handleManualAppleLogin = async (customTarget = "/dashboard") => {
-        setAuthRedirect(customTarget);
-        setIsLoggingIn(true);
-
-        const isCapacitorNative = typeof window !== 'undefined' && !!window.Capacitor?.isNativePlatform?.();
-
-        const isAppleCancelOrIgnored = (err) => {
-            if (!err) return true;
-            let str = '';
-            try {
-                str = (typeof err === 'object' ? JSON.stringify(err) : String(err)) + ' ' + (err?.error || '') + ' ' + (err?.message || '');
-            } catch (_) {
-                str = String(err);
-            }
-            const lower = str.toLowerCase();
-            return (
-                lower.includes('popup_closed') ||
-                lower.includes('closed_by_user') ||
-                lower.includes('user_cancelled') ||
-                lower.includes('user_canceled') ||
-                lower.includes('canceled') ||
-                lower.includes('cancelled') ||
-                lower.includes('popup_blocked') ||
-                lower.includes('1001') ||
-                lower.includes('dismissed') ||
-                lower.includes('abort')
-            );
-        };
-
+    const hash = window.location.hash;
+    if (hash) {
+      const params = new URLSearchParams(hash.substring(1));
+      const idToken = params.get('id_token') || params.get('credential');
+      const state = params.get('state');
+      let stateRedirect = null;
+      if (state) {
         try {
-            let appleResponse = null;
-            if (isCapacitorNative) {
-                const { SignInWithApple } = await import('@capacitor-community/apple-sign-in');
-                const nativeBundleId = import.meta.env.VITE_APPLE_NATIVE_CLIENT_ID || 'com.learnproof.learnProof';
-                appleResponse = await SignInWithApple.authorize({
-                    clientId: nativeBundleId,
-                    redirectURI: 'https://learnproofai.com',
-                    scopes: 'email name',
-                });
-            } else {
-                const appleWebServicesId = import.meta.env.VITE_APPLE_CLIENT_ID || 'com.learnproof.web';
-                if (typeof window !== 'undefined' && window.AppleID?.auth) {
-                    window.AppleID.auth.init({
-                        clientId: appleWebServicesId,
-                        scope: 'name email',
-                        redirectURI: 'https://learnproofai.com',
-                        usePopup: true
-                    });
-                    const res = await window.AppleID.auth.signIn();
-                    appleResponse = {
-                        response: {
-                            user: null,
-                            email: res?.user?.email,
-                            givenName: res?.user?.name?.firstName,
-                            familyName: res?.user?.name?.lastName,
-                            identityToken: res?.authorization?.id_token,
-                            authorizationCode: res?.authorization?.code
-                        }
-                    };
-                } else {
-                    setIsLoggingIn(false);
-                    navigate('/login');
-                    return;
-                }
-            }
-
-            if (appleResponse && appleResponse.response?.identityToken) {
-                const backendUrl = import.meta.env.VITE_BACKEND_URL || 'https://api.learnproofai.com';
-                const res = await axios.post(`${backendUrl}/api/auth/apple`, {
-                    identityToken: appleResponse.response.identityToken,
-                    authorizationCode: appleResponse.response.authorizationCode,
-                    fullName: appleResponse.response.givenName || appleResponse.response.familyName ? {
-                        givenName: appleResponse.response.givenName,
-                        familyName: appleResponse.response.familyName
-                    } : null,
-                    email: appleResponse.response.email,
-                    user: appleResponse.response.user
-                });
-
-                if (res.data && res.data.token) {
-                    login({ credential: res.data.token });
-                    toast.success("Welcome to LearnProof AI!");
-                    setIsLoggingIn(false);
-                    navigate(customTarget, { replace: true });
-                    return;
-                }
-            }
-            setIsLoggingIn(false);
-        } catch (err) {
-            setIsLoggingIn(false);
-            if (isAppleCancelOrIgnored(err)) {
-                return;
-            }
-            console.error("Apple Sign-In error:", err);
-            navigate('/login');
+          stateRedirect = decodeURIComponent(state);
+        } catch {
+          stateRedirect = state;
         }
+      }
+      if (idToken) {
+        window.history.replaceState(null, '', window.location.pathname);
+        handleGoogleSuccess({ credential: idToken }, stateRedirect);
+      }
+    }
+
+    return () => {
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && !window.AppleID) {
+      const script = document.createElement('script');
+      script.src = 'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js';
+      script.async = true;
+      document.head.appendChild(script);
+    }
+  }, []);
+
+  useEffect(() => {
+    const isFlutter = navigator.userAgent.includes('LearnProofApp') || !!window.GoogleSignInChannel;
+    if (isFlutter && !loading) {
+      if (user) {
+        const target = getRedirectTarget();
+        navigate(target, { replace: true });
+      } else {
+        navigate('/login');
+      }
+      return;
+    }
+
+    if (!loading && user) {
+      if (location.pathname === '/') {
+        const target = getRedirectTarget();
+        navigate(target, { replace: true });
+      }
+    }
+  }, [user, loading, navigate, location.pathname]);
+
+  if (loading || (isLoggingIn && !user)) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-slate-900 text-white">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-10 h-10 border-4 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
+          <p className="text-sm font-medium text-slate-400">
+            {isLoggingIn ? 'Signing you in...' : 'Loading LearnProof AI...'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (user && location.pathname === '/') {
+    const target = getRedirectTarget() || '/exam';
+    return <Navigate to={target} replace />;
+  }
+
+  const handleManualGoogleLogin = (customTarget = '/exam') => {
+    setAuthRedirect(customTarget);
+    setIsLoggingIn(true);
+
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    const redirectUri = window.location.origin;
+    const nonce = Math.random().toString(36).substring(2);
+    const state = encodeURIComponent(customTarget);
+
+    const authUrl =
+      `https://accounts.google.com/o/oauth2/v2/auth?` +
+      `client_id=${clientId}` +
+      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+      `&response_type=id_token` +
+      `&scope=${encodeURIComponent('openid email profile')}` +
+      `&state=${state}` +
+      `&nonce=${nonce}` +
+      `&ux_mode=redirect` +
+      `&prompt=select_account`;
+
+    window.location.assign(authUrl);
+  };
+
+  const handleManualLinkedInLogin = (customTarget = '/exam') => {
+    setAuthRedirect(customTarget);
+    setIsLoggingIn(true);
+
+    const isCapacitorNative = typeof window !== 'undefined' && !!window.Capacitor?.isNativePlatform?.();
+    if (isCapacitorNative) {
+      navigate('/login');
+      return;
+    }
+
+    const clientId = import.meta.env.VITE_LINKEDIN_CLIENT_ID || '77qo9l0sx1sbav';
+    const redirectUri = `${window.location.origin}/auth/linkedin/callback`;
+    const state = Math.random().toString(36).substring(2);
+    sessionStorage.setItem('linkedin_oauth_state', state);
+    sessionStorage.setItem('redirect_to', customTarget);
+
+    const authUrl =
+      `https://www.linkedin.com/oauth/v2/authorization?` +
+      `response_type=code` +
+      `&client_id=${clientId}` +
+      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+      `&state=${state}` +
+      `&scope=${encodeURIComponent('openid profile email')}`;
+
+    window.location.assign(authUrl);
+  };
+
+  const handleManualAppleLogin = async (customTarget = '/exam') => {
+    setAuthRedirect(customTarget);
+    setIsLoggingIn(true);
+
+    const isCapacitorNative = typeof window !== 'undefined' && !!window.Capacitor?.isNativePlatform?.();
+
+    const isAppleCancelOrIgnored = (err) => {
+      if (!err) return true;
+      let str = '';
+      try {
+        str = (typeof err === 'object' ? JSON.stringify(err) : String(err)) + ' ' + (err?.error || '') + ' ' + (err?.message || '');
+      } catch {
+        str = String(err);
+      }
+      const lower = str.toLowerCase();
+      return (
+        lower.includes('popup_closed') ||
+        lower.includes('closed_by_user') ||
+        lower.includes('user_cancelled') ||
+        lower.includes('user_canceled') ||
+        lower.includes('canceled') ||
+        lower.includes('cancelled') ||
+        lower.includes('popup_blocked') ||
+        lower.includes('1001') ||
+        lower.includes('dismissed') ||
+        lower.includes('abort')
+      );
     };
 
-
-
-    const features = [
-        {
-            icon: <Youtube className="w-7 h-7" />,
-            title: "Discover YouTube Content",
-            description: "Search and find curated YouTube videos tailored to your learning goals right from the dashboard.",
-            gradient: "from-red-500 to-rose-500", glow: "rgba(239,68,68,0.18)", accent: "border-red-400", badge: "bg-red-50 text-red-600"
-        },
-        {
-            icon: <Sparkles className="w-7 h-7" />,
-            title: "AI Video Intuition",
-            description: "Get instant, AI-generated summaries and deep insights extracted directly from video content.",
-            gradient: "from-violet-500 to-purple-600", glow: "rgba(139,92,246,0.18)", accent: "border-violet-400", badge: "bg-violet-50 text-violet-600"
-        },
-        {
-            icon: <FileText className="w-7 h-7" />,
-            title: "Rich Text Notes",
-            description: "Take formatted, time-stamped notes alongside your videos using a native rich-text editor.",
-            gradient: "from-blue-500 to-cyan-500", glow: "rgba(59,130,246,0.18)", accent: "border-blue-400", badge: "bg-blue-50 text-blue-600"
-        },
-        {
-            icon: <MessageSquare className="w-7 h-7" />,
-            title: "Community Discussions",
-            description: "Engage with fellow learners, ask questions, and share knowledge on specific video topics.",
-            gradient: "from-emerald-500 to-teal-500", glow: "rgba(16,185,129,0.18)", accent: "border-emerald-400", badge: "bg-emerald-50 text-emerald-600"
-        },
-        {
-            icon: <CheckSquare className="w-7 h-7" />,
-            title: "Daily Tasks & Goals",
-            description: "Set personalized daily learning objectives and maintain accountability with persistent task tracking.",
-            gradient: "from-orange-500 to-amber-500", glow: "rgba(249,115,22,0.18)", accent: "border-orange-400", badge: "bg-orange-50 text-orange-600"
-        },
-        {
-            icon: <Lightbulb className="w-7 h-7" />,
-            title: "AI-Powered Quizzes",
-            description: "Test your understanding with personalized, dynamically generated quizzes tailored to video content.",
-            gradient: "from-yellow-500 to-orange-500", glow: "rgba(234,179,8,0.18)", accent: "border-yellow-400", badge: "bg-yellow-50 text-yellow-700"
-        },
-        {
-            icon: <Award className="w-7 h-7" />,
-            title: "Verifiable Certificates",
-            description: "Earn cryptographic certificates proving your completion status with unique verification IDs.",
-            gradient: "from-pink-500 to-rose-600", glow: "rgba(236,72,153,0.18)", accent: "border-pink-400", badge: "bg-pink-50 text-pink-600"
-        },
-        {
-            icon: <Trophy className="w-7 h-7" />,
-            title: "Gamified Learning XP",
-            description: "Level up your profile, earn XP for completing milestones, and unlock exclusive achievements.",
-            gradient: "from-amber-500 to-yellow-400", glow: "rgba(245,158,11,0.18)", accent: "border-amber-400", badge: "bg-amber-50 text-amber-700"
-        },
-        {
-            icon: <TrendingUp className="w-7 h-7" />,
-            title: "Progress Analytics",
-            description: "Visualize your learning journey, track completion rates, and analyze your activity heatmap.",
-            gradient: "from-indigo-500 to-blue-600", glow: "rgba(99,102,241,0.18)", accent: "border-indigo-400", badge: "bg-indigo-50 text-indigo-600"
-        },
-        {
-            icon: <Target className="w-7 h-7" />,
-            title: "AI-Powered Roadmaps",
-            description: "Generate structured, step-by-step learning paths tailored to your specific goals and timelines.",
-            gradient: "from-fuchsia-500 to-pink-500", glow: "rgba(217,70,239,0.18)", accent: "border-fuchsia-400", badge: "bg-fuchsia-50 text-fuchsia-600"
-        },
-        {
-            icon: <BookOpen className="w-7 h-7" />,
-            title: "Personalized Skill Paths",
-            description: "Follow curated sequences of videos and quizzes designed to master specific technical domains.",
-            gradient: "from-teal-500 to-emerald-600", glow: "rgba(20,184,166,0.18)", accent: "border-teal-400", badge: "bg-teal-50 text-teal-600"
-        },
-        {
-            icon: <BookOpen className="w-7 h-7" />,
-            title: "Smart Notes Q&A (AskMyNotes)",
-            description: "Upload personal PDFs or notes and ask questions to get precise, content-based answers instantly.",
-            gradient: "from-cyan-500 to-sky-600", glow: "rgba(6,182,212,0.18)", accent: "border-cyan-400", badge: "bg-cyan-50 text-cyan-600"
-        },
-        {
-            icon: <Target className="w-7 h-7" />,
-            title: "Subject-Scoped Intelligence",
-            description: "Ask questions within a specific subject domain to guarantee highly focused, accurate AI responses.",
-            gradient: "from-slate-600 to-gray-700", glow: "rgba(71,85,105,0.18)", accent: "border-slate-400", badge: "bg-slate-50 text-slate-600"
-        },
-        {
-            icon: <Users className="w-7 h-7" />,
-            title: "Live Language Room",
-            description: "Practice languages in real-time with AI-powered live rooms to speak, listen, and improve fluency.",
-            gradient: "from-green-500 to-emerald-600", glow: "rgba(34,197,94,0.18)", accent: "border-green-400", badge: "bg-green-50 text-green-600"
-        },
-        {
-            icon: <Clock className="w-7 h-7" />,
-            title: "Daily Target & Focus Time",
-            description: "Set daily learning goals and track focus time to build consistent study habits with streak tracking.",
-            gradient: "from-orange-600 to-red-500", glow: "rgba(234,88,12,0.18)", accent: "border-orange-500", badge: "bg-orange-50 text-orange-700"
+    try {
+      let appleResponse = null;
+      if (isCapacitorNative) {
+        const { SignInWithApple } = await import('@capacitor-community/apple-sign-in');
+        const nativeBundleId = import.meta.env.VITE_APPLE_NATIVE_CLIENT_ID || 'com.learnproof.learnProof';
+        appleResponse = await SignInWithApple.authorize({
+          clientId: nativeBundleId,
+          redirectURI: 'https://learnproofai.com',
+          scopes: 'email name',
+        });
+      } else {
+        const appleWebServicesId = import.meta.env.VITE_APPLE_CLIENT_ID || 'com.learnproof.web';
+        if (typeof window !== 'undefined' && window.AppleID?.auth) {
+          window.AppleID.auth.init({
+            clientId: appleWebServicesId,
+            scope: 'name email',
+            redirectURI: 'https://learnproofai.com',
+            usePopup: true,
+          });
+          const res = await window.AppleID.auth.signIn();
+          appleResponse = {
+            response: {
+              user: null,
+              email: res?.user?.email,
+              givenName: res?.user?.name?.firstName,
+              familyName: res?.user?.name?.lastName,
+              identityToken: res?.authorization?.id_token,
+              authorizationCode: res?.authorization?.code,
+            },
+          };
+        } else {
+          setIsLoggingIn(false);
+          navigate('/login');
+          return;
         }
-    ];
+      }
 
-    const steps = [
-        {
-            number: "01",
-            title: "Paste YouTube Link",
-            description: "Add any lecture or tutorial video from YouTube instantly.",
-            icon: <Youtube className="w-7 h-7" />,
-            gradient: "from-red-500 to-rose-600",
-            glow: "rgba(239,68,68,0.25)",
-            bg: "bg-red-50",
-            border: "border-red-200"
-        },
-        {
-            number: "02",
-            title: "Generate AI Notes",
-            description: "Get instant summaries, structured notes and live note taking.",
-            icon: <FileText className="w-7 h-7" />,
-            gradient: "from-violet-500 to-purple-600",
-            glow: "rgba(139,92,246,0.25)",
-            bg: "bg-violet-50",
-            border: "border-violet-200"
-        },
-        {
-            number: "03",
-            title: "Practice with Quizzes",
-            description: "Test your understanding instantly with AI-generated quizzes.",
-            icon: <CheckSquare className="w-7 h-7" />,
-            gradient: "from-blue-500 to-cyan-500",
-            glow: "rgba(59,130,246,0.25)",
-            bg: "bg-blue-50",
-            border: "border-blue-200"
-        },
-        {
-            number: "04",
-            title: "Follow Learning Roadmap",
-            description: "Study topics step by step with your AI-curated roadmap.",
-            icon: <TrendingUp className="w-7 h-7" />,
-            gradient: "from-orange-500 to-amber-500",
-            glow: "rgba(249,115,22,0.25)",
-            bg: "bg-orange-50",
-            border: "border-orange-200"
-        },
-        {
-            number: "05",
-            title: "Track Progress & Earn Certificate",
-            description: "Monitor learning and get verifiable proof of completion.",
-            icon: <Award className="w-7 h-7" />,
-            gradient: "from-emerald-500 to-green-600",
-            glow: "rgba(16,185,129,0.25)",
-            bg: "bg-emerald-50",
-            border: "border-emerald-200"
+      if (appleResponse && appleResponse.response?.identityToken) {
+        const backendUrl = import.meta.env.VITE_BACKEND_URL || 'https://api.learnproofai.com';
+        const res = await axios.post(`${backendUrl}/api/auth/apple`, {
+          identityToken: appleResponse.response.identityToken,
+          authorizationCode: appleResponse.response.authorizationCode,
+          fullName:
+            appleResponse.response.givenName || appleResponse.response.familyName
+              ? {
+                givenName: appleResponse.response.givenName,
+                familyName: appleResponse.response.familyName,
+              }
+              : null,
+          email: appleResponse.response.email,
+          user: appleResponse.response.user,
+        });
+
+        if (res.data && res.data.token) {
+          login({ credential: res.data.token });
+          toast.success('Welcome to LearnProof AI!');
+          setIsLoggingIn(false);
+          navigate(customTarget, { replace: true });
+          return;
         }
-    ];
+      }
+      setIsLoggingIn(false);
+    } catch (err) {
+      setIsLoggingIn(false);
+      if (isAppleCancelOrIgnored(err)) {
+        return;
+      }
+      console.error('Apple Sign-In error:', err);
+      navigate('/login');
+    }
+  };
 
-    const benefits = [
-        {
-            icon: <Coffee className="w-6 h-6" />,
-            title: "Learn at Your Pace",
-            description: "No deadlines, no pressure. Learn when it suits you best."
-        },
-        {
-            icon: <Shield className="w-6 h-6" />,
-            title: "Verified Learning",
-            description: "Prove your skills with certificates that employers trust."
-        },
-        {
-            icon: <Zap className="w-6 h-6" />,
-            title: "AI-Powered Insights",
-            description: "Get deep video intuitions and summaries instantly with our advanced AI."
-        },
-        {
-            icon: <TrendingUp className="w-6 h-6" />,
-            title: "Track Your Progress",
-            description: "Stay motivated with detailed analytics and completion tracking features."
-        }
-    ];
+  const features = [
+    {
+      icon: <BookOpen className="w-5 h-5" />,
+      title: '55,000+ Practice Questions',
+      description: 'Access an extensive collection of questions across supported competitive examinations.',
+      tag: 'Verified Bank',
+      span: 'col-span-2 lg:col-span-6',
+      iconClass: 'bg-orange-50 text-orange-600 border-orange-200/80',
+      tagClass: 'bg-orange-50 text-orange-600 border-orange-200/70',
+      preview: (
+        <div className="mt-3 sm:mt-4 pt-3 sm:pt-3.5 border-t border-orange-100/70 flex flex-wrap gap-1.5">
+          {['15,758 CET PCM', '14,532 CET PCB', '15,202 JEE Main', '3,081 JEE Adv', '8,243 NEET UG'].map((chip) => (
+            <span
+              key={chip}
+              className="text-[10px] sm:text-[11px] font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg bg-orange-50/70 text-gray-700 border border-orange-100 tabular-nums"
+            >
+              {chip}
+            </span>
+          ))}
+        </div>
+      ),
+    },
+    {
+      icon: <Clock className="w-5 h-5" />,
+      title: 'Real Exam Interface',
+      description: 'Experience timers, question palettes, review marking and exam-style navigation.',
+      tag: 'CBT Mode',
+      span: 'col-span-2 lg:col-span-6',
+      iconClass: 'bg-red-50 text-red-600 border-red-200/80',
+      tagClass: 'bg-red-50 text-red-600 border-red-200/70',
+      preview: (
+        <div className="mt-3 sm:mt-4 pt-3 sm:pt-3.5 border-t border-orange-100/70 flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-orange-50 text-orange-600 border border-orange-200/70 text-[11px] font-extrabold tabular-nums">
+            <Clock className="w-3 h-3" />
+            <span>44:40</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {[
+              { n: 1, cls: 'bg-emerald-500 text-white' },
+              { n: 2, cls: 'bg-emerald-500 text-white' },
+              { n: 3, cls: 'bg-violet-600 text-white' },
+              { n: 4, cls: 'bg-orange-500 text-white ring-2 ring-orange-200' },
+              { n: 5, cls: 'bg-gray-100 text-gray-500' },
+            ].map((tile) => (
+              <span
+                key={tile.n}
+                className={`w-6 h-6 rounded-md text-[10px] font-extrabold flex items-center justify-center tabular-nums ${tile.cls}`}
+              >
+                {tile.n}
+              </span>
+            ))}
+          </div>
+        </div>
+      ),
+    },
+    {
+      icon: <Sparkles className="w-5 h-5" />,
+      title: 'AI Study Analyser',
+      description: 'Identify concepts that require further practice and revision.',
+      tag: 'Insights',
+      span: 'col-span-1 lg:col-span-4',
+      iconClass: 'bg-indigo-50 text-indigo-600 border-indigo-200/80',
+      tagClass: 'bg-indigo-50 text-indigo-600 border-indigo-200/70',
+      preview: (
+        <div className="mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-1 text-[10px] sm:text-[11px] font-bold">
+          <span className="text-indigo-600">Focus Topics</span>
+          <span className="px-1.5 sm:px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+            Pace &amp; Gaps
+          </span>
+        </div>
+      ),
+    },
+    {
+      icon: <MessageSquare className="w-5 h-5" />,
+      title: 'AI Doubt Solver',
+      description: 'Ask question-specific doubts and receive contextual explanations.',
+      tag: 'Contextual AI',
+      span: 'col-span-1 lg:col-span-4',
+      iconClass: 'bg-violet-50 text-violet-600 border-violet-200/80',
+      tagClass: 'bg-violet-50 text-violet-600 border-violet-200/70',
+      preview: (
+        <div className="mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-gray-100 flex flex-wrap gap-1 sm:gap-1.5">
+          {['Why wrong?', 'Explain simply', 'Shortcut'].map((chip) => (
+            <span
+              key={chip}
+              className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-indigo-50/70 text-indigo-700 border border-indigo-100"
+            >
+              {chip}
+            </span>
+          ))}
+        </div>
+      ),
+    },
+    {
+      icon: <BarChart3 className="w-5 h-5" />,
+      title: 'Detailed Scorecards',
+      description: 'Review marks, accuracy, correct, incorrect and skipped questions.',
+      tag: 'Analytics',
+      span: 'col-span-2 sm:col-span-1 lg:col-span-4',
+      iconClass: 'bg-emerald-50 text-emerald-600 border-emerald-200/80',
+      tagClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/70',
+      preview: (
+        <div className="mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-gray-100 flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold">
+          <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700">Correct</span>
+          <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-600">Incorrect</span>
+          <span className="px-2 py-0.5 rounded-md bg-gray-100 text-gray-600">Skipped</span>
+        </div>
+      ),
+    },
+    {
+      icon: <Layers className="w-5 h-5" />,
+      title: 'Chapter-wise PYQs',
+      description: 'Practise individual chapters from Physics, Chemistry, Mathematics and Biology.',
+      span: 'col-span-1 lg:col-span-3',
+      iconClass: 'bg-blue-50 text-blue-600 border-blue-200/80',
+    },
+    {
+      icon: <FileText className="w-5 h-5" />,
+      title: '440+ Examination Papers',
+      description: 'Explore previous examination papers and mock practice.',
+      span: 'col-span-1 lg:col-span-3',
+      iconClass: 'bg-purple-50 text-purple-600 border-purple-200/80',
+    },
+    {
+      icon: <ListChecks className="w-5 h-5" />,
+      title: 'Focused Practice Sets',
+      description: 'Solve questions in manageable sets instead of attempting an entire chapter at once.',
+      span: 'col-span-1 lg:col-span-3',
+      iconClass: 'bg-amber-50 text-amber-600 border-amber-200/80',
+    },
+    {
+      icon: <CheckSquare className="w-5 h-5" />,
+      title: 'Step-by-Step Solutions',
+      description: 'Understand numerical problems through detailed mathematical solutions.',
+      span: 'col-span-1 lg:col-span-3',
+      iconClass: 'bg-teal-50 text-teal-600 border-teal-200/80',
+    },
+    {
+      icon: <History className="w-5 h-5" />,
+      title: 'Exam Attempt History',
+      description: 'Access previous attempts and revisit your performance.',
+      span: 'col-span-1 lg:col-span-4',
+      iconClass: 'bg-slate-100 text-slate-700 border-slate-200/80',
+    },
+    {
+      icon: <PauseCircle className="w-5 h-5" />,
+      title: 'Pause and Resume',
+      description: 'Continue eligible unfinished practice attempts whenever convenient.',
+      span: 'col-span-1 lg:col-span-4',
+      iconClass: 'bg-amber-50 text-orange-600 border-orange-200/80',
+    },
+    {
+      icon: <Target className="w-5 h-5" />,
+      title: 'Multiple Competitive Exams',
+      description: 'Access CET, JEE and NEET practice through one platform.',
+      span: 'col-span-2 lg:col-span-4',
+      iconClass: 'bg-orange-50 text-orange-600 border-orange-200/80',
+    },
+  ];
 
-    return (
-        <div className="min-h-screen bg-orange-50 relative overflow-hidden selection:bg-orange-200 pt-16 md:pt-18">
-            {/* Header / Sticky Glassmorphism Navbar */}
-            <nav className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md shadow-xs border-b border-orange-100/60 py-1 sm:py-1.5">
-                <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
-                    {/* Brand Logo */}
-                    <div 
-                        className="flex shrink-0 items-center cursor-pointer select-none py-0 my-0 group" 
-                        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+  const steps = [
+    {
+      number: '01',
+      title: 'Choose Your Exam',
+      description: 'Select MHT-CET, JEE Main, JEE Advanced or NEET.',
+      icon: <Target className="w-5 h-5" />,
+      gradient: 'from-orange-500 to-red-600',
+      previewSrc: '/assets/01-exam-portal-hero.png',
+      previewTag: 'Competitive Exams Portal',
+    },
+    {
+      number: '02',
+      title: 'Select Your Practice',
+      description: 'Choose a subject, chapter, focused question set or full examination paper.',
+      icon: <Layers className="w-5 h-5" />,
+      gradient: 'from-blue-500 to-cyan-500',
+      previewSrc: '/assets/04-practice-set-selection.png',
+      previewTag: 'Focused Question Sets',
+    },
+    {
+      number: '03',
+      title: 'Attempt the Test',
+      description: 'Experience timed practice with question navigation and an exam-style interface.',
+      icon: <Clock className="w-5 h-5" />,
+      gradient: 'from-red-500 to-rose-600',
+      previewSrc: '/assets/05-exam-interface.png',
+      previewTag: 'Timed CBT Examination',
+    },
+    {
+      number: '04',
+      title: 'Analyse Your Score',
+      description: 'Review your marks, accuracy, correct answers, mistakes and time taken.',
+      icon: <TrendingUp className="w-5 h-5" />,
+      gradient: 'from-emerald-500 to-green-600',
+      previewSrc: '/assets/07-score-and-analysis.png',
+      previewTag: 'Scorecard & Performance',
+    },
+    {
+      number: '05',
+      title: 'Understand and Improve',
+      description: 'Use AI-powered solutions and study analysis to understand difficult concepts.',
+      icon: <Sparkles className="w-5 h-5" />,
+      gradient: 'from-violet-500 to-purple-600',
+      previewSrc: '/assets/10-ai-solution.png',
+      previewTag: 'AI Doubt Solver',
+    },
+  ];
+
+  return (
+    <LandingContent
+      showContent={showContent}
+      userCount={userCount}
+      isMobileMenuOpen={isMobileMenuOpen}
+      setIsMobileMenuOpen={setIsMobileMenuOpen}
+      activeDemoIdx={activeDemoIdx}
+      setActiveDemoIdx={setActiveDemoIdx}
+      setIsDemoPaused={setIsDemoPaused}
+      handleMobileLinkClick={handleMobileLinkClick}
+      handleExamAction={handleExamAction}
+      handleManualGoogleLogin={handleManualGoogleLogin}
+      handleManualAppleLogin={handleManualAppleLogin}
+      handleManualLinkedInLogin={handleManualLinkedInLogin}
+      setAuthRedirect={setAuthRedirect}
+      navigate={navigate}
+      features={features}
+      steps={steps}
+    />
+  );
+};
+
+const LandingContent = ({
+  showContent,
+  userCount,
+  isMobileMenuOpen,
+  setIsMobileMenuOpen,
+  activeDemoIdx,
+  setActiveDemoIdx,
+  setIsDemoPaused,
+  handleMobileLinkClick,
+  handleExamAction,
+  handleManualGoogleLogin,
+  handleManualAppleLogin,
+  handleManualLinkedInLogin,
+  setAuthRedirect,
+  navigate,
+  features,
+  steps,
+}) => {
+  const prefersReduced = useReducedMotion();
+  const heroRef = useRef(null);
+  const howItWorksRef = useRef(null);
+  const [activeStepIdx, setActiveStepIdx] = useState(0);
+  const [isStepPaused, setIsStepPaused] = useState(false);
+
+  useEffect(() => {
+    if (isStepPaused) return undefined;
+    const id = setInterval(() => {
+      setActiveStepIdx((prev) => (prev + 1) % steps.length);
+    }, 4200);
+    return () => clearInterval(id);
+  }, [isStepPaused, steps.length]);
+
+  // Hero -> Demo Showcase coordinated scroll handoff
+  const { scrollYProgress: heroScroll } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+  const smoothHero = useSpring(heroScroll, { stiffness: 120, damping: 24, restDelta: 0.001 });
+  const heroTextY = useTransform(smoothHero, [0, 1], [0, -34]);
+  const heroTextOpacity = useTransform(smoothHero, [0, 0.85], [1, 0.25]);
+  const heroMockY = useTransform(smoothHero, [0, 1], [0, 44]);
+  const heroMockScale = useTransform(smoothHero, [0, 1], [1, 0.96]);
+  const heroFloatUp = useTransform(smoothHero, [0, 1], [0, -28]);
+  const heroFloatDown = useTransform(smoothHero, [0, 1], [0, 26]);
+
+  // How It Works vertical timeline progress
+  const { scrollYProgress: stepsScroll } = useScroll({
+    target: howItWorksRef,
+    offset: ['start 85%', 'center 42%'],
+  });
+  const stepsRailScaleY = useSpring(stepsScroll, { stiffness: 110, damping: 22, restDelta: 0.001 });
+
+  return (
+    <div className="min-h-screen bg-orange-50 relative overflow-x-clip selection:bg-orange-200 pt-14 md:pt-16">
+      <TopScrollRail />
+      {/* Header / Sticky Glassmorphism Navbar */}
+      <nav className="fixed top-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md shadow-xs border-b border-orange-100/60 py-1 sm:py-1.5">
+        <div className="w-full max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2">
+          {/* Brand Logo */}
+          <div
+            className="flex shrink-0 items-center cursor-pointer select-none py-0 my-0 group"
+            onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+          >
+            <img
+              src="/LP_logo.png"
+              alt="LearnProof AI"
+              className="h-8 sm:h-11 lg:h-12 w-auto object-contain my-0 py-0 block transform -translate-y-[1px] transition-transform duration-200 group-hover:scale-105"
+            />
+          </div>
+
+          {/* Navigation Links + CTA Container */}
+          <div className="flex items-center gap-1.5 sm:gap-4 lg:gap-6">
+            <div className="hidden lg:flex items-center gap-4 xl:gap-7 text-xs xl:text-sm font-semibold text-gray-600">
+              <button
+                onClick={() => document.getElementById('exams')?.scrollIntoView({ behavior: 'smooth' })}
+                className="hover:text-orange-600 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Exams
+              </button>
+              <button
+                onClick={() => document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' })}
+                className="hover:text-orange-600 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Features
+              </button>
+              <button
+                onClick={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' })}
+                className="hover:text-orange-600 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                How It Works
+              </button>
+              <button
+                onClick={() => document.getElementById('faq')?.scrollIntoView({ behavior: 'smooth' })}
+                className="hover:text-orange-600 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                FAQs
+              </button>
+              <button
+                onClick={() => document.getElementById('download')?.scrollIntoView({ behavior: 'smooth' })}
+                className="hover:text-orange-600 transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Downloads
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+              <button
+                onClick={() => navigate('/login')}
+                className="text-xs sm:text-sm font-bold text-gray-700 hover:text-orange-600 transition-colors hidden sm:block px-2.5 py-1.5 rounded-lg hover:bg-orange-50/50 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Login
+              </button>
+              <button
+                onClick={() => handleExamAction()}
+                className="group flex items-center justify-center gap-1 px-2.5 py-1.5 sm:px-4 sm:py-2.5 lg:px-5 lg:py-2.5 bg-gradient-to-r from-orange-600 to-red-500 hover:from-orange-700 hover:to-red-600 text-white rounded-xl text-[11px] sm:text-sm font-bold shadow-[0_4px_16px_rgba(249,115,22,0.32)] hover:shadow-[0_6px_22px_rgba(249,115,22,0.48)] transition-all duration-300 transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <span className="whitespace-nowrap">Start Practising</span>
+                <ArrowRight className="w-3 h-3 sm:w-4 sm:h-4 transition-transform group-hover:translate-x-1 shrink-0" />
+              </button>
+
+              <button
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                className="lg:hidden p-1.5 sm:p-2 rounded-xl text-gray-600 hover:text-orange-600 hover:bg-orange-50/70 transition-colors focus:outline-none shrink-0 cursor-pointer"
+                aria-label="Toggle navigation menu"
+              >
+                {isMobileMenuOpen ? <X size={20} /> : <Menu size={22} />}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile Menu Drawer */}
+        <AnimatePresence>
+          {isMobileMenuOpen && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.3, ease: 'easeInOut' }}
+              className="w-full bg-white/95 backdrop-blur-md border-t border-orange-100 shadow-xl lg:hidden overflow-hidden"
+            >
+              <div className="px-6 py-6 flex flex-col gap-5 max-h-[85vh] overflow-y-auto">
+                <div className="flex flex-col gap-3 text-sm font-bold text-gray-700">
+                  {[
+                    { id: 'exams', label: 'Exams' },
+                    { id: 'features', label: 'Features' },
+                    { id: 'how-it-works', label: 'How It Works' },
+                    { id: 'faq', label: 'FAQs' },
+                    { id: 'download', label: 'Downloads' },
+                  ].map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => handleMobileLinkClick(item.id)}
+                      className="w-full text-left py-2.5 px-3.5 rounded-xl hover:bg-orange-50 hover:text-orange-600 transition-colors flex items-center justify-between"
                     >
-                        <img 
-                            src="/LP_logo.png" 
-                            alt="LearnProof" 
-                            className="h-10 sm:h-11.5 lg:h-12 w-auto object-contain my-0 py-0 block transform -translate-y-[1px] transition-transform duration-200 group-hover:scale-105" 
-                        />
-                    </div>
-
-                    {/* Navigation Links + CTA Container */}
-                    <div className="flex items-center gap-2 sm:gap-4 lg:gap-6">
-                        {/* Desktop Navigation Links (Visible on lg: 1024px and up) */}
-                        <div className="hidden lg:flex items-center gap-3.5 xl:gap-7 text-xs xl:text-sm font-semibold text-gray-600">
-                            <button onClick={() => document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' })} className="hover:text-orange-600 transition-colors whitespace-nowrap cursor-pointer">About</button>
-                            <button onClick={() => document.getElementById('features')?.scrollIntoView({ behavior: 'smooth' })} className="hover:text-orange-600 transition-colors whitespace-nowrap cursor-pointer">Features</button>
-                            <button onClick={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' })} className="hover:text-orange-600 transition-colors whitespace-nowrap cursor-pointer">How It Works</button>
-                            <button onClick={() => document.getElementById('faq')?.scrollIntoView({ behavior: 'smooth' })} className="hover:text-orange-600 transition-colors whitespace-nowrap cursor-pointer">FAQs</button>
-                            <button onClick={() => document.getElementById('download')?.scrollIntoView({ behavior: 'smooth' })} className="hover:text-orange-600 transition-colors whitespace-nowrap cursor-pointer">Downloads</button>
-                            <button 
-                                onClick={() => navigate('/ambassador')} 
-                                className="text-orange-600 hover:text-orange-700 transition-colors flex items-center gap-1.5 font-bold bg-orange-100/70 hover:bg-orange-100 px-2.5 xl:px-3 py-1 rounded-full border border-orange-200 whitespace-nowrap shrink-0 cursor-pointer"
-                            >
-                                <Sparkles size={13} className="text-orange-500 shrink-0" />
-                                <span>Ambassadors</span>
-                            </button>
-                        </div>
-
-                        {/* Action Buttons (Login, Get Started, Mobile Toggle) */}
-                        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                            <button 
-                                onClick={() => navigate('/login')}
-                                className="text-xs sm:text-sm font-bold text-gray-700 hover:text-orange-600 transition-colors hidden sm:block px-2.5 py-1.5 rounded-lg hover:bg-orange-50/50 whitespace-nowrap shrink-0 cursor-pointer"
-                            >
-                                Login
-                            </button>
-                            <button 
-                                onClick={() => navigate('/login')}
-                                className="group flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 lg:px-5 lg:py-2.5 bg-gradient-to-r from-orange-600 to-red-500 hover:from-orange-700 hover:to-red-600 text-white rounded-xl text-xs sm:text-sm font-bold shadow-[0_4px_16px_rgba(249,115,22,0.32)] hover:shadow-[0_6px_22px_rgba(249,115,22,0.48)] transition-all duration-300 transform hover:-translate-y-0.5 active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
-                            >
-                                <span className="whitespace-nowrap">Get Started</span>
-                                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform group-hover:translate-x-1 shrink-0" />
-                            </button>
-
-                            {/* Mobile / Tablet Hamburger Menu Toggle (Visible below lg: 1024px) */}
-                            <button 
-                                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                                className="lg:hidden p-2 rounded-xl text-gray-600 hover:text-orange-600 hover:bg-orange-50/70 transition-colors focus:outline-none shrink-0 cursor-pointer"
-                                aria-label="Toggle navigation menu"
-                            >
-                                {isMobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
-                            </button>
-                        </div>
-                    </div>
+                      <span>{item.label}</span>
+                      <span className="text-orange-400">→</span>
+                    </button>
+                  ))}
                 </div>
 
-                {/* Mobile Menu Drawer inside fixed nav */}
-                <AnimatePresence>
-                    {isMobileMenuOpen && (
-                        <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            transition={{ duration: 0.3, ease: "easeInOut" }}
-                            className="w-full bg-white/95 backdrop-blur-md border-t border-orange-100 shadow-xl lg:hidden overflow-hidden"
-                        >
-                            <div className="px-6 py-6 flex flex-col gap-5 max-h-[85vh] overflow-y-auto">
-                                <div className="flex flex-col gap-3 text-sm font-bold text-gray-700">
-                                    <button 
-                                        onClick={() => handleMobileLinkClick('about')}
-                                        className="w-full text-left py-2.5 px-3.5 rounded-xl hover:bg-orange-50 hover:text-orange-600 transition-colors flex items-center justify-between"
-                                    >
-                                        <span>About</span>
-                                        <span className="text-orange-400">→</span>
-                                    </button>
-                                    <button 
-                                        onClick={() => handleMobileLinkClick('features')}
-                                        className="w-full text-left py-2.5 px-3.5 rounded-xl hover:bg-orange-50 hover:text-orange-600 transition-colors flex items-center justify-between"
-                                    >
-                                        <span>Features</span>
-                                        <span className="text-orange-400">→</span>
-                                    </button>
-                                    <button 
-                                        onClick={() => handleMobileLinkClick('how-it-works')}
-                                        className="w-full text-left py-2.5 px-3.5 rounded-xl hover:bg-orange-50 hover:text-orange-600 transition-colors flex items-center justify-between"
-                                    >
-                                        <span>How It Works</span>
-                                        <span className="text-orange-400">→</span>
-                                    </button>
-                                    <button 
-                                        onClick={() => handleMobileLinkClick('faq')}
-                                        className="w-full text-left py-2.5 px-3.5 rounded-xl hover:bg-orange-50 hover:text-orange-600 transition-colors flex items-center justify-between"
-                                    >
-                                        <span>FAQs</span>
-                                        <span className="text-orange-400">→</span>
-                                    </button>
-                                    <button 
-                                        onClick={() => handleMobileLinkClick('download')}
-                                        className="w-full text-left py-2.5 px-3.5 rounded-xl hover:bg-orange-50 hover:text-orange-600 transition-colors flex items-center justify-between"
-                                    >
-                                        <span>Downloads</span>
-                                        <span className="text-orange-400">→</span>
-                                    </button>
-                                    <button 
-                                        onClick={() => {
-                                            setIsMobileMenuOpen(false);
-                                            navigate('/ambassador');
-                                        }}
-                                        className="w-full text-left py-2.5 px-3.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-600 font-bold transition-colors flex items-center justify-between border border-orange-200"
-                                    >
-                                        <div className="flex items-center gap-2">
-                                            <Sparkles size={16} className="text-orange-500" />
-                                            <span>Campus Ambassadors</span>
-                                        </div>
-                                        <span className="text-orange-500 font-bold">→</span>
-                                    </button>
-                                </div>
+                <div className="h-px bg-orange-100/70" />
 
-                                <div className="h-px bg-orange-100/70" />
+                <div className="flex flex-row gap-3">
+                  <button
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      navigate('/login');
+                    }}
+                    className="flex-1 py-3 bg-gray-50 hover:bg-gray-100 text-gray-700 font-bold rounded-xl text-center border border-gray-200 transition-colors text-sm active:scale-95"
+                  >
+                    Login
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsMobileMenuOpen(false);
+                      handleExamAction();
+                    }}
+                    className="flex-1 py-3 bg-gradient-to-r from-orange-600 to-red-500 text-white font-bold rounded-xl text-center shadow-md hover:shadow-lg transition-all text-sm active:scale-95 flex items-center justify-center gap-2"
+                  >
+                    <span>Start Practising</span>
+                    <ArrowRight size={16} />
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </nav>
 
-                                <div className="flex flex-row gap-3">
-                                    <button 
-                                        onClick={() => {
-                                            setIsMobileMenuOpen(false);
-                                            navigate('/login');
-                                        }}
-                                        className="flex-1 py-3 bg-gray-50 hover:bg-gray-100 text-gray-700 font-bold rounded-xl text-center border border-gray-200 transition-colors text-sm active:scale-95"
-                                    >
-                                        Login
-                                    </button>
-                                    <button 
-                                        onClick={() => {
-                                            setIsMobileMenuOpen(false);
-                                            navigate('/login');
-                                        }}
-                                        className="flex-1 py-3 bg-gradient-to-r from-orange-600 to-red-500 text-white font-bold rounded-xl text-center shadow-md hover:shadow-lg transition-all text-sm active:scale-95 flex items-center justify-center gap-2"
-                                    >
-                                        <span>Get Started</span>
-                                        <ArrowRight size={16} />
-                                    </button>
-                                </div>
-                            </div>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
-            </nav>
+      {/* Background Texture & Blobs */}
+      <div
+        className="absolute inset-0 z-0 opacity-[0.04] pointer-events-none"
+        style={{ backgroundImage: 'radial-gradient(#000 1.5px, transparent 1.5px)', backgroundSize: '32px 32px' }}
+      />
+      <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-gradient-to-bl from-orange-200 via-red-100 to-transparent rounded-full blur-[120px] opacity-60 z-0 pointer-events-none -translate-y-1/2 translate-x-1/3" />
+      <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-gradient-to-tr from-amber-200 to-transparent rounded-full blur-[100px] opacity-40 z-0 pointer-events-none -translate-x-1/3" />
 
-            {/* Background Texture & Blobs */}
-            <div className="absolute inset-0 z-0 opacity-[0.04] pointer-events-none" style={{ backgroundImage: 'radial-gradient(#000 1.5px, transparent 1.5px)', backgroundSize: '32px 32px' }} />
-            <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-gradient-to-bl from-orange-200 via-red-100 to-transparent rounded-full blur-[120px] opacity-60 z-0 pointer-events-none -translate-y-1/2 translate-x-1/3"></div>
-            <div className="absolute bottom-0 left-0 w-[600px] h-[600px] bg-gradient-to-tr from-amber-200 to-transparent rounded-full blur-[100px] opacity-40 z-0 pointer-events-none -translate-x-1/3"></div>
+      {/* Hero Section (Preserving Original Split Layout, Typography, Auth & Floating Visuals) */}
+      <div
+        ref={heroRef}
+        className="relative z-10 min-h-0 lg:min-h-[calc(100vh-4rem)] flex flex-col lg:flex-row items-center justify-between gap-6 lg:gap-8 px-4 sm:px-8 lg:px-16 pt-3 sm:pt-6 lg:pt-6 pb-5 sm:pb-8 lg:pb-10"
+      >
+        <motion.div
+          initial={{ opacity: 0, y: 24 }}
+          animate={showContent ? { opacity: 1, y: 0 } : {}}
+          transition={{ delay: 0.1, duration: 0.6, ease: 'easeOut' }}
+          style={prefersReduced ? undefined : { y: heroTextY, opacity: heroTextOpacity }}
+          className="z-10 w-full max-w-2xl flex flex-col items-center text-center lg:items-start lg:text-left"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={showContent ? { opacity: 1, scale: 1 } : {}}
+            transition={{ delay: 0.25, duration: 0.45 }}
+            className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full bg-white/80 backdrop-blur-md border border-orange-200 text-orange-600 text-[11px] min-[380px]:text-xs sm:text-sm font-bold tracking-wide mb-3.5 sm:mb-5 shadow-sm whitespace-nowrap"
+          >
+            <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" role="img" aria-label="Exam Practice Platform" />
+            <span>55,000+ Practice Questions. One Platform.</span>
+          </motion.div>
 
-            {/* Hero Section */}
-            <div className="relative z-10 min-h-0 lg:min-h-screen flex flex-col lg:flex-row items-center justify-between px-4 sm:px-8 lg:px-16 pt-16 sm:pt-20 pb-4 sm:pb-8 lg:pb-12">
-                {/* Animated LearnProof Title with Enhanced Content */}
-                <motion.div
-                    initial={{ opacity: 0, y: 30 }}
-                    animate={showContent ? { opacity: 1, y: 0 } : {}}
-                    transition={{ delay: 0.1, duration: 0.7, ease: "easeOut" }}
-                    className="z-10 max-w-2xl"
+          <h1 className="text-[28px] min-[380px]:text-[32px] sm:text-5xl lg:text-6xl font-extrabold text-gray-900 tracking-tight leading-[1.12] mb-3 sm:mb-4">
+            Practise Smarter for{' '}
+            <span className="bg-gradient-to-br from-orange-600 via-red-500 to-amber-500 bg-clip-text text-transparent drop-shadow-sm">
+              CET, JEE &amp; NEET.
+            </span>
+          </h1>
+
+          <p className="text-[15px] sm:text-xl lg:text-2xl text-gray-600 font-medium mb-4 sm:mb-5 max-w-xl lg:max-w-2xl leading-relaxed">
+            Practise chapter-wise PYQs, attempt mock papers, analyse your performance and understand every mistake with AI-powered solutions.
+          </p>
+
+          <motion.div
+            initial={{ opacity: 0, y: 24 }}
+            animate={showContent ? { opacity: 1, y: 0 } : {}}
+            transition={{ delay: 0.35, duration: 0.65 }}
+            className="w-full flex flex-col items-center lg:items-start gap-3 sm:gap-3.5 mb-1 sm:mb-4"
+          >
+            {/* Primary CTA */}
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-center lg:justify-start gap-2.5 sm:gap-3 w-full max-w-[340px] sm:max-w-none mb-0.5">
+              <button
+                type="button"
+                onClick={() => handleExamAction()}
+                className="group inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-6 py-3 sm:py-3.5 bg-gradient-to-r from-orange-600 to-red-500 hover:from-orange-700 hover:to-red-600 text-white rounded-2xl text-[13px] sm:text-base font-extrabold shadow-[0_8px_24px_rgba(249,115,22,0.34)] hover:shadow-[0_12px_30px_rgba(249,115,22,0.45)] transition-all duration-300 transform hover:-translate-y-0.5 active:scale-95 cursor-pointer whitespace-nowrap"
+              >
+                <span>Start Practising</span>
+                <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform group-hover:translate-x-1 shrink-0" />
+              </button>
+              <button
+                type="button"
+                onClick={() => document.getElementById('exams')?.scrollIntoView({ behavior: 'smooth' })}
+                className="inline-flex items-center justify-center gap-2 px-3.5 sm:px-5 py-3 sm:py-3.5 bg-white/90 hover:bg-white text-gray-800 border border-orange-200 rounded-2xl text-[13px] sm:text-base font-bold shadow-xs hover:shadow-sm transition-all cursor-pointer whitespace-nowrap"
+              >
+                <span>Explore Exams</span>
+              </button>
+            </div>
+
+            {/* Social Auth Options + App Downloads */}
+            <div className="flex flex-col sm:flex-row items-center lg:items-stretch justify-center lg:justify-start gap-3.5 sm:gap-6 w-full mb-1">
+              <div className="w-full max-w-[340px] sm:w-[240px] flex flex-col items-center shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleManualGoogleLogin('/exam')}
+                  className="w-full h-[42px] sm:h-[44px] flex items-center justify-center gap-2.5 px-3 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:shadow-sm hover:border-slate-300 transition-all duration-200 font-semibold text-slate-800 text-[13.5px] sm:text-[14.5px] cursor-pointer group"
                 >
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.8 }}
-                        animate={showContent ? { opacity: 1, scale: 1 } : {}}
-                        transition={{ delay: 0.3, duration: 0.5 }}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/60 backdrop-blur-md border border-orange-200 text-orange-600 text-sm font-bold tracking-wide mb-8 shadow-sm"
+                  <svg className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" viewBox="0 0 24 24">
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                  </svg>
+                  <span className="whitespace-nowrap font-bold text-slate-900">Continue with Google</span>
+                </button>
+
+                <div className="flex items-center gap-2.5 w-full my-1.5 sm:my-2">
+                  <div className="flex-1 h-[1px] bg-slate-200/90" />
+                  <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">or</span>
+                  <div className="flex-1 h-[1px] bg-slate-200/90" />
+                </div>
+
+                <div className="flex items-center justify-between gap-2.5 w-full">
+                  <button
+                    type="button"
+                    onClick={() => handleManualAppleLogin('/exam')}
+                    className="flex-1 h-[42px] sm:h-[44px] rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-sm hover:border-slate-400 transition-all flex items-center justify-center group cursor-pointer"
+                    title="Sign in with Apple"
+                    aria-label="Sign in with Apple"
+                  >
+                    <svg className="w-5 h-5 fill-slate-900 transition-transform group-hover:scale-105" viewBox="0 0 24 24">
+                      <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
+                    </svg>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleManualLinkedInLogin('/exam')}
+                    className="flex-1 h-[42px] sm:h-[44px] rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-sm hover:border-[#0A66C2] transition-all flex items-center justify-center group cursor-pointer"
+                    title="Sign in with LinkedIn"
+                    aria-label="Sign in with LinkedIn"
+                  >
+                    <svg className="w-5 h-5 transition-transform group-hover:scale-105" viewBox="0 0 24 24">
+                      <rect width="24" height="24" rx="5" fill="#0A66C2" />
+                      <path
+                        fill="#FFFFFF"
+                        d="M19 19h-3.14V13.8c0-1.24-.02-2.83-1.72-2.83-1.72 0-1.99 1.35-1.99 2.74V19H9V8.88h3.01v1.38h.04c.42-.8 1.45-1.64 2.98-1.64 3.19 0 3.78 2.1 3.78 4.83V19zM5.33 7.49a1.82 1.82 0 1 1 0-3.64 1.82 1.82 0 0 1 0 3.64zM6.9 19H3.76V8.88H6.9V19z"
+                      />
+                    </svg>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthRedirect('/exam');
+                      navigate('/login?mode=email');
+                    }}
+                    className="flex-1 h-[42px] sm:h-[44px] rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-sm hover:border-orange-300 transition-all flex items-center justify-center group cursor-pointer"
+                    title="Sign in with Email"
+                    aria-label="Sign in with Email"
+                  >
+                    <svg
+                      className="w-5 h-5 text-[#f97316] transition-transform group-hover:scale-105"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                     >
-                        <Sparkles size={16} role="img" aria-label="AI Intelligence Feature" />
-                        <span>The Ultimate AI Learning Platform</span>
-                    </motion.div>
+                      <rect width="20" height="15" x="2" y="4.5" rx="3.5" />
+                      <path d="m22 7.5-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7.5" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
 
-                    <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-gray-900 tracking-tight leading-[1.15] mb-6">
-                        <span className="bg-gradient-to-br from-orange-600 via-red-500 to-amber-500 bg-clip-text text-transparent drop-shadow-sm">LearnProof AI</span> Makes Self-Learning More Structured, Interactive, and Effective.
-                    </h1>
+              <div className="hidden sm:block w-px bg-orange-200/70 self-stretch my-2 shrink-0" />
 
-                    <p className="text-xl sm:text-2xl text-gray-600 font-medium mb-8 max-w-2xl leading-relaxed">
-                        Turn scattered content into structured learning outcomes with AI notes, quizzes, and analytics.
+              <div className="flex flex-col items-center lg:items-start justify-center gap-1.5 sm:gap-2">
+                <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-bold text-gray-500 uppercase tracking-wider">
+                  <Download size={12} className="text-orange-500" />
+                  <span>Get the App</span>
+                </div>
+                <div className="flex flex-row sm:flex-col lg:flex-row items-center gap-2 sm:gap-2.5">
+                  <a
+                    href="https://apps.apple.com/app/learnproof-ai/id6815305441"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="transition-all duration-300 transform hover:-translate-y-0.5 hover:opacity-90 drop-shadow-sm hover:drop-shadow-md block shrink-0"
+                    aria-label="Download on the App Store"
+                  >
+                    <img src="/app-store-badge.svg" alt="Download on the App Store" className="h-[36px] w-[118px] sm:h-[40px] sm:w-[130px] block" />
+                  </a>
+                  <a
+                    href="https://play.google.com/store/apps/details?id=com.learnproof.learn_proof_twa"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="transition-all duration-300 transform hover:-translate-y-0.5 hover:opacity-90 drop-shadow-sm hover:drop-shadow-md block shrink-0"
+                    aria-label="Get it on Google Play"
+                  >
+                    <img src="/google-play-badge.svg" alt="Get it on Google Play" className="h-[36px] w-[118px] sm:h-[40px] sm:w-[130px] block" />
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            {/* Trust & Verified Stats Row */}
+            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-2.5 sm:gap-x-3 gap-y-1 text-[11px] sm:text-[13px] text-gray-500 font-medium pt-0.5 w-full text-center lg:text-left">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <CheckCircle size={14} className="text-emerald-500 shrink-0" />
+                <span className="font-medium text-gray-600">55,000+ Practice Questions</span>
+              </div>
+              <span className="text-gray-400 select-none font-bold">•</span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Shield size={13} className="text-blue-500 shrink-0" />
+                <span className="font-medium text-gray-600">440+ Exam Papers</span>
+              </div>
+              {userCount !== null && (
+                <>
+                  <span className="text-gray-400 select-none hidden sm:inline font-bold">•</span>
+                  <div className="w-full sm:w-auto flex items-center justify-center lg:justify-start gap-1.5 text-orange-600 sm:text-gray-500 pt-0.5 sm:pt-0">
+                    <Users size={13} className="text-orange-500 shrink-0" />
+                    <span>
+                      Join <strong className="text-gray-900 font-bold">{userCount.toLocaleString()}</strong> active learners
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+          </motion.div>
+
+          {/* Compact Mobile Exam Showcase Card (< lg) so phone visitors see the portal visual right in Hero */}
+          <div className="lg:hidden w-full max-w-md mt-4 text-left bg-white/90 backdrop-blur-xl border border-orange-200/80 rounded-3xl p-4 shadow-[0_14px_36px_-12px_rgba(249,115,22,0.18)]">
+            <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-orange-100">
+              <div className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full bg-red-400" />
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+                <span className="ml-1 text-[11px] font-black text-gray-800">Competitive Exams</span>
+              </div>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-orange-100 text-orange-600">
+                56,816 PYQs · 444 Papers
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              {examCategories.slice(0, 4).map((exam) => (
+                <button
+                  key={exam.code}
+                  type="button"
+                  onClick={() => handleExamAction(exam.code)}
+                  className="text-left bg-[#FFFDF9] border border-orange-100 hover:border-orange-300 rounded-xl p-2.5 transition-all active:scale-[0.98] cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-black text-gray-900 truncate">{exam.name}</span>
+                    <ArrowRight className="w-3 h-3 text-orange-500 shrink-0" />
+                  </div>
+                  <p className="text-[10px] text-gray-500 font-medium mt-0.5 tabular-nums truncate">
+                    {exam.pyqs} PYQs · {exam.papers} Papers
+                  </p>
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleExamAction('NEET')}
+              className="mt-2 w-full flex items-center justify-between bg-[#FFFDF9] border border-orange-100 hover:border-orange-300 rounded-xl px-3 py-2 text-left transition-all active:scale-[0.98] cursor-pointer"
+            >
+              <div>
+                <span className="text-xs font-black text-gray-900">NEET UG</span>
+                <span className="text-[10px] text-gray-500 font-medium ml-2 tabular-nums">8,243 PYQs · 51 Papers</span>
+              </div>
+              <span className="text-[10px] font-bold text-orange-600 inline-flex items-center gap-1">
+                Start <ArrowRight className="w-3 h-3" />
+              </span>
+            </button>
+
+            <div className="mt-2.5 pt-2.5 border-t border-orange-100/70 flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold text-gray-600">
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-orange-50 text-orange-700">
+                <Sparkles className="w-3 h-3 text-orange-500" /> AI Doubt Solver
+              </span>
+              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-gray-50 text-gray-700">
+                <TrendingUp className="w-3 h-3 text-orange-500" /> Performance Analysis
+              </span>
+            </div>
+          </div>
+        </motion.div>
+
+        {/* Right Side: Preserved Original Animated Mockup Window + Floating Exam Cards */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={showContent ? { opacity: 1, scale: 1 } : {}}
+          transition={{ delay: 0.4, duration: 1, type: 'spring', stiffness: 50 }}
+          style={prefersReduced ? undefined : { y: heroMockY, scale: heroMockScale }}
+          className="hidden lg:block relative w-full max-w-[650px]"
+        >
+          <div className="relative w-full aspect-square flex items-center justify-center">
+            <motion.div
+              animate={{ scale: [1, 1.15, 1], opacity: [0.4, 0.65, 0.4], rotate: [0, 90, 0] }}
+              transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
+              className="absolute w-[400px] h-[400px] bg-gradient-to-tr from-orange-500 via-red-400 to-amber-300 rounded-full blur-[90px]"
+            />
+
+            <div className="absolute w-[500px] h-[500px] border-[1px] border-orange-300/30 rounded-full" />
+            <div className="absolute w-[350px] h-[350px] border-[1px] border-orange-400/20 rounded-full border-dashed" />
+
+            {/* Main App Mockup Window — Competitive Exams Portal Preview */}
+            <motion.div
+              animate={{ y: [0, -12, 0] }}
+              transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
+              className="absolute z-10 w-[490px] bg-white/85 backdrop-blur-2xl border border-white/80 rounded-[2rem] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.14)] overflow-hidden flex flex-col"
+            >
+              {/* Window Header */}
+              <div className="h-11 bg-white/75 border-b border-orange-100 flex items-center justify-between px-5">
+                <div className="flex items-center gap-2">
+                  <div className="w-3 h-3 rounded-full bg-red-400 border border-red-500/20" />
+                  <div className="w-3 h-3 rounded-full bg-amber-400 border border-amber-500/20" />
+                  <div className="w-3 h-3 rounded-full bg-green-400 border border-green-500/20" />
+                </div>
+                <span className="text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-600">
+                  56,816 PYQs · 444 Papers
+                </span>
+              </div>
+
+              {/* Portal Body */}
+              <div className="p-4 bg-[#FFFDF9] space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-black text-gray-900">Competitive Exams</p>
+                    <p className="text-[11px] text-gray-500 font-medium">Chapter-wise PYQs &amp; mock papers</p>
+                  </div>
+                  <span className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-white border border-gray-200 text-gray-700">
+                    My History
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {examCategories.slice(0, 2).map((exam) => (
+                    <button
+                      key={exam.code}
+                      type="button"
+                      onClick={() => handleExamAction(exam.code)}
+                      className="text-left bg-white border border-orange-100 hover:border-orange-300 rounded-xl p-2.5 shadow-2xs transition-all cursor-pointer group"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-black text-gray-900 group-hover:text-orange-600 truncate">
+                          {exam.name}
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5 text-orange-500 shrink-0" />
+                      </div>
+                      <p className="text-[10px] text-gray-500 mt-0.5 truncate">{exam.papers} Papers · {exam.pyqs} PYQs</p>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  {examCategories.slice(2).map((exam) => (
+                    <button
+                      key={exam.code}
+                      type="button"
+                      onClick={() => handleExamAction(exam.code)}
+                      className="text-left bg-white border border-gray-200/80 hover:border-orange-300 rounded-xl p-2.5 shadow-2xs transition-all cursor-pointer group"
+                    >
+                      <span className="text-[11px] font-black text-gray-900 group-hover:text-orange-600 block truncate">
+                        {exam.name}
+                      </span>
+                      <p className="text-[10px] text-gray-500 mt-0.5 truncate">{exam.pyqs} PYQs</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Floating Card 1 (Top Right) */}
+            <motion.div
+              animate={{ y: [0, -15, 0], rotate: [0, 4, 0] }}
+              transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut', delay: 0.2 }}
+              style={prefersReduced ? undefined : { y: heroFloatUp }}
+              className="absolute top-[7%] right-[-4%] bg-white/95 backdrop-blur-xl border border-orange-100 rounded-2xl p-4 w-64 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.1)] z-20"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center shadow-lg shadow-green-500/30 shrink-0">
+                  <CheckCircle className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-gray-800">55,000+ Practice Questions</p>
+                  <p className="text-xs text-gray-500 font-medium mt-0.5">440+ Exam Papers</p>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Floating Card 2 (Bottom Left) */}
+            <motion.div
+              animate={{ y: [0, 20, 0], x: [0, -5, 0], rotate: [0, -4, 0] }}
+              transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut', delay: 0.8 }}
+              style={prefersReduced ? undefined : { y: heroFloatDown }}
+              className="absolute bottom-[8%] left-[-6%] bg-gradient-to-br from-orange-50 to-orange-100/90 backdrop-blur-xl border border-orange-200 rounded-2xl p-4 w-56 shadow-[0_20px_40px_-15px_rgba(249,115,22,0.15)] z-30"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 bg-gradient-to-br from-orange-400 to-amber-500 rounded-full flex items-center justify-center shadow-lg shadow-orange-500/30 transform -rotate-12 shrink-0">
+                  <Sparkles className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-gray-800">AI Doubt Solver</p>
+                  <p className="text-xs text-orange-600 font-bold mt-0.5">Step-by-step solutions</p>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* Floating Card 3 (Top Left) */}
+            <motion.div
+              animate={{ y: [0, -10, 0], x: [0, 10, 0], rotate: [0, -2, 0] }}
+              transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut', delay: 1.5 }}
+              style={prefersReduced ? undefined : { y: heroFloatUp }}
+              className="absolute top-[22%] left-[-5%] bg-white/95 backdrop-blur-xl border border-red-100 rounded-2xl p-3.5 w-56 shadow-xl z-20"
+            >
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-orange-50 rounded-full flex items-center justify-center border border-orange-100 shrink-0">
+                  <TrendingUp className="w-5 h-5 text-orange-500" />
+                </div>
+                <div>
+                  <p className="text-[13px] font-bold text-gray-800">Chapter Practice</p>
+                  <p className="text-xs text-gray-500 font-medium mt-0.5">Performance Analysis</p>
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        </motion.div>
+      </div>
+
+      <SeamBridge blendClass="bg-gradient-to-b from-orange-50 to-orange-50/70" />
+
+      {/* Product Demonstration Section (Coordinated Handoff from Hero) */}
+      <ConnectedSection
+        enterY={44}
+        exitY={-22}
+        enterScale={0.965}
+        exitScale={0.98}
+        className="py-8 sm:py-12 px-3 sm:px-8 lg:px-16 bg-gradient-to-b from-orange-50/70 via-orange-50/35 to-white/80"
+      >
+        <div className="max-w-[840px] mx-auto">
+          <div className="text-center mb-5 sm:mb-8">
+            <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold mb-2 text-gray-900 tracking-tight">
+              See Your Exam Practice in{' '}
+              <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">Action</span>
+            </h2>
+            <p className="text-gray-500 text-xs sm:text-base max-w-xl mx-auto px-2 sm:px-0 leading-relaxed">
+              From solving chapter-wise questions to attempting full mock papers and understanding your mistakes.
+            </p>
+          </div>
+
+          {/* Animated Product Screenshot Showcase */}
+          <div
+            onMouseEnter={() => setIsDemoPaused(true)}
+            onMouseLeave={() => setIsDemoPaused(false)}
+            className="bg-white/90 backdrop-blur-xl border border-orange-200/80 rounded-2xl sm:rounded-3xl p-2 sm:p-3.5 shadow-xl hover:shadow-2xl transition-all duration-300"
+          >
+            <div className="relative w-full aspect-[2940/1670] rounded-xl sm:rounded-2xl overflow-hidden bg-[#FFFDF9] shadow-lg border border-orange-100/60">
+              <AnimatePresence mode="wait">
+                <motion.img
+                  key={demoScreens[activeDemoIdx].id}
+                  src={demoScreens[activeDemoIdx].src}
+                  alt={demoScreens[activeDemoIdx].title}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.35, ease: 'easeInOut' }}
+                  className="w-full h-full object-contain block"
+                  loading="lazy"
+                />
+              </AnimatePresence>
+            </div>
+
+            {/* Caption & Controls Bar below image */}
+            <div className="mt-2.5 sm:mt-3 px-1.5 sm:px-3 flex items-center justify-between gap-2.5 sm:gap-3">
+              <div className="min-w-0 text-left">
+                <p className="text-xs sm:text-sm font-extrabold text-gray-900 truncate">
+                  {demoScreens[activeDemoIdx].title}
+                </p>
+                <p className="text-[11px] sm:text-xs text-gray-500 line-clamp-2 sm:line-clamp-none sm:truncate leading-snug">
+                  {demoScreens[activeDemoIdx].caption}
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveDemoIdx((prev) => (prev - 1 + demoScreens.length) % demoScreens.length)}
+                  className="p-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-600 border border-orange-200/70 transition-colors cursor-pointer"
+                  aria-label="Previous screenshot"
+                >
+                  <ChevronLeft size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveDemoIdx((prev) => (prev + 1) % demoScreens.length)}
+                  className="p-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-orange-600 border border-orange-200/70 transition-colors cursor-pointer"
+                  aria-label="Next screenshot"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            </div>
+
+            {/* Stage Selector Pills — Horizontal snap bar on mobile, wrapped centered bar on desktop */}
+            <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-orange-100/70 px-1 flex sm:flex-wrap items-center justify-start sm:justify-center gap-1.5 sm:gap-2 overflow-x-auto sm:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {demoScreens.map((screen, idx) => (
+                <button
+                  key={screen.id}
+                  type="button"
+                  onClick={() => setActiveDemoIdx(idx)}
+                  className={`px-2.5 sm:px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${idx === activeDemoIdx
+                    ? 'bg-gradient-to-r from-orange-600 to-red-500 text-white shadow-sm'
+                    : 'bg-orange-50/80 text-gray-600 hover:bg-orange-100 hover:text-orange-700'
+                    }`}
+                >
+                  {screen.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </ConnectedSection>
+
+      <SeamBridge blendClass="bg-gradient-to-b from-white/80 to-white/90" />
+
+      {/* Supported Examinations Showcase — Modern 2x3 Bento Grid */}
+      <ConnectedSection
+        id="exams"
+        enterY={34}
+        exitY={-20}
+        className="py-12 sm:py-16 lg:py-20 px-4 sm:px-8 lg:px-16 bg-gradient-to-b from-white/90 via-white/95 to-orange-50/75"
+      >
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-8 sm:mb-12">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-orange-100 text-orange-600 text-xs sm:text-sm font-bold mb-3 border border-orange-200">
+              <Sparkles size={14} /> 5 Competitive Exams
+            </span>
+            <h2 className="text-2xl min-[380px]:text-3xl sm:text-5xl font-black mb-2.5 sm:mb-3 text-gray-900 tracking-tight">
+              Choose Your{' '}
+              <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">
+                Examination
+              </span>
+            </h2>
+            <p className="text-gray-500 text-xs sm:text-base max-w-2xl mx-auto leading-relaxed px-2 sm:px-0">
+              Practise over 55,000 PYQs and 440+ examination papers across Maharashtra CET and national entrance tests.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5">
+            {examCategories.map((exam, index) => (
+              <motion.div
+                key={exam.code}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.05, duration: 0.4 }}
+                viewport={{ once: true }}
+                whileHover={{ y: -4, transition: { duration: 0.2 } }}
+                onClick={() => handleExamAction(exam.code)}
+                onMouseEnter={(e) => (e.currentTarget.style.boxShadow = `0 12px 32px ${exam.glow}`)}
+                onMouseLeave={(e) => (e.currentTarget.style.boxShadow = '')}
+                className="group relative bg-white/95 border border-orange-100/90 hover:border-orange-300 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_6px_24px_rgba(16,24,40,0.04)] transition-all duration-300 cursor-pointer flex flex-col justify-between gap-4 sm:gap-5 overflow-hidden"
+              >
+                {/* Header: Icon + Board Pill + Action */}
+                <div>
+                  <div className="flex items-center justify-between gap-3 mb-3 sm:mb-4">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                      <div
+                        className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br ${exam.gradient} flex items-center justify-center text-white shadow-sm shrink-0 group-hover:scale-105 transition-transform duration-200`}
+                        style={{ boxShadow: `0 4px 12px ${exam.glow}` }}
+                      >
+                        {exam.icon}
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border truncate ${exam.badge}`}>
+                        {exam.tag}
+                      </span>
+                    </div>
+
+                    <div className="w-8 h-8 rounded-full bg-orange-50 group-hover:bg-gradient-to-r group-hover:from-orange-600 group-hover:to-red-500 text-orange-600 group-hover:text-white flex items-center justify-center transition-all duration-200 shrink-0">
+                      <ArrowRight size={14} />
+                    </div>
+                  </div>
+
+                  <h3 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">
+                    {exam.name}
+                  </h3>
+
+                  {/* Subject Pills */}
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {exam.subjectPills.map((subj) => (
+                      <span
+                        key={subj}
+                        className="px-2 sm:px-2.5 py-0.5 rounded-lg bg-gray-50 border border-gray-200/75 text-[11px] font-semibold text-gray-600"
+                      >
+                        {subj}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Bottom Bento Stats + CTA */}
+                <div className="space-y-2.5 sm:space-y-3">
+                  <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
+                    <div className="rounded-xl sm:rounded-2xl bg-[#FFF9F2] border border-orange-100/80 px-3 py-2">
+                      <p className="text-sm sm:text-base font-black text-gray-900 tabular-nums leading-tight">
+                        {exam.pyqs}
+                      </p>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mt-0.5">
+                        PYQs
+                      </p>
+                    </div>
+                    <div className="rounded-xl sm:rounded-2xl bg-[#FFF9F2] border border-orange-100/80 px-3 py-2">
+                      <p className="text-sm sm:text-base font-black text-gray-900 tabular-nums leading-tight">
+                        {exam.papers}
+                      </p>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-gray-400 mt-0.5">
+                        Papers
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-orange-50/75 group-hover:bg-gradient-to-r group-hover:from-orange-600 group-hover:to-red-500 text-orange-600 group-hover:text-white text-xs font-bold transition-all duration-200">
+                    <span>Start Practising</span>
+                    <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+
+            {/* 6th Balanced Bento Card: Unified Exam Workspace */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.28, duration: 0.4 }}
+              viewport={{ once: true }}
+              whileHover={{ y: -4, transition: { duration: 0.2 } }}
+              onClick={() => handleExamAction()}
+              className="group relative bg-gradient-to-br from-white via-[#FFF9F2] to-orange-50/85 border border-orange-200/85 hover:border-orange-300 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_8px_28px_rgba(249,115,22,0.07)] transition-all duration-300 cursor-pointer flex flex-col justify-between gap-4 sm:gap-5 overflow-hidden"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-3 sm:mb-4">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-100/90 text-orange-700 text-[11px] font-bold border border-orange-200">
+                    <Sparkles size={11} /> Unified Portal
+                  </span>
+                  <div className="w-8 h-8 rounded-full bg-white border border-orange-200 text-orange-600 group-hover:bg-orange-600 group-hover:text-white flex items-center justify-center transition-all duration-200">
+                    <ArrowRight size={14} />
+                  </div>
+                </div>
+
+                <h3 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight leading-snug">
+                  55,000+ Questions.{' '}
+                  <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">
+                    One Platform.
+                  </span>
+                </h3>
+                <p className="text-xs sm:text-sm text-gray-600 mt-1.5 sm:mt-2 leading-relaxed">
+                  Switch smoothly between chapter-wise PYQ sets and full shift papers with timers, scorecards and AI doubt solving.
+                </p>
+              </div>
+
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  {['Chapter Sets', 'Timed CBT', 'Detailed Scorecard', 'AI Doubt Solver'].map((item) => (
+                    <div
+                      key={item}
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white/90 border border-orange-100 text-[11px] font-bold text-gray-700"
+                    >
+                      <CheckCircle size={12} className="text-orange-500 shrink-0" />
+                      <span className="truncate">{item}</span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-orange-600 to-red-500 text-white text-xs font-bold shadow-sm shadow-orange-200/70">
+                  <span>Explore Exam Portal</span>
+                  <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+                </div>
+              </div>
+            </motion.div>
+          </div>
+        </div>
+      </ConnectedSection>
+
+      <SeamBridge blendClass="bg-gradient-to-b from-orange-50/75 to-orange-50/80" />
+
+      {/* How It Works Section — Modern Interactive Product Workflow */}
+      <ConnectedSection
+        id="how-it-works"
+        enterY={34}
+        exitY={-18}
+        className="py-12 sm:py-20 px-4 sm:px-8 lg:px-16 bg-gradient-to-b from-orange-50/80 via-amber-50/75 to-orange-50/70 overflow-hidden"
+      >
+        <div
+          ref={howItWorksRef}
+          onMouseEnter={() => setIsStepPaused(true)}
+          onMouseLeave={() => setIsStepPaused(false)}
+          className="max-w-6xl mx-auto"
+        >
+          <div className="text-center mb-8 sm:mb-14">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-orange-100 text-orange-600 text-xs sm:text-sm font-bold mb-3 border border-orange-200">
+              <Zap size={14} /> 5 Simple Steps
+            </span>
+            <h2 className="text-2xl min-[380px]:text-3xl lg:text-5xl font-black mb-2.5 sm:mb-3 text-gray-900 tracking-tight">
+              How It{' '}
+              <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">Works</span>
+            </h2>
+            <p className="text-gray-500 text-xs sm:text-lg max-w-xl mx-auto leading-relaxed px-2 sm:px-0">
+              Start practising in <span className="font-semibold text-orange-500">seconds</span> — from choosing your exam to understanding every mistake.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 lg:gap-8 items-center">
+            {/* Horizontal snap step strip on mobile (< lg), vertical connected timeline on desktop */}
+            <div className="lg:col-span-5 relative lg:pl-5 flex lg:flex-col overflow-x-auto lg:overflow-visible snap-x snap-mandatory gap-2.5 pb-1.5 lg:pb-0 -mx-4 px-4 lg:mx-0 lg:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {/* Vertical Scroll-Driven Progress Rail (Desktop) */}
+              <div className="hidden lg:block absolute left-0 top-3 bottom-3 w-[3px] rounded-full bg-orange-100 overflow-hidden" aria-hidden="true">
+                <motion.div
+                  className="w-full h-full bg-gradient-to-b from-orange-500 via-red-500 to-amber-500 origin-top"
+                  style={prefersReduced ? undefined : { scaleY: stepsRailScaleY }}
+                />
+              </div>
+
+              {steps.map((step, index) => {
+                const isActive = activeStepIdx === index;
+                return (
+                  <button
+                    key={step.number}
+                    type="button"
+                    onClick={() => setActiveStepIdx(index)}
+                    className={`w-[248px] sm:w-[270px] lg:w-full shrink-0 snap-center text-left rounded-2xl p-3 sm:p-4 border transition-all duration-300 cursor-pointer flex items-start gap-3 ${
+                      isActive
+                        ? 'bg-white border-orange-300 shadow-[0_10px_26px_-10px_rgba(249,115,22,0.24)]'
+                        : 'bg-white/75 lg:bg-white/60 hover:bg-white/90 border-orange-100/80 opacity-90 hover:opacity-100'
+                    }`}
+                  >
+                    <div
+                      className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 transition-all duration-300 ${
+                        isActive
+                          ? `bg-gradient-to-br ${step.gradient} text-white shadow-md`
+                          : 'bg-orange-50 text-orange-500 border border-orange-100'
+                      }`}
+                    >
+                      {step.icon}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className={`text-xs sm:text-base font-extrabold leading-snug ${isActive ? 'text-gray-900' : 'text-gray-700'}`}>
+                          {step.title}
+                        </h3>
+                        <span
+                          className={`text-[10px] font-black px-2 py-0.5 rounded-full tabular-nums shrink-0 ${
+                            isActive ? 'bg-orange-100 text-orange-600' : 'bg-gray-100 text-gray-400'
+                          }`}
+                        >
+                          {step.number}
+                        </span>
+                      </div>
+                      <p className="text-[11px] sm:text-[13px] text-gray-500 leading-relaxed mt-1 line-clamp-2 lg:line-clamp-none">
+                        {step.description}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Right: Synchronized Real Product Preview Frame */}
+            <div className="lg:col-span-7">
+              <div className="bg-white/95 backdrop-blur-xl border border-orange-200/80 rounded-2xl sm:rounded-3xl p-2 sm:p-3.5 shadow-xl">
+                {/* Browser Frame Header */}
+                <div className="flex items-center justify-between px-2.5 sm:px-3 py-1.5 sm:py-2 mb-2 rounded-xl bg-orange-50/70 border border-orange-100/80">
+                  <div className="flex items-center gap-1.5" aria-hidden="true">
+                    <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-red-400" />
+                    <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-amber-400" />
+                    <span className="w-2 h-2 sm:w-2.5 sm:h-2.5 rounded-full bg-emerald-400" />
+                  </div>
+                  <span className="text-[10px] sm:text-[11px] font-extrabold text-orange-600 truncate px-2">
+                    Step {steps[activeStepIdx].number} · {steps[activeStepIdx].previewTag}
+                  </span>
+                  <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 tabular-nums shrink-0">
+                    {activeStepIdx + 1} / {steps.length}
+                  </span>
+                </div>
+
+                {/* Live Product Screenshot */}
+                <div className="relative w-full aspect-[2940/1670] rounded-xl sm:rounded-2xl overflow-hidden bg-[#FFFDF9] border border-orange-100/60 shadow-inner">
+                  <AnimatePresence mode="wait">
+                    <motion.img
+                      key={steps[activeStepIdx].number}
+                      src={steps[activeStepIdx].previewSrc}
+                      alt={`${steps[activeStepIdx].title} — ${steps[activeStepIdx].previewTag}`}
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.3, ease: 'easeOut' }}
+                      className="w-full h-full object-contain block"
+                      loading="lazy"
+                    />
+                  </AnimatePresence>
+                </div>
+
+                {/* Frame Bottom Quick Action */}
+                <div className="mt-2 sm:mt-2.5 px-1.5 sm:px-2 flex items-center justify-between gap-2.5">
+                  <p className="text-[11px] sm:text-xs font-semibold text-gray-500 line-clamp-2 sm:line-clamp-none sm:truncate">
+                    {steps[activeStepIdx].description}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleExamAction()}
+                    className="inline-flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-extrabold text-orange-600 hover:text-red-500 shrink-0 cursor-pointer whitespace-nowrap"
+                  >
+                    <span>Try it now</span>
+                    <ArrowRight size={13} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </ConnectedSection>
+
+      <SeamBridge blendClass="bg-gradient-to-b from-orange-50/70 to-orange-50/65" />
+
+      {/* Features Section — Responsive 2-col Mobile / 12-col Desktop Bento */}
+      <ConnectedSection
+        id="features"
+        enterY={32}
+        exitY={-18}
+        className="py-12 sm:py-20 px-3.5 sm:px-8 lg:px-16 bg-gradient-to-b from-orange-50/65 via-amber-50/55 to-orange-50/35"
+      >
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center mb-8 sm:mb-14">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-orange-100 text-orange-600 text-xs sm:text-sm font-bold mb-3 border border-orange-200">
+              <Sparkles size={14} /> 12 Exam-Ready Features
+            </span>
+            <h2 className="text-2xl min-[380px]:text-3xl lg:text-5xl font-black mb-2.5 sm:mb-4 text-gray-900 tracking-tight">
+              Why Choose{' '}
+              <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">LearnProof?</span>
+            </h2>
+            <p className="text-gray-500 text-xs sm:text-lg max-w-2xl mx-auto px-2 sm:px-0 leading-relaxed">
+              Everything you need for MHT-CET, JEE Main, JEE Advanced and NEET UG practice in one place.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-12 gap-3 sm:gap-4">
+            {features.map((feature, index) => (
+              <motion.div
+                key={feature.title}
+                initial={{ opacity: 0, y: 20 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.03, duration: 0.4, ease: 'easeOut' }}
+                viewport={{ once: true }}
+                className={`${feature.span} group relative bg-white/95 backdrop-blur-sm border border-orange-100/90 hover:border-orange-300 rounded-2xl sm:rounded-3xl p-3.5 sm:p-6 shadow-[0_6px_24px_rgba(16,24,40,0.04)] hover:shadow-[0_18px_40px_rgba(249,115,22,0.11)] hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between text-left`}
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-2.5 sm:mb-4">
+                    <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl border flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105 ${feature.iconClass}`}>
+                      {feature.icon}
+                    </div>
+                    {feature.tag && (
+                      <span className={`text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full border truncate ${feature.tagClass}`}>
+                        {feature.tag}
+                      </span>
+                    )}
+                  </div>
+
+                  <h3 className="text-[13px] sm:text-base font-extrabold text-gray-900 mb-1 sm:mb-1.5 leading-snug group-hover:text-orange-600 transition-colors">
+                    {feature.title}
+                  </h3>
+                  <p className="text-[11px] sm:text-[13px] text-gray-500 leading-relaxed font-medium">
+                    {feature.description}
+                  </p>
+                </div>
+
+                {feature.preview || null}
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </ConnectedSection>
+
+      <SeamBridge blendClass="bg-gradient-to-b from-orange-50/35 to-gray-50/65" />
+
+      {/* Downloads Section */}
+      <ConnectedSection
+        id="download"
+        enterY={34}
+        exitY={-18}
+        className="py-12 sm:py-20 px-4 sm:px-8 lg:px-16 bg-gradient-to-b from-gray-50/65 via-orange-50/35 to-white relative overflow-hidden"
+      >
+        <div className="max-w-5xl mx-auto relative z-10">
+          <div className="text-center mb-8 sm:mb-12">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-orange-100 text-orange-600 text-xs sm:text-sm font-bold mb-3 shadow-sm border border-orange-200">
+              <Sparkles size={14} /> Mobile &amp; Desktop Apps
+            </span>
+            <h2 className="text-2xl min-[380px]:text-3xl sm:text-5xl font-black text-gray-900 leading-tight tracking-tight">
+              Download the <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">LearnProof AI</span> App
+            </h2>
+            <p className="text-gray-500 mt-2.5 sm:mt-4 text-xs sm:text-lg max-w-2xl mx-auto leading-relaxed px-2 sm:px-0">
+              Practise PYQs, attempt mock tests and review AI solutions seamlessly across phone, tablet and desktop.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 sm:gap-5 mb-5 sm:mb-6">
+            {/* iOS Card */}
+            <div className="group bg-white/95 backdrop-blur-sm border border-orange-100/90 hover:border-orange-300 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_6px_24px_rgba(16,24,40,0.04)] hover:shadow-[0_18px_40px_rgba(249,115,22,0.1)] hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between text-left">
+              <div>
+                <div className="flex items-start justify-between gap-2.5 mb-3 sm:mb-4">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-zinc-900 text-white flex items-center justify-center shrink-0 shadow-sm">
+                      <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 1.01-2.87-.96.04-2.13.64-2.79 1.41-.58.68-1.1 1.76-.96 2.81 1.07.08 2.12-.56 2.74-1.35z" />
+                      </svg>
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm sm:text-base font-extrabold text-gray-900 leading-snug truncate">LearnProof AI for iOS</h3>
+                      <p className="text-xs font-semibold text-gray-400">iPhone &amp; iPad</p>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-bold text-gray-500 bg-gray-50 border border-gray-200/80 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full shrink-0 whitespace-nowrap">
+                    .ipa · App Store
+                  </span>
+                </div>
+                <p className="text-xs sm:text-[13px] text-gray-500 leading-relaxed font-medium mb-4 sm:mb-5">
+                  Solve chapter-wise PYQs, review scorecards and use the AI Doubt Solver on iPhone &amp; iPad.
+                </p>
+              </div>
+              <div className="pt-3.5 sm:pt-4 border-t border-orange-100/70 flex flex-wrap items-center justify-between gap-2.5">
+                <span className="text-xs font-bold text-gray-400">Official Store Release</span>
+                <a
+                  href="https://apps.apple.com/app/learnproof-ai/id6815305441"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="transition-transform duration-200 hover:scale-[1.03] block shrink-0"
+                  aria-label="Download on the App Store"
+                >
+                  <img src="/app-store-badge.svg" alt="Download on the App Store" className="h-[36px] sm:h-[38px] w-auto object-contain" />
+                </a>
+              </div>
+            </div>
+
+            {/* Android Card */}
+            <div className="group bg-white/95 backdrop-blur-sm border border-orange-100/90 hover:border-orange-300 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_6px_24px_rgba(16,24,40,0.04)] hover:shadow-[0_18px_40px_rgba(249,115,22,0.1)] hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between text-left">
+              <div>
+                <div className="flex items-start justify-between gap-2.5 mb-3 sm:mb-4">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-200/80 flex items-center justify-center shrink-0">
+                      <Smartphone className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm sm:text-base font-extrabold text-gray-900 leading-snug truncate">LearnProof AI for Android</h3>
+                      <p className="text-xs font-semibold text-gray-400">Phones &amp; Tablets</p>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full shrink-0 whitespace-nowrap">
+                    .apk · Play Store
+                  </span>
+                </div>
+                <p className="text-xs sm:text-[13px] text-gray-500 leading-relaxed font-medium mb-4 sm:mb-5">
+                  Practise CET, JEE and NEET questions on the go with synced attempt history and instant analysis.
+                </p>
+              </div>
+              <div className="pt-3.5 sm:pt-4 border-t border-orange-100/70 flex flex-wrap items-center justify-between gap-2.5">
+                <span className="text-xs font-bold text-gray-400">Official Store Release</span>
+                <a
+                  href="https://play.google.com/store/apps/details?id=com.learnproof.learn_proof_twa"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="transition-transform duration-200 hover:scale-[1.03] block shrink-0"
+                  aria-label="Get it on Google Play"
+                >
+                  <img src="/google-play-badge.svg" alt="Get it on Google Play" className="h-[36px] sm:h-[38px] w-auto object-contain" />
+                </a>
+              </div>
+            </div>
+
+            {/* macOS Card */}
+            <div className="group bg-white/95 backdrop-blur-sm border border-orange-100/90 hover:border-orange-300 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_6px_24px_rgba(16,24,40,0.04)] hover:shadow-[0_18px_40px_rgba(249,115,22,0.1)] hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between text-left">
+              <div>
+                <div className="flex items-start justify-between gap-2.5 mb-3 sm:mb-4">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-200/80 flex items-center justify-center shrink-0">
+                      <Laptop className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm sm:text-base font-extrabold text-gray-900 leading-snug truncate">LearnProof AI for macOS</h3>
+                      <p className="text-xs font-semibold text-gray-400">Apple Silicon &amp; Intel</p>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/70 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full shrink-0 whitespace-nowrap">
+                    .dmg · ~80 MB
+                  </span>
+                </div>
+                <p className="text-xs sm:text-[13px] text-gray-500 leading-relaxed font-medium mb-4 sm:mb-5">
+                  Companion desktop environment optimized for macOS with distraction-free exam practice.
+                </p>
+              </div>
+              <div className="pt-3.5 sm:pt-4 border-t border-orange-100/70 flex flex-col min-[380px]:flex-row items-start min-[380px]:items-center justify-between gap-2.5">
+                <span className="text-xs font-bold text-gray-400">Desktop Installer</span>
+                <a
+                  href={`${import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'}/apps/LearnProof-AI.dmg`}
+                  className="w-full min-[380px]:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 transition-all active:scale-95 whitespace-nowrap shrink-0"
+                >
+                  <Download size={14} />
+                  <span>Download for macOS</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Windows Card */}
+            <div className="group bg-white/95 backdrop-blur-sm border border-orange-100/90 hover:border-orange-300 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_6px_24px_rgba(16,24,40,0.04)] hover:shadow-[0_18px_40px_rgba(249,115,22,0.1)] hover:-translate-y-0.5 transition-all duration-300 flex flex-col justify-between text-left">
+              <div>
+                <div className="flex items-start justify-between gap-2.5 mb-3 sm:mb-4">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-orange-50 text-orange-600 border border-orange-200/80 flex items-center justify-center shrink-0">
+                      <Monitor className="w-5 h-5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm sm:text-base font-extrabold text-gray-900 leading-snug truncate">LearnProof AI for Windows</h3>
+                      <p className="text-xs font-semibold text-gray-400">Windows 10 &amp; 11</p>
+                    </div>
+                  </div>
+                  <span className="text-[10px] font-bold text-orange-700 bg-orange-50 border border-orange-200/70 px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full shrink-0 whitespace-nowrap">
+                    .exe · ~65 MB
+                  </span>
+                </div>
+                <p className="text-xs sm:text-[13px] text-gray-500 leading-relaxed font-medium mb-4 sm:mb-5">
+                  Native Windows desktop client built for full-screen mock tests and deep study sessions.
+                </p>
+              </div>
+              <div className="pt-3.5 sm:pt-4 border-t border-orange-100/70 flex flex-col min-[380px]:flex-row items-start min-[380px]:items-center justify-between gap-2.5">
+                <span className="text-xs font-bold text-gray-400">Desktop Installer</span>
+                <a
+                  href={`${import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'}/apps/LearnProof-AI.exe`}
+                  className="w-full min-[380px]:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-white font-bold text-xs shadow-sm bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-700 hover:to-red-700 transition-all active:scale-95 whitespace-nowrap shrink-0"
+                >
+                  <Download size={14} />
+                  <span>Download for Windows</span>
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white/85 backdrop-blur-sm rounded-2xl px-4 sm:px-5 py-3.5 sm:py-4 border border-orange-100/90 text-left space-y-2.5 sm:space-y-3 shadow-2xs">
+            <h4 className="font-bold text-gray-800 text-xs sm:text-sm flex items-center gap-2">
+              <AlertCircle size={15} className="text-orange-500 shrink-0" />
+              <span>Installation Security Guides</span>
+            </h4>
+            <div className="grid sm:grid-cols-2 gap-3 sm:gap-6 text-xs text-gray-500 leading-relaxed">
+              <div>
+                <strong className="text-indigo-600">macOS:</strong>{' '}
+                If you see a &quot;Developer cannot be verified&quot; Gatekeeper alert, Control-click the app in Applications and select <strong>Open</strong>.
+              </div>
+              <div>
+                <strong className="text-orange-600">Windows:</strong>{' '}
+                If SmartScreen shows &quot;Windows protected your PC&quot;, click <strong>More Info</strong> followed by <strong>Run Anyway</strong>.
+              </div>
+            </div>
+          </div>
+        </div>
+      </ConnectedSection>
+
+      <SeamBridge blendClass="bg-white" />
+
+      {/* CTA Section */}
+      <ConnectedSection
+        enterY={30}
+        exitY={-16}
+        enterScale={0.975}
+        className="py-10 sm:py-20 px-4 sm:px-8 lg:px-16 bg-gradient-to-b from-white via-white to-orange-50/35"
+      >
+        <div className="max-w-6xl mx-auto">
+          <div className="relative rounded-3xl sm:rounded-[2rem] bg-gradient-to-br from-orange-50/90 via-white to-amber-50/80 border border-orange-200/80 shadow-[0_24px_65px_-20px_rgba(249,115,22,0.18)] p-5 sm:p-10 lg:p-14 overflow-hidden">
+            {/* Subtle warm aura */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-28 -right-24 w-64 sm:w-80 h-64 sm:h-80 rounded-full bg-gradient-to-bl from-orange-200/50 via-red-100/30 to-transparent blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-24 -left-24 w-56 sm:w-72 h-56 sm:h-72 rounded-full bg-gradient-to-tr from-amber-200/40 to-transparent blur-3xl"
+            />
+
+            <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-10 items-center">
+              {/* Left: Copy, Primary CTA & Quick Exam Chips */}
+              <div className="lg:col-span-7 text-center lg:text-left">
+                <span className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-white border border-orange-200 text-orange-600 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider mb-4 sm:mb-5 shadow-2xs">
+                  <Sparkles size={13} />
+                  <span>55,000+ Questions · 440+ Papers</span>
+                </span>
+
+                <h2 className="text-2xl min-[380px]:text-3xl sm:text-4xl lg:text-5xl font-black text-gray-900 tracking-tight leading-[1.12] mb-3 sm:mb-4">
+                  Ready to Level Up{' '}
+                  <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">
+                    Your Exam Practice?
+                  </span>
+                </h2>
+
+                <p className="text-gray-600 text-sm sm:text-lg mb-5 sm:mb-7 max-w-xl mx-auto lg:mx-0 leading-relaxed">
+                  Practise over 55,000 questions, attempt examination papers and understand your mistakes with AI-powered solutions.
+                </p>
+
+                <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3 mb-5 sm:mb-6">
+                  <button
+                    type="button"
+                    onClick={() => handleExamAction()}
+                    className="w-full sm:w-auto max-w-[340px] sm:max-w-none group inline-flex items-center justify-center gap-2 px-7 py-3.5 bg-gradient-to-r from-orange-600 to-red-500 hover:from-orange-700 hover:to-red-600 text-white rounded-2xl text-sm sm:text-base font-extrabold shadow-[0_10px_28px_rgba(249,115,22,0.34)] hover:shadow-[0_14px_34px_rgba(249,115,22,0.46)] transition-all duration-300 transform hover:-translate-y-0.5 active:scale-95 cursor-pointer"
+                  >
+                    <span>Start Practising Now</span>
+                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                  </button>
+                </div>
+
+                {/* Quick Exam Entry Chips */}
+                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-1.5 sm:gap-2">
+                  {examCategories.map((exam) => (
+                    <button
+                      key={exam.code}
+                      type="button"
+                      onClick={() => handleExamAction(exam.code)}
+                      className="text-[11px] sm:text-xs font-bold px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-white/90 hover:bg-orange-50 text-gray-700 hover:text-orange-600 border border-orange-100 hover:border-orange-300 transition-all cursor-pointer shadow-2xs"
+                    >
+                      {exam.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Right: Elevated Access Card (Auth Options + Mobile Apps) */}
+              <div className="lg:col-span-5">
+                <div className="bg-white/95 backdrop-blur-md border border-orange-100 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_14px_40px_rgba(16,24,40,0.07)] space-y-4">
+                  <div className="text-center">
+                    <p className="text-sm font-extrabold text-gray-900">Sign in to save attempts &amp; scorecards</p>
+                    <p className="text-xs text-gray-500 font-medium mt-0.5">Continue instantly with your preferred account</p>
+                  </div>
+
+                  <div className="space-y-2.5 max-w-[340px] mx-auto">
+                    <button
+                      type="button"
+                      onClick={() => handleManualGoogleLogin('/exam')}
+                      className="w-full h-[44px] flex items-center justify-center gap-2.5 px-3 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:shadow-sm hover:border-slate-300 transition-all duration-200 font-semibold text-slate-800 text-[14px] cursor-pointer group"
+                    >
+                      <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                      </svg>
+                      <span className="whitespace-nowrap font-bold text-slate-900">Continue with Google</span>
+                    </button>
+
+                    <div className="flex items-center gap-2.5 w-full">
+                      <div className="flex-1 h-[1px] bg-slate-200/90" />
+                      <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">or</span>
+                      <div className="flex-1 h-[1px] bg-slate-200/90" />
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2.5 w-full">
+                      <button
+                        type="button"
+                        onClick={() => handleManualAppleLogin('/exam')}
+                        className="flex-1 h-[44px] rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-sm hover:border-slate-400 transition-all flex items-center justify-center group cursor-pointer"
+                        title="Sign in with Apple"
+                        aria-label="Sign in with Apple"
+                      >
+                        <svg className="w-5 h-5 fill-slate-900 transition-transform group-hover:scale-105" viewBox="0 0 24 24">
+                          <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleManualLinkedInLogin('/exam')}
+                        className="flex-1 h-[44px] rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-sm hover:border-[#0A66C2] transition-all flex items-center justify-center group cursor-pointer"
+                        title="Sign in with LinkedIn"
+                        aria-label="Sign in with LinkedIn"
+                      >
+                        <svg className="w-5 h-5 transition-transform group-hover:scale-105" viewBox="0 0 24 24">
+                          <rect width="24" height="24" rx="5" fill="#0A66C2" />
+                          <path
+                            fill="#FFFFFF"
+                            d="M19 19h-3.14V13.8c0-1.24-.02-2.83-1.72-2.83-1.72 0-1.99 1.35-1.99 2.74V19H9V8.88h3.01v1.38h.04c.42-.8 1.45-1.64 2.98-1.64 3.19 0 3.78 2.1 3.78 4.83V19zM5.33 7.49a1.82 1.82 0 1 1 0-3.64 1.82 1.82 0 0 1 0 3.64zM6.9 19H3.76V8.88H6.9V19z"
+                          />
+                        </svg>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthRedirect('/exam');
+                          navigate('/login?mode=email');
+                        }}
+                        className="flex-1 h-[44px] rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-sm hover:border-orange-300 transition-all flex items-center justify-center group cursor-pointer"
+                        title="Sign in with Email"
+                        aria-label="Sign in with Email"
+                      >
+                        <svg
+                          className="w-5 h-5 text-[#f97316] transition-transform group-hover:scale-105"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2.2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <rect width="20" height="15" x="2" y="4.5" rx="3.5" />
+                          <path d="m22 7.5-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7.5" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-orange-100/80 flex flex-col items-center gap-2.5">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-gray-500 uppercase tracking-wider">
+                      <Download size={12} className="text-orange-500" />
+                      <span>Get the Mobile App</span>
+                    </div>
+                    <div className="flex items-center justify-center gap-2 sm:gap-2.5">
+                      <a
+                        href="https://apps.apple.com/app/learnproof-ai/id6815305441"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="transition-transform duration-200 hover:scale-[1.03] block shrink-0"
+                        aria-label="Download on the App Store"
+                      >
+                        <img src="/app-store-badge.svg" alt="Download on the App Store" className="h-[34px] sm:h-[36px] w-auto object-contain" />
+                      </a>
+                      <a
+                        href="https://play.google.com/store/apps/details?id=com.learnproof.learn_proof_twa"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="transition-transform duration-200 hover:scale-[1.03] block shrink-0"
+                        aria-label="Get it on Google Play"
+                      >
+                        <img src="/google-play-badge.svg" alt="Get it on Google Play" className="h-[34px] sm:h-[36px] w-auto object-contain" />
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </ConnectedSection>
+
+      <SeamBridge blendClass="bg-gradient-to-b from-orange-50/35 to-orange-50/45" />
+
+      {/* About & Team Section — Modern Bento Grid (Preserving Broader Mission + CET/JEE/NEET Highlight) */}
+      <ConnectedSection
+        id="about"
+        enterY={32}
+        exitY={-16}
+        className="py-12 sm:py-20 px-4 sm:px-8 lg:px-16 bg-gradient-to-b from-orange-50/45 via-white to-orange-50/35 relative z-10"
+      >
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-8 sm:mb-12">
+            <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-orange-100 text-orange-600 text-xs sm:text-sm font-bold mb-3 border border-orange-200">
+              <Sparkles size={14} /> Company &amp; Team
+            </span>
+            <h2 className="text-2xl min-[380px]:text-3xl sm:text-5xl font-black text-gray-900 leading-tight tracking-tight">
+              About <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">LearnProof AI</span>
+            </h2>
+            <p className="text-gray-500 mt-2.5 sm:mt-3 text-xs sm:text-base max-w-2xl mx-auto leading-relaxed px-2 sm:px-0">
+              Our mission to make learning structured, interactive, accessible and effective — and how we help students prepare with confidence.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+            {/* Left 7 Columns: 2 + 1 Bento Mission Cards */}
+            <div className="lg:col-span-7 flex flex-col gap-3.5 sm:gap-4 justify-between">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
+                <motion.div
+                  initial={{ opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.4 }}
+                  className="bg-white/95 border border-orange-100/90 hover:border-orange-300 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_6px_24px_rgba(16,24,40,0.04)] transition-all duration-300 flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-center text-orange-600">
+                        <AlertTriangle size={17} />
+                      </div>
+                      <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-gray-400">01 · Challenge</span>
+                    </div>
+                    <h3 className="text-base sm:text-lg font-extrabold text-gray-900 mb-1.5 sm:mb-2">The Problem</h3>
+                    <p className="text-gray-500 text-xs sm:text-sm leading-relaxed">
+                      Digital learning and exam prep are fragmented across scattered PDFs, static question banks, disconnected portals and unanswered doubts — leaving students searching instead of mastering concepts.
                     </p>
-
-                    <motion.div
-                        initial={{ opacity: 0, y: 30 }}
-                        animate={showContent ? { opacity: 1, y: 0 } : {}}
-                        transition={{ delay: 0.4, duration: 0.8 }}
-                        className="flex flex-col gap-3.5 mb-2 sm:mb-4"
-                    >
-                        {/* Action Area: Social Auth Options (Image 2) + App Downloads */}
-                        <div className="flex flex-col sm:flex-row items-center sm:items-stretch gap-4 sm:gap-6 mb-1">
-                            {/* Auth Buttons matching Image 2 without enclosing box */}
-                            <div className="w-[240px] flex flex-col items-center shrink-0">
-                                {/* Continue with Google */}
-                                <button
-                                    type="button"
-                                    onClick={() => handleManualGoogleLogin()}
-                                    className="w-full h-[44px] flex items-center justify-center gap-2.5 px-3 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:shadow-sm hover:border-slate-300 transition-all duration-200 font-semibold text-slate-800 text-[14.5px] cursor-pointer group"
-                                >
-                                    <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
-                                        <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                                        <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                                        <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                                        <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                                    </svg>
-                                    <span className="whitespace-nowrap font-bold text-slate-900">Continue with Google</span>
-                                </button>
-
-                                {/* Divider with "OR" */}
-                                <div className="flex items-center gap-2.5 w-full my-2">
-                                    <div className="flex-1 h-[1px] bg-slate-200/90" />
-                                    <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                                        or
-                                    </span>
-                                    <div className="flex-1 h-[1px] bg-slate-200/90" />
-                                </div>
-
-                                {/* Alternative Login Tiles Row (Apple, LinkedIn, Email) */}
-                                <div className="flex items-center justify-between gap-2.5 w-full">
-                                    {/* Apple Sign-In Tile */}
-                                    <button
-                                        type="button"
-                                        onClick={handleManualAppleLogin}
-                                        className="flex-1 h-[44px] rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-sm hover:border-slate-400 transition-all flex items-center justify-center group cursor-pointer"
-                                        title="Sign in with Apple"
-                                        aria-label="Sign in with Apple"
-                                    >
-                                        <svg className="w-5 h-5 fill-slate-900 transition-transform group-hover:scale-105" viewBox="0 0 24 24">
-                                            <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/>
-                                        </svg>
-                                    </button>
-
-                                    {/* LinkedIn Sign-In Tile */}
-                                    <button
-                                        type="button"
-                                        onClick={() => handleManualLinkedInLogin()}
-                                        className="flex-1 h-[44px] rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-sm hover:border-[#0A66C2] transition-all flex items-center justify-center group cursor-pointer"
-                                        title="Sign in with LinkedIn"
-                                        aria-label="Sign in with LinkedIn"
-                                    >
-                                        <svg className="w-5 h-5 transition-transform group-hover:scale-105" viewBox="0 0 24 24">
-                                            <rect width="24" height="24" rx="5" fill="#0A66C2" />
-                                            <path fill="#FFFFFF" d="M19 19h-3.14V13.8c0-1.24-.02-2.83-1.72-2.83-1.72 0-1.99 1.35-1.99 2.74V19H9V8.88h3.01v1.38h.04c.42-.8 1.45-1.64 2.98-1.64 3.19 0 3.78 2.1 3.78 4.83V19zM5.33 7.49a1.82 1.82 0 1 1 0-3.64 1.82 1.82 0 0 1 0 3.64zM6.9 19H3.76V8.88H6.9V19z" />
-                                        </svg>
-                                    </button>
-
-                                    {/* Email / Reviewer Access Tile */}
-                                    <button
-                                        type="button"
-                                        onClick={() => navigate('/login?mode=email')}
-                                        className="flex-1 h-[44px] rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-sm hover:border-orange-300 transition-all flex items-center justify-center group cursor-pointer"
-                                        title="Sign in with Email"
-                                        aria-label="Sign in with Email"
-                                    >
-                                        <svg className="w-5 h-5 text-[#f97316] transition-transform group-hover:scale-105" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                                            <rect width="20" height="15" x="2" y="4.5" rx="3.5" />
-                                            <path d="m22 7.5-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7.5" />
-                                        </svg>
-                                    </button>
-                                </div>
-                            </div>
-
-                            {/* Subtle divider on tablet / desktop */}
-                            <div className="hidden sm:block w-px bg-orange-200/70 self-stretch my-2 shrink-0" />
-
-                            {/* App Store & Google Play Badges */}
-                            <div className="flex flex-col items-center sm:items-start justify-center gap-2">
-                                <div className="flex items-center gap-1.5 text-xs font-bold text-gray-500 uppercase tracking-wider">
-                                    <Download size={13} className="text-orange-500" />
-                                    <span>Get the App</span>
-                                </div>
-                                <div className="flex flex-row sm:flex-col lg:flex-row items-center gap-2.5">
-                                    <a
-                                        href="https://apps.apple.com/app/learnproof-ai/id6815305441"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="transition-all duration-300 transform hover:-translate-y-0.5 hover:opacity-90 drop-shadow-sm hover:drop-shadow-md block shrink-0"
-                                        aria-label="Download on the App Store"
-                                    >
-                                        <img
-                                            src="/app-store-badge.svg"
-                                            alt="Download on the App Store"
-                                            className="h-[38px] w-[124px] sm:h-[40px] sm:w-[130px] block"
-                                        />
-                                    </a>
-                                    <a
-                                        href="https://play.google.com/store/apps/details?id=com.learnproof.learn_proof_twa"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="transition-all duration-300 transform hover:-translate-y-0.5 hover:opacity-90 drop-shadow-sm hover:drop-shadow-md block shrink-0"
-                                        aria-label="Get it on Google Play"
-                                    >
-                                        <img
-                                            src="/google-play-badge.svg"
-                                            alt="Get it on Google Play"
-                                            className="h-[38px] w-[124px] sm:h-[40px] sm:w-[130px] block"
-                                        />
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Trust & Social Proof Row */}
-                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2.5 sm:gap-x-3 gap-y-1.5 text-xs sm:text-[13px] text-gray-500 font-medium pt-1 w-full text-center sm:text-left">
-                            <div className="flex items-center gap-1.5 shrink-0">
-                                <CheckCircle size={15} className="text-emerald-500 shrink-0" />
-                                <span className="font-medium text-gray-600">Free forever to start</span>
-                            </div>
-                            <span className="text-gray-400 select-none font-bold">•</span>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                                <Shield size={14} className="text-blue-500 shrink-0" />
-                                <span className="font-medium text-gray-600">No credit card required</span>
-                            </div>
-                            {userCount !== null && (
-                                <>
-                                    <span className="text-gray-400 select-none hidden sm:inline font-bold">•</span>
-                                    <div className="w-full sm:w-auto flex items-center justify-center sm:justify-start gap-1.5 text-orange-600 sm:text-gray-500 pt-0.5 sm:pt-0">
-                                        <Users size={14} className="text-orange-500 shrink-0" />
-                                        <span>Join <strong className="text-gray-900 font-bold">{userCount.toLocaleString()}</strong> active learners</span>
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                    </motion.div>
+                  </div>
                 </motion.div>
 
-                {/* Enhanced Right Side Design */}
-                < motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={showContent ? { opacity: 1, scale: 1 } : {}}
-                    transition={{ delay: 0.4, duration: 1, type: "spring", stiffness: 50 }}
-                    className="hidden lg:block relative w-full max-w-[650px]"
+                <motion.div
+                  initial={{ opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.4, delay: 0.06 }}
+                  className="bg-white/95 border border-orange-100/90 hover:border-orange-300 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_6px_24px_rgba(16,24,40,0.04)] transition-all duration-300 flex flex-col justify-between"
                 >
-                    <div className="relative w-full aspect-square flex items-center justify-center">
-                        {/* Huge Central Glow */}
-                        <motion.div
-                            animate={{ scale: [1, 1.15, 1], opacity: [0.4, 0.65, 0.4], rotate: [0, 90, 0] }}
-                            transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
-                            className="absolute w-[400px] h-[400px] bg-gradient-to-tr from-orange-500 via-red-400 to-amber-300 rounded-full blur-[90px]"
-                        />
-
-                        {/* Background Decorative Rings */}
-                        <div className="absolute w-[500px] h-[500px] border-[1px] border-orange-300/30 rounded-full"></div>
-                        <div className="absolute w-[350px] h-[350px] border-[1px] border-orange-400/20 rounded-full border-dashed"></div>
-
-                        {/* Main App Mockup Window */}
-                        <motion.div
-                            animate={{ y: [0, -12, 0] }}
-                            transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
-                            className="absolute z-10 w-[460px] h-[340px] bg-white/40 backdrop-blur-2xl border border-white/60 rounded-[2rem] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.1)] overflow-hidden flex flex-col"
-                        >
-                            {/* Window Header */}
-                            <div className="h-12 bg-white/40 border-b border-white/50 flex items-center px-5 gap-2.5">
-                                <div className="w-3.5 h-3.5 rounded-full bg-red-400 border border-red-500/20"></div>
-                                <div className="w-3.5 h-3.5 rounded-full bg-amber-400 border border-amber-500/20"></div>
-                                <div className="w-3.5 h-3.5 rounded-full bg-green-400 border border-green-500/20"></div>
-                            </div>
-                            {/* Window Body Mockup */}
-                            <div className="p-6 flex-1 flex flex-col gap-5">
-                                <div className="h-5 w-2/3 bg-gray-200/80 rounded-full"></div>
-                                <div className="h-4 w-1/3 bg-gray-200/50 rounded-full"></div>
-
-                                <div className="mt-auto p-5 bg-white/60 rounded-2xl border border-white/60 flex items-center justify-between shadow-sm">
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-14 h-14 bg-gradient-to-br from-orange-100 to-orange-50 rounded-xl border border-orange-100 flex items-center justify-center shadow-inner">
-                                            <Play className="text-orange-500 w-6 h-6 fill-orange-500" />
-                                        </div>
-                                        <div>
-                                            <div className="h-3.5 w-28 bg-gray-300 rounded-full mb-2.5"></div>
-                                            <div className="h-2.5 w-16 bg-gray-200 rounded-full"></div>
-                                        </div>
-                                    </div>
-                                    <div className="w-16 h-16 rounded-full border-4 border-gray-100 border-t-orange-500 flex items-center justify-center relative">
-                                        <span className="text-sm font-extrabold text-gray-700">75%</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </motion.div>
-
-                        {/* Floating Cards (positioned relative to container) */}
-                        <motion.div
-                            animate={{ y: [0, -15, 0], rotate: [0, 4, 0] }}
-                            transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 0.2 }}
-                            className="absolute top-[8%] right-[-5%] bg-white/95 backdrop-blur-xl border border-orange-100 rounded-2xl p-4 w-60 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.1)] z-20"
-                        >
-                            <div className="flex items-center gap-3">
-                                <div className="w-11 h-11 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center shadow-lg shadow-green-500/30">
-                                    <CheckCircle className="w-5 h-5 text-white" />
-                                </div>
-                                <div>
-                                    <p className="text-sm font-bold text-gray-800">Certificate Earned!</p>
-                                    <p className="text-xs text-gray-500 font-medium mt-0.5">React Fundamentals</p>
-                                </div>
-                            </div>
-                        </motion.div>
-
-                        <motion.div
-                            animate={{ y: [0, 20, 0], x: [0, -5, 0], rotate: [0, -4, 0] }}
-                            transition={{ duration: 6, repeat: Infinity, ease: "easeInOut", delay: 0.8 }}
-                            className="absolute bottom-[10%] left-[-8%] bg-gradient-to-br from-orange-50 to-orange-100/90 backdrop-blur-xl border border-orange-200 rounded-2xl p-4 w-52 shadow-[0_20px_40px_-15px_rgba(249,115,22,0.15)] z-30"
-                        >
-                            <div className="flex items-center gap-3">
-                                <div className="w-11 h-11 bg-gradient-to-br from-orange-400 to-amber-500 rounded-full flex items-center justify-center shadow-lg shadow-orange-500/30 transform -rotate-12">
-                                    <Star className="w-5 h-5 text-white fill-white" />
-                                </div>
-                                <div>
-                                    <p className="text-sm font-bold text-gray-800">Level Up!</p>
-                                    <p className="text-xs text-orange-600 font-bold mt-0.5">2,450 XP gained</p>
-                                </div>
-                            </div>
-                        </motion.div>
-
-                        <motion.div
-                            animate={{ y: [0, -10, 0], x: [0, 10, 0], rotate: [0, -2, 0] }}
-                            transition={{ duration: 7, repeat: Infinity, ease: "easeInOut", delay: 1.5 }}
-                            className="absolute top-[28%] left-[-4%] bg-white/95 backdrop-blur-xl border border-red-100 rounded-2xl p-3.5 w-52 shadow-xl z-20"
-                        >
-                            <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 bg-red-50 rounded-full flex items-center justify-center border border-red-100">
-                                    <Youtube className="w-5 h-5 text-red-500" />
-                                </div>
-                                <div>
-                                    <p className="text-[13px] font-bold text-gray-800">Course Discovered</p>
-                                    <p className="text-xs text-gray-500 font-medium mt-0.5 line-clamp-1">JavaScript Tutorial</p>
-                                </div>
-                            </div>
-                        </motion.div>
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-red-50 border border-red-100 flex items-center justify-center text-red-500">
+                        <Target size={17} />
+                      </div>
+                      <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-gray-400">02 · Mission</span>
                     </div>
-                </motion.div >
-            </div >
+                    <h3 className="text-base sm:text-lg font-extrabold text-gray-900 mb-1.5 sm:mb-2">Our Story &amp; Mission</h3>
+                    <p className="text-gray-500 text-xs sm:text-sm leading-relaxed">
+                      Founded in 2026 under LearnProof AI Private Limited, our mission is to make active, measurable learning accessible to every student — helping learners practise consistently and build genuine mastery.
+                    </p>
+                  </div>
+                </motion.div>
+              </div>
 
-            {/* Section Divider */}
-            <div className="px-8 sm:px-16 my-2 sm:my-4">
-                <div className="h-px bg-gradient-to-r from-transparent via-orange-300 to-transparent" />
-            </div>
-
-            {/* Videos Section */}
-            <motion.section
-                initial={{ opacity: 0, y: 50 }}
+              {/* Wide Featured Solution Bento Card */}
+              <motion.div
+                initial={{ opacity: 0, y: 18 }}
                 whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.8 }}
                 viewport={{ once: true }}
-                className="py-4 sm:py-10 px-3 sm:px-8 lg:px-16"
-            >
-                <div className="max-w-5xl mx-auto">
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.6 }}
-                        viewport={{ once: true }}
-                        className="text-center mb-5 sm:mb-8"
+                transition={{ duration: 0.45, delay: 0.1 }}
+                className="relative overflow-hidden bg-gradient-to-br from-white via-[#FFFBF6] to-orange-50/45 border border-orange-100/90 hover:border-orange-300 rounded-2xl sm:rounded-3xl p-4 sm:p-7 shadow-[0_8px_28px_rgba(249,115,22,0.06)] transition-all duration-300 flex-1 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                      <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
+                        <CheckCircle size={17} />
+                      </div>
+                      <h3 className="text-base sm:text-xl font-extrabold text-gray-900">Our Solution</h3>
+                    </div>
+                    <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 sm:py-1 rounded-full bg-orange-50 text-orange-600 border border-orange-200/70">
+                      03 · Structured Platform
+                    </span>
+                  </div>
+                  <p className="text-gray-600 text-xs sm:text-sm leading-relaxed">
+                    LearnProof AI brings structured, interactive and accessible learning tools together in one place. Today, LearnProof AI offers a dedicated competitive examination practice experience for MHT-CET, JEE Main, JEE Advanced and NEET UG students — combining 55,000+ chapter-wise PYQs, 440+ mock papers, detailed scorecards, AI study analysis and step-by-step AI doubt solving alongside our broader learning workspace.
+                  </p>
+                </div>
+
+                <div className="mt-4 sm:mt-5 pt-3.5 sm:pt-4 border-t border-orange-100/70 flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  {[
+                    'LearnProof AI Private Limited',
+                    'Structured Learning Workspace',
+                    'CET · JEE · NEET Practice',
+                    '55,000+ PYQs & AI Doubt Solver',
+                  ].map((pill) => (
+                    <span
+                      key={pill}
+                      className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg bg-white border border-orange-100 text-[10px] sm:text-[11px] font-semibold text-gray-600 shadow-2xs"
                     >
-                        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold mb-2 text-gray-900 tracking-tight">
-                            See LearnProof in <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">Action</span>
-                        </h2>
-                        <p className="text-gray-500 text-sm sm:text-base max-w-md mx-auto">
-                            Turn any YouTube video into notes, quizzes, and certificates.
-                        </p>
-                    </motion.div>
-
-                    {/* Single YouTube Video */}
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.6, delay: 0.15 }}
-                        viewport={{ once: true }}
-                        className="bg-white/80 backdrop-blur-xl border border-orange-200/80 rounded-2xl sm:rounded-3xl p-2 sm:p-3.5 shadow-xl hover:shadow-2xl transition-all duration-300"
-                    >
-                        {/* Responsive Default YouTube Player — exact 16:10 native aspect ratio (62.5%, matching 3456x2160 video) for seamless zero black bars playback */}
-                        <div 
-                            className="relative w-full rounded-xl sm:rounded-2xl overflow-hidden bg-black shadow-lg border border-orange-100/60"
-                            style={{ paddingTop: '62.5%' }}
-                        >
-                            <iframe
-                                src="https://www.youtube.com/embed/07L9iG0th_s?rel=0&vq=hd2160&playsinline=1"
-                                className="absolute inset-0 w-full h-full"
-                                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                                allowFullScreen
-                                title="LearnProof AI Demo"
-                            ></iframe>
-                        </div>
-                    </motion.div>
+                      {pill}
+                    </span>
+                  ))}
                 </div>
-            </motion.section>
-
-            {/* Section Divider */}
-            <div className="px-8 sm:px-16">
-                <div className="h-px bg-gradient-to-r from-transparent via-orange-300 to-transparent" />
+              </motion.div>
             </div>
 
-            {/* How It Works Section */}
-            <motion.section
-                id="how-it-works"
-                initial={{ opacity: 0 }}
-                whileInView={{ opacity: 1 }}
-                transition={{ duration: 0.8 }}
-                viewport={{ once: true }}
-                className="py-20 px-4 sm:px-8 lg:px-16 bg-gradient-to-br from-orange-50 via-amber-50 to-red-50 overflow-hidden"
-            >
-                <div className="max-w-7xl mx-auto">
-                    <motion.div
-                        initial={{ opacity: 0, y: 30 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.8 }}
-                        viewport={{ once: true }}
-                        className="text-center mb-16"
-                    >
-                        <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-orange-100 text-orange-600 text-sm font-bold mb-5 border border-orange-200">
-                            <Zap size={14} /> 5 Simple Steps
-                        </span>
-                        <h2 className="text-3xl lg:text-5xl font-bold mb-4 text-gray-900">
-                            How It{" "}
-                            <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">
-                                Works
-                            </span>
-                        </h2>
-                        <p className="text-gray-500 text-lg max-w-xl mx-auto leading-relaxed">
-                            Get started in <span className="font-semibold text-orange-500">minutes</span> and transform your YouTube videos into verified learning achievements.
-                        </p>
-                    </motion.div>
+            <TeamLeadershipCarousel />
+          </div>
+        </div>
+      </ConnectedSection>
 
-                    {/* Horizontal Step Cards */}
-                    <div className="flex flex-col items-center sm:flex-row sm:items-stretch gap-3 sm:gap-2">
-                        {steps.map((step, index) => (
-                            <React.Fragment key={index}>
-                                <motion.div
-                                    initial={{ opacity: 0, y: 40 }}
-                                    whileInView={{ opacity: 1, y: 0 }}
-                                    transition={{ delay: index * 0.12, duration: 0.6, ease: "easeOut" }}
-                                    viewport={{ once: true }}
-                                    whileHover={{ y: -6, transition: { duration: 0.2 } }}
-                                    className="w-72 sm:w-auto sm:h-auto sm:flex-1 group"
-                                >
-                                    <div className={`w-full h-full bg-white/80 backdrop-blur-sm border ${step.border} rounded-2xl p-5 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col items-center text-center`}>
-                                        {/* Icon */}
-                                        <div className="relative mb-3">
-                                            <div
-                                                className={`w-12 h-12 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-br ${step.gradient} flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform duration-300`}
-                                                style={{ boxShadow: `0 8px 20px ${step.glow}` }}
-                                            >
-                                                {step.icon}
-                                            </div>
-                                            {/* Step badge */}
-                                            <div className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-white border-2 border-gray-200 flex items-center justify-center shadow-sm">
-                                                <span className="text-[9px] font-black text-gray-500">{step.number}</span>
-                                            </div>
-                                        </div>
-                                        <h3 className="text-sm sm:text-base font-bold text-gray-800 mb-1 sm:mb-2 leading-tight">{step.title}</h3>
-                                        <p className="text-xs sm:text-sm text-gray-500 leading-relaxed">{step.description}</p>
-                                    </div>
-                                </motion.div>
+      <SeamBridge blendClass="bg-orange-50/35" />
 
-                                {/* Arrow connector between steps */}
-                                {index < steps.length - 1 && (
-                                    <div className="flex items-center justify-center flex-shrink-0">
-                                        {/* Desktop: horizontal arrow */}
-                                        <div className="hidden sm:flex items-center">
-                                            <svg width="28" height="20" viewBox="0 0 28 20" fill="none" className="text-orange-300">
-                                                <path d="M0 10 H22 M18 4 L26 10 L18 16" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-                                            </svg>
-                                        </div>
-                                        {/* Mobile: vertical arrow */}
-                                        <div className="sm:hidden text-orange-300">
-                                            <svg width="16" height="22" viewBox="0 0 20 28" fill="none">
-                                                <path d="M10 0 V22 M4 18 L10 26 L16 18" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
-                                            </svg>
-                                        </div>
-                                    </div>
-                                )}
-                            </React.Fragment>
-                        ))}
-                    </div>
-                </div>
-            </motion.section>
+      {/* FAQ Section */}
+      <FAQSection />
 
-            {/* Section Divider */}
-            <div className="px-8 sm:px-16">
-                <div className="h-px bg-gradient-to-r from-transparent via-orange-300 to-transparent" />
+      <SeamBridge blendClass="bg-orange-50" />
+
+      {/* Hidden SEO Keywords */}
+      <section className="sr-only">
+        <h2>POPULAR COMPETITIVE EXAM SEARCHES</h2>
+        <ul>
+          {[
+            'LearnProof AI',
+            'MHT-CET PYQs',
+            'MHT-CET PCM Practice',
+            'MHT-CET PCB Practice',
+            'JEE Main Practice Questions',
+            'JEE Advanced PYQs',
+            'NEET UG Practice',
+            'Chapter-wise PYQs',
+            'Mock Examination Papers',
+            'AI Study Analyser',
+            'AI Doubt Solver',
+          ].map((kw) => (
+            <li key={kw}>{kw}</li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Footer (Preserving Original Styling & Links) */}
+      <footer className="border-t border-orange-200 py-8 sm:py-10 px-4 sm:px-8 lg:px-16 bg-orange-50">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-7 sm:gap-8">
+            <div className="mb-1 md:mb-0">
+              <img src="/LP_logo.png" alt="LearnProof AI" className="h-9 sm:h-10 w-auto object-contain" />
+              <p className="text-gray-600 mt-2 text-xs sm:text-sm max-w-sm leading-relaxed">
+                Competitive examination practice and AI-powered learning tools for MHT-CET, JEE and NEET students.
+              </p>
+              <p className="text-xs font-semibold text-gray-500 mt-1">LearnProof AI Private Limited</p>
+              <div className="flex space-x-5 sm:space-x-6 mt-3.5 sm:mt-4">
+                <a
+                  href="https://www.linkedin.com/company/learnproof-ai/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="LearnProof AI on LinkedIn"
+                  className="text-gray-400 hover:text-orange-600 transition-colors"
+                >
+                  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fillRule="evenodd"
+                      d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z"
+                      clipRule="evenodd"
+                    />
+                  </svg>
+                </a>
+                <a
+                  href="https://instagram.com/learnproofai"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="LearnProof AI on Instagram"
+                  className="text-gray-400 hover:text-orange-600 transition-colors"
+                >
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="2" y="2" width="20" height="20" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z" />
+                    <line x1="17.5" y1="6.5" x2="17.51" y2="6.5" />
+                  </svg>
+                </a>
+                <a
+                  href="https://youtube.com/@LearnProof_AI"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="LearnProof AI on YouTube"
+                  className="text-gray-400 hover:text-orange-600 transition-colors"
+                >
+                  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                  </svg>
+                </a>
+              </div>
             </div>
 
-            {/* Features Section */}
-            <motion.section
-                id="features"
-                initial={{ opacity: 0 }}
-                whileInView={{ opacity: 1 }}
-                transition={{ duration: 0.8 }}
-                viewport={{ once: true }}
-                className="py-20 px-4 sm:px-8 lg:px-16 bg-gradient-to-br from-orange-50 via-amber-50 to-red-50"
-            >
-                <div className="max-w-7xl mx-auto">
-                    <motion.div
-                        initial={{ opacity: 0, y: 30 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.8 }}
-                        viewport={{ once: true }}
-                        className="text-center mb-16"
-                    >
-                        <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-orange-100 text-orange-600 text-sm font-bold mb-5 border border-orange-200">
-                            <Sparkles size={14} /> 15 Powerful Features
-                        </span>
-                        <h2 className="text-3xl lg:text-5xl font-bold mb-4 text-gray-900">
-                            Why Choose{" "}
-                            <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">
-                                LearnProof?
-                            </span>
-                        </h2>
-                        <p className="text-gray-500 text-lg max-w-2xl mx-auto">
-                            Transform your YouTube learning experience with verified progress tracking and achievement certification
-                        </p>
-                    </motion.div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-6 sm:gap-8 w-full md:w-auto text-gray-600 text-xs sm:text-sm">
+              <div className="flex flex-col space-y-3">
+                <h4 className="font-bold text-gray-900 mb-1">Exams</h4>
+                <button onClick={() => handleExamAction('MHT_CET_PCM')} className="hover:text-orange-600 transition-colors text-left cursor-pointer">
+                  MHT-CET PCM
+                </button>
+                <button onClick={() => handleExamAction('MHT_CET_PCB')} className="hover:text-orange-600 transition-colors text-left cursor-pointer">
+                  MHT-CET PCB
+                </button>
+                <button onClick={() => handleExamAction('JEE_MAIN')} className="hover:text-orange-600 transition-colors text-left cursor-pointer">
+                  JEE Main
+                </button>
+                <button onClick={() => handleExamAction('JEE_ADV')} className="hover:text-orange-600 transition-colors text-left cursor-pointer">
+                  JEE Advanced
+                </button>
+                <button onClick={() => handleExamAction('NEET')} className="hover:text-orange-600 transition-colors text-left cursor-pointer">
+                  NEET UG
+                </button>
+              </div>
 
-                    {/* Mobile: centered single-column cards | Desktop: grid */}
-                    <div className="flex flex-col items-center gap-4 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 sm:gap-4">
-                        {features.map((feature, index) => (
-                            <motion.div
-                                key={index}
-                                initial={{ opacity: 0, y: 40 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                transition={{ delay: index * 0.05, duration: 0.5 }}
-                                viewport={{ once: true }}
-                                whileHover={{ y: -6, transition: { duration: 0.2 } }}
-                                className="w-72 sm:w-auto group relative bg-white border border-orange-100 rounded-2xl p-5 hover:border-orange-300 hover:shadow-xl transition-all duration-300 cursor-default overflow-hidden flex flex-col items-center text-center"
-                                onMouseEnter={e => e.currentTarget.style.boxShadow = `0 8px 32px ${feature.glow}`}
-                                onMouseLeave={e => e.currentTarget.style.boxShadow = ''}
-                            >
-                                {/* Top accent line on hover */}
-                                <div className={`absolute top-0 left-0 right-0 h-[3px] bg-gradient-to-r ${feature.gradient} opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-t-2xl`} />
+              <div className="flex flex-col space-y-3">
+                <h4 className="font-bold text-gray-900 mb-1">Platform</h4>
+                <button
+                  onClick={() => document.getElementById('download')?.scrollIntoView({ behavior: 'smooth' })}
+                  className="hover:text-orange-600 transition-colors text-left cursor-pointer"
+                >
+                  Downloads
+                </button>
+                <Link to="/ambassador" className="hover:text-orange-600 transition-colors font-semibold text-orange-600">
+                  Ambassadors
+                </Link>
+                <Link to="/youtube-learning" className="hover:text-orange-600 transition-colors">
+                  Self-Learning Hub
+                </Link>
+                <Link to="/login" className="hover:text-orange-600 transition-colors">
+                  Login
+                </Link>
+              </div>
 
-                                {/* Icon tile */}
-                                <div
-                                    className={`w-12 h-12 rounded-xl bg-gradient-to-br ${feature.gradient} flex items-center justify-center text-white mb-4 shadow-md group-hover:scale-110 transition-transform duration-300`}
-                                    style={{ boxShadow: `0 4px 14px ${feature.glow}` }}
-                                >
-                                    {feature.icon}
-                                </div>
-
-                                <h3 className="text-sm font-bold text-gray-800 mb-2 leading-snug">{feature.title}</h3>
-                                <p className="text-xs text-gray-500 leading-relaxed">{feature.description}</p>
-                            </motion.div>
-                        ))}
-                    </div>
-                </div>
-            </motion.section>
-
-            {/* Section Divider */}
-            <div className="px-8 sm:px-16">
-                <div className="h-px bg-gradient-to-r from-transparent via-orange-300 to-transparent" />
+              <div className="flex flex-col space-y-3">
+                <h4 className="font-bold text-gray-900 mb-1">Company</h4>
+                <Link to="/contact" className="hover:text-orange-600 transition-colors">
+                  Contact Card
+                </Link>
+                <Link to="/privacy-policy" className="hover:text-orange-600 transition-colors">
+                  Privacy
+                </Link>
+                <Link to="/terms" className="hover:text-orange-600 transition-colors">
+                  Terms
+                </Link>
+                <Link to="/support" className="hover:text-orange-600 transition-colors">
+                  Support
+                </Link>
+              </div>
             </div>
+          </div>
 
-            {/* Downloads Section */}
-            <motion.section
-                id="download"
-                initial={{ opacity: 0, y: 50 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.8 }}
-                viewport={{ once: true }}
-                className="py-20 px-4 sm:px-8 lg:px-16 bg-gradient-to-br from-gray-50 to-orange-50/40 relative overflow-hidden border-t border-b border-orange-100"
-            >
-                <div className="max-w-5xl mx-auto relative z-10">
-                    <div className="text-center mb-12">
-                        <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-orange-100 text-orange-600 text-sm font-bold mb-4 shadow-sm border border-orange-200">
-                            <Sparkles size={14} /> Desktop Apps
-                        </span>
-                        <h2 className="text-3xl sm:text-5xl font-black text-gray-900 leading-tight">
-                            Download the <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">LearnProof AI</span> App
-                        </h2>
-                        <p className="text-gray-600 mt-4 text-base sm:text-lg max-w-2xl mx-auto leading-relaxed">
-                            Access our full companion client. Run locally on your desktop for high-performance trackability.
-                        </p>
-                    </div>
-
-                    <div className="flex flex-col items-center gap-6 md:grid md:grid-cols-2 lg:grid-cols-4 md:gap-6 mb-12 max-w-6xl mx-auto">
-                        {/* iOS Card (App Store) */}
-                        <div className="w-72 md:w-full h-full bg-white border border-orange-100 rounded-2xl p-6 shadow-md hover:border-orange-300 hover:shadow-xl transition-all duration-300 flex flex-col items-center justify-between text-center">
-                            <div className="flex flex-col items-center">
-                                {/* Icon tile */}
-                                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-zinc-800 to-black flex items-center justify-center text-white mb-4 shadow-md">
-                                    <svg className="w-6 h-6 fill-current" viewBox="0 0 24 24">
-                                        <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.37c.62-.75 1.04-1.8 1.01-2.87-.96.04-2.13.64-2.79 1.41-.58.68-1.1 1.76-.96 2.81 1.07.08 2.12-.56 2.74-1.35z"/>
-                                    </svg>
-                                </div>
-
-                                <span className="text-[10px] font-bold text-gray-500 bg-gray-50 border border-gray-100 px-2 py-0.5 rounded-full mb-3">
-                                    .ipa • Apple App Store
-                                </span>
-
-                                <h3 className="text-base font-bold text-gray-800 mb-2 leading-snug font-sans">LearnProof AI for iOS</h3>
-                                <p className="text-xs text-gray-500 leading-relaxed mb-5">
-                                    Study on iPhone & iPad. Complete AI video intuition, flashcards, and verified certificates on iOS.
-                                </p>
-                            </div>
-
-                            <a
-                                href="https://apps.apple.com/app/learnproof-ai/id6815305441"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="transition-all duration-300 transform hover:scale-105 hover:opacity-90 drop-shadow-md hover:drop-shadow-lg mt-auto block"
-                                aria-label="Download on the App Store"
-                            >
-                                <img
-                                    src="/app-store-badge.svg"
-                                    alt="Download on the App Store"
-                                    className="h-[44px] w-auto object-contain"
-                                />
-                            </a>
-                        </div>
-
-                        {/* Android Card */}
-                        <div className="w-72 md:w-full h-full bg-white border border-orange-100 rounded-2xl p-6 shadow-md hover:border-orange-300 hover:shadow-xl transition-all duration-300 flex flex-col items-center justify-between text-center">
-                            <div className="flex flex-col items-center">
-                                {/* Icon tile */}
-                                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-white mb-4 shadow-md">
-                                    <Smartphone className="w-6 h-6" />
-                                </div>
-
-                                <span className="text-[10px] font-bold text-gray-400 bg-gray-50 border border-gray-100 px-2 py-0.5 rounded-full mb-3">
-                                    .apk • Google Play Store
-                                </span>
-
-                                <h3 className="text-base font-bold text-gray-800 mb-2 leading-snug font-sans">LearnProof AI for Android</h3>
-                                <p className="text-xs text-gray-500 leading-relaxed mb-5">
-                                    Access your learning space on the go. Synchronized streak tracking and progress heatmap updates.
-                                </p>
-                            </div>
-
-                            <a
-                                href="https://play.google.com/store/apps/details?id=com.learnproof.learn_proof_twa"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="transition-all duration-300 transform hover:scale-105 hover:opacity-90 drop-shadow-md hover:drop-shadow-lg mt-auto block"
-                                aria-label="Get it on Google Play"
-                            >
-                                <img
-                                    src="/google-play-badge.svg"
-                                    alt="Get it on Google Play"
-                                    className="h-[44px] w-auto object-contain"
-                                />
-                            </a>
-                        </div>
-
-                        {/* macOS Card */}
-                        <div className="w-72 md:w-full h-full bg-white border border-orange-100 rounded-2xl p-6 shadow-md hover:border-orange-300 hover:shadow-xl transition-all duration-300 flex flex-col items-center justify-between text-center">
-                            <div className="flex flex-col items-center">
-                                {/* Icon tile */}
-                                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-white mb-4 shadow-md">
-                                    <Laptop className="w-6 h-6" />
-                                </div>
-
-                                <span className="text-[10px] font-bold text-gray-400 bg-gray-50 border border-gray-100 px-2 py-0.5 rounded-full mb-3">
-                                    .dmg • approx. 80MB
-                                </span>
-
-                                <h3 className="text-base font-bold text-gray-800 mb-2 leading-snug font-sans">LearnProof AI for macOS</h3>
-                                <p className="text-xs text-gray-500 leading-relaxed mb-5">
-                                    Companion desktop environment optimized for macOS. Includes floating note sidebar overlays.
-                                </p>
-                            </div>
-
-                            <a
-                                href={`${import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'}/apps/LearnProof-AI.dmg`}
-                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-bold text-xs shadow-md bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 transition-all transform active:scale-95 mt-auto"
-                            >
-                                <Download size={14} />
-                                <span>Download for macOS</span>
-                            </a>
-                        </div>
-
-                        {/* Windows Card */}
-                        <div className="w-72 md:w-full h-full bg-white border border-orange-100 rounded-2xl p-6 shadow-md hover:border-orange-300 hover:shadow-xl transition-all duration-300 flex flex-col items-center justify-between text-center">
-                            <div className="flex flex-col items-center">
-                                {/* Icon tile */}
-                                <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center text-white mb-4 shadow-md">
-                                    <Monitor className="w-6 h-6" />
-                                </div>
-
-                                <span className="text-[10px] font-bold text-gray-400 bg-gray-50 border border-gray-100 px-2 py-0.5 rounded-full mb-3">
-                                    .exe • approx. 65MB
-                                </span>
-
-                                <h3 className="text-base font-bold text-gray-800 mb-2 leading-snug font-sans">LearnProof AI for Windows</h3>
-                                <p className="text-xs text-gray-500 leading-relaxed mb-5">
-                                    Native Windows runtime with low resource usage and system tray quick-launch tools.
-                                </p>
-                            </div>
-
-                            <a
-                                href={`${import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000'}/apps/LearnProof-AI.exe`}
-                                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white font-bold text-xs shadow-md bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-700 hover:to-red-600 transition-all transform active:scale-95 mt-auto"
-                            >
-                                <Download size={14} />
-                                <span>Download for Windows</span>
-                            </a>
-                        </div>
-                    </div>
-
-                    {/* Installation Notes / Help Accordion */}
-                    <div className="bg-white/80 rounded-2xl p-6 border border-orange-100 max-w-3xl mx-auto text-left space-y-4">
-                        <h4 className="font-bold text-gray-800 text-sm flex items-center gap-2">
-                            <AlertCircle size={16} className="text-orange-500" />
-                            <span>Installation Security Guides</span>
-                        </h4>
-                        <div className="grid sm:grid-cols-2 gap-6 text-xs text-gray-500">
-                            <div>
-                                <strong className="text-violet-600 block mb-1">macOS User Action:</strong>
-                                If you see a &quot;Developer cannot be verified&quot; Gatekeeper alert, Control-click the application icon in your Applications folder and select <strong>Open</strong> to bypass.
-                            </div>
-                            <div>
-                                <strong className="text-orange-600 block mb-1">Windows User Action:</strong>
-                                If a Windows SmartScreen banner appears saying &quot;Windows protected your PC&quot;, click <strong>More Info</strong> followed by <strong>Run Anyway</strong>.
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </motion.section>
-
-            {/* Section Divider */}
-            <div className="px-8 sm:px-16">
-                <div className="h-px bg-gradient-to-r from-transparent via-orange-300 to-transparent" />
+          <div className="border-t border-orange-200 mt-8 sm:mt-10 pt-5 sm:pt-6 flex flex-col md:flex-row justify-between items-center text-center md:text-left text-gray-500 text-xs sm:text-sm">
+            <p>&copy; 2026 LearnProof AI Private Limited. All rights reserved.</p>
+            <div className="flex mt-2.5 md:mt-0">
+              <span>Built for focused exam practice and structured learning</span>
             </div>
-
-            {/* CTA Section */}
-            < motion.section
-                initial={{ opacity: 0 }}
-                whileInView={{ opacity: 1 }}
-                transition={{ duration: 0.8 }}
-                viewport={{ once: true }}
-                className="py-20 px-4 sm:px-8 lg:px-16 bg-white"
-            >
-                <div className="max-w-4xl mx-auto text-center">
-                    <motion.div
-                        initial={{ opacity: 0, y: 30 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.8 }}
-                        viewport={{ once: true }}
-                    >
-                        <h2 className="text-3xl lg:text-5xl font-bold mb-6 text-gray-800">
-                            Ready to{" "}
-                            <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">
-                                Prove Your Learning?
-                            </span>
-                        </h2>
-                        <p className="text-gray-600 text-lg mb-10 max-w-2xl mx-auto">
-                            Start your journey of transforming YouTube videos into verified certificates. Join {userCount !== null ? <span className="font-bold text-orange-600">{userCount.toLocaleString()}</span> : '...'} active learners today and showcase your dedication to learning.
-                        </p>
-                        {/* Action Area: Social Auth Options (Image 2) + App Downloads */}
-                        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 mb-6">
-                            {/* Auth Buttons matching Image 2 without enclosing box */}
-                            <div className="w-[240px] flex flex-col items-center shrink-0">
-                                {/* Continue with Google */}
-                                <button
-                                     type="button"
-                                     onClick={() => handleManualGoogleLogin()}
-                                     className="w-full h-[44px] flex items-center justify-center gap-2.5 px-3 bg-white border border-slate-200/90 rounded-2xl shadow-xs hover:shadow-sm hover:border-slate-300 transition-all duration-200 font-semibold text-slate-800 text-[14.5px] cursor-pointer group"
-                                 >
-                                     <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24">
-                                         <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                                         <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                                         <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-                                         <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-                                     </svg>
-                                     <span className="whitespace-nowrap font-bold text-slate-900">Continue with Google</span>
-                                </button>
-
-                                {/* Divider with "OR" */}
-                                <div className="flex items-center gap-2.5 w-full my-2">
-                                    <div className="flex-1 h-[1px] bg-slate-200/90" />
-                                    <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                                        or
-                                    </span>
-                                    <div className="flex-1 h-[1px] bg-slate-200/90" />
-                                </div>
-
-                                {/* Alternative Login Tiles Row */}
-                                <div className="flex items-center justify-between gap-2.5 w-full">
-                                    <button
-                                        type="button"
-                                        onClick={handleManualAppleLogin}
-                                        className="flex-1 h-[44px] rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-sm hover:border-slate-400 transition-all flex items-center justify-center group cursor-pointer"
-                                        title="Sign in with Apple"
-                                        aria-label="Sign in with Apple"
-                                    >
-                                        <svg className="w-5 h-5 fill-slate-900 transition-transform group-hover:scale-105" viewBox="0 0 24 24">
-                                            <path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/>
-                                        </svg>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleManualLinkedInLogin()}
-                                        className="flex-1 h-[44px] rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-sm hover:border-[#0A66C2] transition-all flex items-center justify-center group cursor-pointer"
-                                        title="Sign in with LinkedIn"
-                                        aria-label="Sign in with LinkedIn"
-                                    >
-                                        <svg className="w-5 h-5 transition-transform group-hover:scale-105" viewBox="0 0 24 24">
-                                            <rect width="24" height="24" rx="5" fill="#0A66C2" />
-                                            <path fill="#FFFFFF" d="M19 19h-3.14V13.8c0-1.24-.02-2.83-1.72-2.83-1.72 0-1.99 1.35-1.99 2.74V19H9V8.88h3.01v1.38h.04c.42-.8 1.45-1.64 2.98-1.64 3.19 0 3.78 2.1 3.78 4.83V19zM5.33 7.49a1.82 1.82 0 1 1 0-3.64 1.82 1.82 0 0 1 0 3.64zM6.9 19H3.76V8.88H6.9V19z" />
-                                        </svg>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => navigate('/login?mode=email')}
-                                        className="flex-1 h-[44px] rounded-2xl bg-white border border-slate-200/90 shadow-xs hover:shadow-sm hover:border-orange-300 transition-all flex items-center justify-center group cursor-pointer"
-                                        title="Sign in with Email"
-                                        aria-label="Sign in with Email"
-                                    >
-                                        <svg className="w-5 h-5 text-[#f97316] transition-transform group-hover:scale-105" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                                            <rect width="20" height="15" x="2" y="4.5" rx="3.5" />
-                                            <path d="m22 7.5-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7.5" />
-                                        </svg>
-                                    </button>
-                                </div>
-                            </div>
-
-                            {/* Subtle divider on tablet / desktop */}
-                            <div className="hidden sm:block w-px bg-orange-200/70 self-stretch my-2 shrink-0" />
-
-                            {/* App Store & Google Play Badges */}
-                            <div className="flex flex-col items-center sm:items-start justify-center gap-2">
-                                <div className="flex items-center gap-1.5 text-xs font-bold text-gray-500 uppercase tracking-wider">
-                                    <Download size={13} className="text-orange-500" />
-                                    <span>Get the App</span>
-                                </div>
-                                <div className="flex flex-row sm:flex-col lg:flex-row items-center gap-2.5">
-                                    <a
-                                        href="https://apps.apple.com/app/learnproof-ai/id6815305441"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="transition-all duration-300 transform hover:-translate-y-0.5 hover:opacity-90 drop-shadow-sm hover:drop-shadow-md block shrink-0"
-                                        aria-label="Download on the App Store"
-                                    >
-                                        <img
-                                            src="/app-store-badge.svg"
-                                            alt="Download on the App Store"
-                                            className="h-[38px] w-[124px] sm:h-[40px] sm:w-[130px] block"
-                                        />
-                                    </a>
-                                    <a
-                                        href="https://play.google.com/store/apps/details?id=com.learnproof.learn_proof_twa"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="transition-all duration-300 transform hover:-translate-y-0.5 hover:opacity-90 drop-shadow-sm hover:drop-shadow-md block shrink-0"
-                                        aria-label="Get it on Google Play"
-                                    >
-                                        <img
-                                            src="/google-play-badge.svg"
-                                            alt="Get it on Google Play"
-                                            className="h-[38px] w-[124px] sm:h-[40px] sm:w-[130px] block"
-                                        />
-                                    </a>
-                                </div>
-                            </div>
-                        </div>
-
-                        <motion.p
-                            className="text-sm text-gray-500 mt-4"
-                            initial={{ opacity: 0 }}
-                            whileInView={{ opacity: 1 }}
-                            transition={{ delay: 0.5 }}
-                            viewport={{ once: true }}
-                        >
-                            Free to use • No credit card required • Start immediately
-                        </motion.p>
-                    </motion.div>
-                </div>
-            </motion.section >
-
-            {/* Section Divider */}
-            <div className="px-8 sm:px-16">
-                <div className="h-px bg-gradient-to-r from-transparent via-orange-300 to-transparent" />
-            </div>
-
-            {/* About & Team Section */}
-            <section id="about" className="py-20 px-4 sm:px-8 lg:px-16 bg-gradient-to-br from-orange-50 via-white to-orange-50/30 border-t border-orange-100 relative z-10">
-                <div className="max-w-6xl mx-auto">
-                    {/* Section Header */}
-                    <div className="text-center mb-16">
-                        <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-orange-100 text-orange-600 text-sm font-bold mb-4 border border-orange-200">
-                            <Sparkles size={14} /> Company & Team
-                        </span>
-                        <h2 className="text-3xl sm:text-5xl font-black text-gray-900 leading-tight">
-                            About <span className="bg-gradient-to-r from-orange-600 to-red-500 bg-clip-text text-transparent">LearnProof AI</span>
-                        </h2>
-                        <p className="text-gray-500 mt-4 text-base sm:text-lg max-w-2xl mx-auto leading-relaxed">
-                            A brief story of our mission, the problem we solve, and the team driving our platform forward.
-                        </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-stretch">
-                        
-                        {/* Company Story & Problem/Solution (7 cols on large screens) */}
-                        <motion.div 
-                            initial={{ opacity: 0, x: -35 }}
-                            whileInView={{ opacity: 1, x: 0 }}
-                            viewport={{ once: true }}
-                            transition={{ duration: 0.7 }}
-                            className="lg:col-span-7 flex flex-col justify-between bg-white/70 backdrop-blur-md border border-orange-100 rounded-3xl p-8 sm:p-10 shadow-lg shadow-orange-100/50 hover:shadow-xl transition-all duration-300"
-                        >
-                            <div className="space-y-8">
-                                <div>
-                                    <h3 className="text-xl font-bold text-gray-900 mb-3 flex items-center gap-2">
-                                        <AlertTriangle size={18} className="text-orange-500" />
-                                        <span>The Problem</span>
-                                    </h3>
-                                    <p className="text-gray-600 text-sm sm:text-base leading-relaxed">
-                                        Traditional online learning is broken. While millions use YouTube for education, passive video consumption leads to low retention rates (often under 20%). Furthermore, self-taught individuals face significant challenges proving their self-acquired skills to employers without formal credentials.
-                                    </p>
-                                </div>
-
-                                <div className="border-t border-orange-50 pt-6">
-                                    <h3 className="text-xl font-bold text-gray-900 mb-3 flex items-center gap-2">
-                                        <CheckCircle size={18} className="text-green-500" />
-                                        <span>Our Solution</span>
-                                    </h3>
-                                    <p className="text-gray-600 text-sm sm:text-base leading-relaxed">
-                                        LearnProof AI transforms passive media consumption into structured, active learning journeys. By overlaying real-time progress tracking, AI-generated intuition summaries, interactive assessments, and cryptographically verifiable certificates, we help students build true competency and display undeniable proof of their skills.
-                                    </p>
-                                </div>
-
-                                <div className="border-t border-orange-50 pt-6">
-                                    <h3 className="text-xl font-bold text-gray-900 mb-3 flex items-center gap-2">
-                                        <Target size={18} className="text-red-500" />
-                                        <span>Our Story & Mission</span>
-                                    </h3>
-                                    <p className="text-gray-600 text-sm sm:text-base leading-relaxed">
-                                        Founded in 2026, LearnProof AI was born from a simple mission: to democratize education. We believe that learning should be self-paced, engaging, and globally recognized. We aim to bridge the gap between open-source education and career-defining credentials.
-                                    </p>
-                                </div>
-                            </div>
-                        </motion.div>
-
-                        {/* Team Section (5 cols on large screens) - Horizontal Auto-Swapping Carousel */}
-                        <TeamLeadershipCarousel />
-
-                    </div>
-                </div>
-            </section>
-
-            {/* Section Divider */}
-            <div className="px-8 sm:px-16">
-                <div className="h-px bg-gradient-to-r from-transparent via-orange-300 to-transparent" />
-            </div>
-
-            {/* Campus Ambassador & Creator Program Showcase Section */}
-            <section className="py-20 px-4 sm:px-8 lg:px-16 bg-gradient-to-br from-orange-50/70 via-white to-amber-50/50 relative z-10">
-                <div className="max-w-6xl mx-auto">
-                    <div className="relative rounded-3xl bg-gradient-to-br from-orange-600 via-orange-500 to-red-600 p-8 sm:p-12 lg:p-14 text-white shadow-2xl shadow-orange-500/25 overflow-hidden">
-                        {/* Background glow discs */}
-                        <div className="absolute -top-24 -right-24 w-80 h-80 bg-white/10 rounded-full blur-3xl pointer-events-none" />
-                        <div className="absolute -bottom-24 -left-24 w-80 h-80 bg-amber-400/20 rounded-full blur-3xl pointer-events-none" />
-
-                        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-                            <div className="lg:col-span-8 text-center lg:text-left">
-                                <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/20 text-white text-xs sm:text-sm font-bold backdrop-blur-md mb-4 border border-white/30">
-                                    <Sparkles size={15} /> Campus Ambassador & Creator Program
-                                </span>
-                                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black leading-tight mb-4">
-                                    Lead Your Campus. <br />
-                                    <span className="text-amber-200">Earn Verified Credentials & Perks.</span>
-                                </h2>
-                                <p className="text-white/90 text-sm sm:text-base lg:text-lg mb-6 leading-relaxed max-w-2xl">
-                                    Join 140+ student leaders representing top universities. Share your custom referral link, track live student sign-ups, and unlock verified leadership certificates, free Pro access, and merchandise.
-                                </p>
-
-                                <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3 sm:gap-4">
-                                    <button
-                                        onClick={() => navigate('/ambassador')}
-                                        className="px-7 py-3.5 bg-white hover:bg-orange-50 text-orange-600 font-extrabold rounded-2xl text-sm sm:text-base shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-0.5 active:scale-95 flex items-center gap-2 cursor-pointer"
-                                    >
-                                        <span>Explore Ambassador Program</span>
-                                        <ArrowRight size={18} />
-                                    </button>
-
-                                    <button
-                                        onClick={() => navigate('/ambassador/portal')}
-                                        className="px-6 py-3.5 bg-white/15 hover:bg-white/25 text-white border border-white/30 font-bold rounded-2xl text-sm sm:text-base backdrop-blur-md transition active:scale-95 flex items-center gap-2 cursor-pointer"
-                                    >
-                                        <span>Ambassador Dashboard</span>
-                                    </button>
-                                </div>
-                            </div>
-
-                            {/* Mini Feature Highlights Box */}
-                            <div className="lg:col-span-4 bg-white/10 backdrop-blur-lg border border-white/20 rounded-2xl p-5 sm:p-6 space-y-3.5 text-left">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                                        <Award size={18} className="text-amber-200" />
-                                    </div>
-                                    <div>
-                                        <div className="font-bold text-sm">Verified Certificate</div>
-                                        <div className="text-xs text-white/80">Tamper-proof LinkedIn credential</div>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-3">
-                                    <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                                        <Zap size={18} className="text-amber-200" />
-                                    </div>
-                                    <div>
-                                        <div className="font-bold text-sm">Free Pro AI Access</div>
-                                        <div className="text-xs text-white/80">Unlimited summaries & tokens</div>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-3">
-                                    <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                                        <Trophy size={18} className="text-amber-200" />
-                                    </div>
-                                    <div>
-                                        <div className="font-bold text-sm">Live Leaderboards</div>
-                                        <div className="text-xs text-white/80">Real-time click & signup tracking</div>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-3">
-                                    <div className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center shrink-0">
-                                        <Gift size={18} className="text-amber-200" />
-                                    </div>
-                                    <div>
-                                        <div className="font-bold text-sm">100% Self-Serve</div>
-                                        <div className="text-xs text-white/80">Instant custom link generation</div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            {/* Section Divider */}
-            <div className="px-8 sm:px-16">
-                <div className="h-px bg-gradient-to-r from-transparent via-orange-300 to-transparent" />
-            </div>
-
-            {/* FAQ Section with Schema */}
-            <FAQSection />
-
-            {/* Section Divider */}
-            <div className="px-8 sm:px-16">
-                <div className="h-px bg-gradient-to-r from-transparent via-orange-300 to-transparent" />
-            </div>
-
-            {/* SEO Keyword Cloud Section (Hidden for SEO) */}
-            <section className="sr-only">
-                <h2>POPULAR LEARNING SEARCHES</h2>
-                <ul>
-                    {[
-                        "Learn Proof AI", "LearnProof AI", "Learn Proof", "Proof Learn", "LearnAI", "ProofAI", 
-                        "AI Study Assistant", "Personalized Learning AI", "Smart Learning Proof", "Educational AI", 
-                        "YouTube Course Tracker", "AI Video Insights", "YouTube Study Planner", "AI Note Taker", 
-                        "Verifiable Learning Certificates", "Proof of Learning AI", "AI-Powered Education", 
-                        "YouTube Learning Platform", "Smart Study Assistant", "AI Transcript Summaries", 
-                        "YouTube Progress Tracker", "Learn Faster with AI", "AI-Generated Quizzes", 
-                        "Evidence-Based Learning", "Digital Certificates for YouTube", "AI Academic Assistant", 
-                        "EdTech AI Solution", "YouTube Knowledge Verification", "AI Continuous Learning", 
-                        "Skill Verification AI", "Micro-credentialing from YouTube", "AI-Driven Personal Growth", 
-                        "Video Learning Analytics", "Automated Study Notes", "AI Video Summarization", 
-                        "Verify YouTube Skills", "LearnProof Certificates", "Proof of Competency AI", 
-                        "YouTube Certification Platform", "AI Career Development", "Personalized Skill Paths AI", 
-                        "AI Roadmap Generator", "YouTube Learning Evidence", "AI-Powered Knowledge Base", 
-                        "Smart Video Learning", "LearnProof Productivity AI", "AI Education Tracker", 
-                        "YouTube Mastery AI", "Verified Achievements AI", "YouTube Education Tool"
-                    ].map((kw) => (
-                        <li key={kw}>{kw}</li>
-                    ))}
-                </ul>
-            </section>
-
-
-            {/* Footer */}
-            < footer className="border-t border-orange-200 py-8 px-4 sm:px-8 lg:px-16 bg-orange-50" >
-                <div className="max-w-6xl mx-auto">
-                        <div className="flex flex-col md:flex-row justify-between items-center">
-                            <div className="mb-6 md:mb-0">
-                                <img src="/LP_logo.png" alt="LearnProof" className="h-10 w-auto object-contain" />
-                                <p className="text-gray-600 mt-2">The ultimate AI classroom for YouTube learners.</p>
-                                <div className="flex space-x-6 mt-4">
-                                    <a href="https://www.linkedin.com/company/learnproof-ai/" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-orange-600 transition-colors">
-                                        <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path fillRule="evenodd" d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" clipRule="evenodd"></path></svg>
-                                    </a>
-                                    <a href="https://instagram.com/learnproofai" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-orange-600 transition-colors">
-                                        <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect><path d="M16 11.37A4 4 0 1112.63 8 4 4 0 0116 11.37z"></path><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line></svg>
-                                    </a>
-                                    <a href="https://youtube.com/@LearnProof_AI" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-orange-600 transition-colors">
-                                        <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"></path></svg>
-                                    </a>
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-2 gap-8 text-gray-600">
-                                <div className="flex flex-col space-y-3">
-                                    <h4 className="font-bold text-gray-900 mb-2">Platform</h4>
-                                    <a href="/dashboard" className="hover:text-orange-600 transition-colors">Courses</a>
-                                    <a href="/dashboard" className="hover:text-orange-600 transition-colors">Roadmaps</a>
-                                    <a href="/dashboard" className="hover:text-orange-600 transition-colors">Certificates</a>
-                                    <a href="/ambassador" className="hover:text-orange-600 transition-colors font-semibold text-orange-600">Ambassadors</a>
-                                    <button onClick={() => document.getElementById('download')?.scrollIntoView({ behavior: 'smooth' })} className="hover:text-orange-600 transition-colors text-left">Downloads</button>
-                                </div>
-                                <div className="flex flex-col space-y-3">
-                                    <h4 className="font-bold text-gray-900 mb-2">Company</h4>
-                                    <a href="/ambassador" className="hover:text-orange-600 transition-colors">Referral Program</a>
-                                    <a href="/contact" className="hover:text-orange-600 transition-colors">Contact Card</a>
-                                    <a href="/privacy-policy" className="hover:text-orange-600 transition-colors">Privacy</a>
-                                    <a href="/terms" className="hover:text-orange-600 transition-colors">Terms</a>
-                                    <a href="/support" className="hover:text-orange-600 transition-colors">Support</a>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="border-t border-orange-200 mt-12 pt-8 flex flex-col md:flex-row justify-between items-center text-gray-500 text-sm">
-                            <p>&copy; 2026 LearnProof AI. All rights reserved.</p>
-                            <div className="flex space-x-6 mt-4 md:mt-0">
-                                <span>Built with ❤️ for lifelong learners</span>
-                            </div>
-                        </div>
-                </div>
-            </footer >
-        </div >
-    );
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
 };
 
 export default LandingPage;
