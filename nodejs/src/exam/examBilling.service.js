@@ -11,6 +11,10 @@ const {
 } = require('./examBilling.plans');
 
 const RAZORPAY_API = 'https://api.razorpay.com/v1';
+const BRAND_LOGO_URL = 'https://learnproofai.com/razorpay-logo.png';
+const BRAND_THEME_COLOR = '#f97316';
+const APP_EXAM_RETURN_URL = 'https://learnproofai.com/exam?payment_sync=1';
+const HOSTED_CHECKOUT_TTL_MS = 2 * 60 * 60 * 1000;
 
 class BillingError extends Error {
     constructor(status, message, code) {
@@ -42,6 +46,258 @@ function razorpayAuthHeader() {
     }
     const token = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
     return { Authorization: `Basic ${token}` };
+}
+
+function getHostedTokenSecret() {
+    const { keySecret } = getRazorpayCreds();
+    return keySecret || process.env.JWT_SECRET || 'learnproof_default_secret_9988';
+}
+
+function normalizePublicApiBase(apiBaseUrl) {
+    const fallback = process.env.BACKEND_PUBLIC_URL || process.env.API_BASE_URL || 'https://api.learnproofai.com';
+    const raw = String(apiBaseUrl || fallback).trim().replace(/\/+$/, '');
+    return raw || 'https://api.learnproofai.com';
+}
+
+function signHostedCheckoutToken(orderId, expMs) {
+    return crypto
+        .createHmac('sha256', getHostedTokenSecret())
+        .update(`lp-hosted:${orderId}:${expMs}`)
+        .digest('hex');
+}
+
+function verifyHostedCheckoutToken(orderId, exp, sig) {
+    const id = Number(orderId);
+    const expMs = Number(exp);
+    if (!Number.isInteger(id) || id <= 0 || !Number.isFinite(expMs)) {
+        return { valid: false, status: 400, message: 'Invalid payment checkout link.' };
+    }
+    if (Date.now() > expMs) {
+        return { valid: false, status: 410, message: 'This payment session has expired. Please return to LearnProof AI and tap Pay again.' };
+    }
+    const expected = signHostedCheckoutToken(id, expMs);
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(String(sig || ''), 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return { valid: false, status: 403, message: 'Invalid payment session signature.' };
+    }
+    return { valid: true, orderId: id, expMs };
+}
+
+function verifyRazorpaySignature({ razorpayOrderId, razorpayPaymentId, razorpaySignature }) {
+    const { keySecret, configured } = getRazorpayCreds();
+    if (!configured) throw new BillingError(503, 'Razorpay secret is not configured.');
+    const expected = crypto
+        .createHmac('sha256', keySecret)
+        .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+        .digest('hex');
+    const a = Buffer.from(expected, 'utf8');
+    const b = Buffer.from(String(razorpaySignature || ''), 'utf8');
+    return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function safeJsonForHtml(value) {
+    return JSON.stringify(value)
+        .replace(/</g, '\\u003c')
+        .replace(/>/g, '\\u003e')
+        .replace(/&/g, '\\u0026');
+}
+
+function formatInrFromPaise(paise) {
+    const rupees = Math.round(Number(paise || 0) / 100);
+    return `₹${rupees.toLocaleString('en-IN')}`;
+}
+
+function renderBrandedBillingHtml({
+    title = 'LearnProof AI Checkout',
+    badge = 'SECURE CHECKOUT',
+    badgeTone = 'orange',
+    heading = 'Complete Your Payment',
+    message = '',
+    planName = '',
+    amountLabel = '',
+    primaryButtonText = '',
+    primaryButtonId = '',
+    primaryHref = '',
+    secondaryButtonText = '',
+    secondaryHref = '',
+    extraScript = '',
+}) {
+    const badgeBg = badgeTone === 'green' ? '#dcfce7' : badgeTone === 'red' ? '#fee2e2' : '#ffedd5';
+    const badgeColor = badgeTone === 'green' ? '#166534' : badgeTone === 'red' ? '#991b1b' : '#9a3412';
+    const primaryActionHtml = primaryButtonText
+        ? (primaryHref
+            ? `<a href="${escapeHtml(primaryHref)}" id="${escapeHtml(primaryButtonId || 'primaryBtn')}" class="btn btn-primary">${escapeHtml(primaryButtonText)}</a>`
+            : `<button type="button" id="${escapeHtml(primaryButtonId || 'primaryBtn')}" class="btn btn-primary">${escapeHtml(primaryButtonText)}</button>`)
+        : '';
+    const secondaryActionHtml = secondaryButtonText && secondaryHref
+        ? `<a href="${escapeHtml(secondaryHref)}" class="btn btn-secondary">${escapeHtml(secondaryButtonText)}</a>`
+        : '';
+
+    return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>${escapeHtml(title)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(180deg, #fff7ed 0%, #fffaf5 100%);
+      color: #111827;
+    }
+    .card {
+      width: 100%;
+      max-width: 410px;
+      background: #ffffff;
+      border: 1px solid #fed7aa;
+      border-radius: 20px;
+      padding: 28px 22px;
+      box-shadow: 0 20px 45px rgba(17, 24, 39, 0.08);
+      text-align: center;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .brand img {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      object-fit: contain;
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      padding: 4px;
+    }
+    .brand-name {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #111827;
+    }
+    .badge {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      background: ${badgeBg};
+      color: ${badgeColor};
+      margin-bottom: 12px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 21px;
+      line-height: 1.25;
+      font-weight: 800;
+    }
+    p {
+      margin: 0 0 18px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: #4b5563;
+    }
+    .summary {
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-radius: 14px;
+      padding: 12px 14px;
+      margin-bottom: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+    }
+    .summary-plan {
+      font-size: 13px;
+      font-weight: 600;
+      color: #374151;
+    }
+    .summary-amount {
+      font-size: 18px;
+      font-weight: 800;
+      color: #ea580c;
+      white-space: nowrap;
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: 0;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: ${BRAND_THEME_COLOR};
+      color: #ffffff;
+    }
+    .btn-secondary {
+      background: #f3f4f6;
+      color: #374151;
+      font-size: 14px;
+    }
+    .hint {
+      margin-top: 14px;
+      font-size: 12px;
+      color: #6b7280;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">
+      <img src="${BRAND_LOGO_URL}" alt="LearnProof AI" />
+      <span class="brand-name">LearnProof AI</span>
+    </div>
+    <div class="badge">${escapeHtml(badge)}</div>
+    <h1>${escapeHtml(heading)}</h1>
+    ${message ? `<p>${escapeHtml(message)}</p>` : ''}
+    ${planName || amountLabel ? `
+      <div class="summary">
+        <span class="summary-plan">${escapeHtml(planName)}</span>
+        <span class="summary-amount">${escapeHtml(amountLabel)}</span>
+      </div>
+    ` : ''}
+    <div class="actions">
+      ${primaryActionHtml}
+      ${secondaryActionHtml}
+    </div>
+    <div class="hint">UPI · Cards · Netbanking · Secured by Razorpay</div>
+  </main>
+  ${extraScript || ''}
+</body>
+</html>`;
 }
 
 function isSiteAdminUser(user) {
@@ -407,7 +663,7 @@ async function fulfillPaidOrder(orderId, { razorpayPaymentId = null, razorpaySig
     });
 }
 
-async function createCheckoutOrder(user, body = {}) {
+async function createCheckoutOrder(user, body = {}, apiBaseUrl = null) {
     const userId = userIdOf(user);
     const platform = ['web', 'ios', 'android'].includes(String(body.platform || '').toLowerCase())
         ? String(body.platform).toLowerCase()
@@ -453,52 +709,8 @@ async function createCheckoutOrder(user, body = {}) {
     const { keyId } = getRazorpayCreds();
     const headers = razorpayAuthHeader();
 
-    // Native iOS / Android Capacitor flow: Hosted Razorpay Payment Link opened in SFSafariViewController / Chrome Custom Tabs
-    // Avoids WKWebView allowNavigation blocks and lets UPI Intent / GPay / PhonePe work cleanly without native app rebuilds.
-    if (preferPaymentLink) {
-        const payload = {
-            amount: quote.finalAmountPaise,
-            currency: 'INR',
-            accept_partial: false,
-            description: `${quote.plan.name} · ${quote.duration.label}`,
-            reference_id: `lp_exam_${order.id}_${Date.now()}`,
-            customer: {
-                name: profile?.name || 'LearnProof Student',
-                email: profile?.email || undefined,
-            },
-            notify: {
-                sms: false,
-                email: Boolean(profile?.email),
-            },
-            reminder_enable: false,
-            notes: {
-                learnproofOrderId: String(order.id),
-                userId: String(userId),
-                planKey: quote.plan.key,
-                platform,
-            },
-            callback_url: 'https://learnproofai.com/exam?payment_sync=1',
-            callback_method: 'get',
-        };
-
-        const linkRes = await axios.post(`${RAZORPAY_API}/payment_links`, payload, { headers, timeout: 15000 });
-        const link = linkRes.data;
-        await prisma.examPaymentOrder.update({
-            where: { id: order.id },
-            data: { razorpayLinkId: link.id },
-        });
-
-        return {
-            checkoutMode: 'payment_link',
-            orderId: order.id,
-            paymentUrl: link.short_url,
-            razorpayLinkId: link.id,
-            amountPaise: quote.finalAmountPaise,
-            keyId,
-        };
-    }
-
-    // Standard Web Checkout modal
+    // Always create a Standard Razorpay Order so desktop & mobile checkouts share identical
+    // LearnProof AI logo/theme branding, verified callbacks, and webhook/sync handling.
     const rzpOrderPayload = {
         amount: quote.finalAmountPaise,
         currency: 'INR',
@@ -518,6 +730,24 @@ async function createCheckoutOrder(user, body = {}) {
         data: { razorpayOrderId: rzpOrder.id },
     });
 
+    // Native iOS / Android Capacitor flow opens a branded LearnProof Standard Checkout page
+    // inside SFSafariViewController / Chrome Custom Tabs so UPI Intent & custom logo/theme both work.
+    if (preferPaymentLink) {
+        const publicApiBase = normalizePublicApiBase(apiBaseUrl);
+        const expMs = Date.now() + HOSTED_CHECKOUT_TTL_MS;
+        const sig = signHostedCheckoutToken(order.id, expMs);
+        const paymentUrl = `${publicApiBase}/api/exam/billing/hosted-checkout?orderId=${order.id}&exp=${expMs}&sig=${sig}`;
+
+        return {
+            checkoutMode: 'payment_link',
+            orderId: order.id,
+            razorpayOrderId: rzpOrder.id,
+            paymentUrl,
+            amountPaise: quote.finalAmountPaise,
+            keyId,
+        };
+    }
+
     return {
         checkoutMode: 'modal',
         orderId: order.id,
@@ -534,6 +764,322 @@ async function createCheckoutOrder(user, body = {}) {
     };
 }
 
+async function renderHostedCheckoutPage({ orderId, exp, sig, apiBaseUrl } = {}) {
+    const tokenCheck = verifyHostedCheckoutToken(orderId, exp, sig);
+    if (!tokenCheck.valid) {
+        return {
+            status: tokenCheck.status,
+            html: renderBrandedBillingHtml({
+                title: 'Payment Session Expired · LearnProof AI',
+                badge: 'SESSION EXPIRED',
+                badgeTone: 'red',
+                heading: 'Session Invalid or Expired',
+                message: tokenCheck.message,
+                primaryButtonText: 'Return to LearnProof AI',
+                primaryHref: APP_EXAM_RETURN_URL,
+            }),
+        };
+    }
+
+    const order = await prisma.examPaymentOrder.findUnique({
+        where: { id: tokenCheck.orderId },
+        include: { user: { select: { id: true, name: true, email: true } } },
+    });
+
+    if (!order || !order.razorpayOrderId) {
+        return {
+            status: 404,
+            html: renderBrandedBillingHtml({
+                title: 'Order Not Found · LearnProof AI',
+                badge: 'NOT FOUND',
+                badgeTone: 'red',
+                heading: 'Order Not Found',
+                message: 'Please return to LearnProof AI and start checkout again.',
+                primaryButtonText: 'Return to LearnProof AI',
+                primaryHref: APP_EXAM_RETURN_URL,
+            }),
+        };
+    }
+
+    if (order.status === 'PAID' || order.status === 'ADMIN_GRANT') {
+        return {
+            status: 200,
+            html: renderBrandedBillingHtml({
+                title: 'Payment Successful · LearnProof AI',
+                badge: 'PAYMENT CONFIRMED',
+                badgeTone: 'green',
+                heading: 'Your Pass Is Active!',
+                message: 'Tap Close (X) in the top corner or Return below to continue in LearnProof AI.',
+                planName: order.planName,
+                amountLabel: formatInrFromPaise(order.finalAmountPaise),
+                primaryButtonText: 'Return to LearnProof AI',
+                primaryHref: APP_EXAM_RETURN_URL,
+            }),
+        };
+    }
+
+    const { keyId, configured } = getRazorpayCreds();
+    if (!configured) {
+        return {
+            status: 503,
+            html: renderBrandedBillingHtml({
+                title: 'Checkout Unavailable · LearnProof AI',
+                badge: 'UNAVAILABLE',
+                badgeTone: 'red',
+                heading: 'Payment Gateway Unavailable',
+                message: 'Razorpay is not configured right now. Please try again shortly.',
+                primaryButtonText: 'Return to LearnProof AI',
+                primaryHref: APP_EXAM_RETURN_URL,
+            }),
+        };
+    }
+
+    const publicApiBase = normalizePublicApiBase(apiBaseUrl);
+    const callbackUrl = `${publicApiBase}/api/exam/billing/hosted-callback?orderId=${order.id}&exp=${tokenCheck.expMs}&sig=${encodeURIComponent(String(sig))}`;
+    const checkoutConfig = {
+        key: keyId,
+        amount: order.finalAmountPaise,
+        currency: 'INR',
+        name: 'LearnProof AI',
+        description: order.planName,
+        image: BRAND_LOGO_URL,
+        order_id: order.razorpayOrderId,
+        callback_url: callbackUrl,
+        redirect: true,
+        prefill: {
+            name: order.user?.name || '',
+            email: order.user?.email || '',
+        },
+        notes: {
+            learnproofOrderId: String(order.id),
+        },
+        theme: {
+            color: BRAND_THEME_COLOR,
+        },
+    };
+
+    const amountLabel = formatInrFromPaise(order.finalAmountPaise);
+    const extraScript = `<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <script>
+    (function () {
+      var config = ${safeJsonForHtml(checkoutConfig)};
+      var statusText = document.getElementById('checkoutStatusMsg');
+      function launchCheckout() {
+        if (typeof window.Razorpay !== 'function') {
+          if (statusText) statusText.textContent = 'Tap Pay Now below to open Razorpay checkout.';
+          return;
+        }
+        try {
+          config.modal = {
+            ondismiss: function () {
+              if (statusText) statusText.textContent = 'Checkout closed. Tap Pay Now to retry or Return to go back.';
+            }
+          };
+          var rzp = new window.Razorpay(config);
+          rzp.open();
+        } catch (err) {
+          if (statusText) statusText.textContent = 'Tap Pay Now below to continue to payment.';
+        }
+      }
+      var btn = document.getElementById('payNowBtn');
+      if (btn) btn.addEventListener('click', launchCheckout);
+      if (document.readyState === 'complete' || document.readyState === 'interactive') {
+        setTimeout(launchCheckout, 120);
+      } else {
+        document.addEventListener('DOMContentLoaded', function () {
+          setTimeout(launchCheckout, 120);
+        });
+      }
+    })();
+  </script>`;
+
+    const html = renderBrandedBillingHtml({
+        title: `Pay ${amountLabel} · LearnProof AI`,
+        badge: 'INSTANT PASS UNLOCK',
+        badgeTone: 'orange',
+        heading: 'Opening Razorpay Checkout…',
+        message: 'If checkout does not open automatically, tap Pay Now below.',
+        planName: order.planName,
+        amountLabel,
+        primaryButtonText: `Pay ${amountLabel} Now`,
+        primaryButtonId: 'payNowBtn',
+        secondaryButtonText: 'Cancel & Return to App',
+        secondaryHref: 'https://learnproofai.com/exam',
+        extraScript,
+    }).replace(
+        '<p>If checkout does not open automatically, tap Pay Now below.</p>',
+        '<p id="checkoutStatusMsg">If checkout does not open automatically, tap Pay Now below.</p>'
+    );
+
+    return { status: 200, html };
+}
+
+async function handleHostedCheckoutCallback({ query = {}, body = {}, apiBaseUrl } = {}) {
+    const orderId = query.orderId || body.orderId;
+    const exp = query.exp || body.exp;
+    const sig = query.sig || body.sig;
+    const tokenCheck = verifyHostedCheckoutToken(orderId, exp, sig);
+    if (!tokenCheck.valid) {
+        return {
+            status: tokenCheck.status,
+            html: renderBrandedBillingHtml({
+                title: 'Payment Callback Error · LearnProof AI',
+                badge: 'INVALID SESSION',
+                badgeTone: 'red',
+                heading: 'Could Not Verify Session',
+                message: tokenCheck.message,
+                primaryButtonText: 'Return to LearnProof AI',
+                primaryHref: APP_EXAM_RETURN_URL,
+            }),
+        };
+    }
+
+    const order = await prisma.examPaymentOrder.findUnique({ where: { id: tokenCheck.orderId } });
+    if (!order) {
+        return {
+            status: 404,
+            html: renderBrandedBillingHtml({
+                title: 'Order Not Found · LearnProof AI',
+                badge: 'NOT FOUND',
+                badgeTone: 'red',
+                heading: 'Order Not Found',
+                message: 'Please return to LearnProof AI to check your pass status.',
+                primaryButtonText: 'Return to LearnProof AI',
+                primaryHref: APP_EXAM_RETURN_URL,
+            }),
+        };
+    }
+
+    const params = { ...query, ...body };
+    const rzpPaymentId = params.razorpay_payment_id ? String(params.razorpay_payment_id).trim() : '';
+    const rzpOrderId = params.razorpay_order_id ? String(params.razorpay_order_id).trim() : '';
+    const rzpSignature = params.razorpay_signature ? String(params.razorpay_signature).trim() : '';
+
+    if (rzpPaymentId && rzpOrderId && rzpSignature) {
+        if (order.razorpayOrderId && order.razorpayOrderId !== rzpOrderId) {
+            return {
+                status: 400,
+                html: renderBrandedBillingHtml({
+                    title: 'Order Mismatch · LearnProof AI',
+                    badge: 'VERIFICATION FAILED',
+                    badgeTone: 'red',
+                    heading: 'Order Verification Mismatch',
+                    message: 'The payment order did not match. If money was debited, return to the app to sync automatically.',
+                    primaryButtonText: 'Return to LearnProof AI',
+                    primaryHref: APP_EXAM_RETURN_URL,
+                }),
+            };
+        }
+
+        const sigOk = verifyRazorpaySignature({
+            razorpayOrderId: rzpOrderId,
+            razorpayPaymentId: rzpPaymentId,
+            razorpaySignature: rzpSignature,
+        });
+        if (!sigOk) {
+            return {
+                status: 400,
+                html: renderBrandedBillingHtml({
+                    title: 'Verification Failed · LearnProof AI',
+                    badge: 'SIGNATURE INVALID',
+                    badgeTone: 'red',
+                    heading: 'Payment Verification Failed',
+                    message: 'We could not confirm this payment signature. Return to LearnProof AI to check status or retry.',
+                    primaryButtonText: 'Return to LearnProof AI',
+                    primaryHref: APP_EXAM_RETURN_URL,
+                }),
+            };
+        }
+
+        await fulfillPaidOrder(order.id, {
+            razorpayPaymentId: rzpPaymentId,
+            razorpaySignature: rzpSignature,
+            source: 'RAZORPAY',
+        });
+
+        return {
+            status: 200,
+            html: renderBrandedBillingHtml({
+                title: 'Payment Successful · LearnProof AI',
+                badge: 'PAYMENT SUCCESSFUL',
+                badgeTone: 'green',
+                heading: 'Your Pass Is Unlocked!',
+                message: 'Tap Close (X) in the top corner or Return below to jump straight back into your unlocked exams.',
+                planName: order.planName,
+                amountLabel: formatInrFromPaise(order.finalAmountPaise),
+                primaryButtonText: 'Return to LearnProof AI',
+                primaryHref: APP_EXAM_RETURN_URL,
+                extraScript: `<script>setTimeout(function () { try { window.close(); } catch (e) {} }, 1200);</script>`,
+            }),
+        };
+    }
+
+    // Fallback check against Razorpay Orders API in case UPI/bank redirect returned without POST params
+    if (order.status !== 'PAID' && order.status !== 'ADMIN_GRANT' && order.razorpayOrderId) {
+        try {
+            const headers = razorpayAuthHeader();
+            const paymentsRes = await axios.get(`${RAZORPAY_API}/orders/${order.razorpayOrderId}/payments`, { headers, timeout: 10000 });
+            const captured = (paymentsRes.data?.items || []).find((p) => p.status === 'captured');
+            if (captured) {
+                await fulfillPaidOrder(order.id, { razorpayPaymentId: captured.id, source: 'RAZORPAY' });
+                return {
+                    status: 200,
+                    html: renderBrandedBillingHtml({
+                        title: 'Payment Successful · LearnProof AI',
+                        badge: 'PAYMENT SUCCESSFUL',
+                        badgeTone: 'green',
+                        heading: 'Your Pass Is Unlocked!',
+                        message: 'Tap Close (X) in the top corner or Return below to jump back into your unlocked exams.',
+                        planName: order.planName,
+                        amountLabel: formatInrFromPaise(order.finalAmountPaise),
+                        primaryButtonText: 'Return to LearnProof AI',
+                        primaryHref: APP_EXAM_RETURN_URL,
+                    }),
+                };
+            }
+        } catch (err) {
+            console.error('[exam-billing] hosted-callback order check error:', err.message);
+        }
+    }
+
+    if (order.status === 'PAID' || order.status === 'ADMIN_GRANT') {
+        return {
+            status: 200,
+            html: renderBrandedBillingHtml({
+                title: 'Payment Successful · LearnProof AI',
+                badge: 'PAYMENT CONFIRMED',
+                badgeTone: 'green',
+                heading: 'Your Pass Is Unlocked!',
+                message: 'Tap Close (X) in the top corner or Return below to continue in LearnProof AI.',
+                planName: order.planName,
+                amountLabel: formatInrFromPaise(order.finalAmountPaise),
+                primaryButtonText: 'Return to LearnProof AI',
+                primaryHref: APP_EXAM_RETURN_URL,
+            }),
+        };
+    }
+
+    const publicApiBase = normalizePublicApiBase(apiBaseUrl);
+    const retryUrl = `${publicApiBase}/api/exam/billing/hosted-checkout?orderId=${order.id}&exp=${tokenCheck.expMs}&sig=${encodeURIComponent(String(sig))}`;
+    const errDesc = params['error[description]'] || params.error_description || 'Your payment was cancelled or could not be completed.';
+    return {
+        status: 200,
+        html: renderBrandedBillingHtml({
+            title: 'Payment Not Completed · LearnProof AI',
+            badge: 'NOT COMPLETED',
+            badgeTone: 'red',
+            heading: 'Payment Was Not Completed',
+            message: errDesc,
+            planName: order.planName,
+            amountLabel: formatInrFromPaise(order.finalAmountPaise),
+            primaryButtonText: 'Try Payment Again',
+            primaryHref: retryUrl,
+            secondaryButtonText: 'Return to LearnProof AI',
+            secondaryHref: APP_EXAM_RETURN_URL,
+        }),
+    };
+}
+
 async function verifyRazorpayModalPayment(user, body = {}) {
     const userId = userIdOf(user);
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = body;
@@ -541,17 +1087,12 @@ async function verifyRazorpayModalPayment(user, body = {}) {
         throw new BillingError(400, 'Missing Razorpay verification details.');
     }
 
-    const { keySecret, configured } = getRazorpayCreds();
-    if (!configured) throw new BillingError(503, 'Razorpay secret is not configured.');
-
-    const expected = crypto
-        .createHmac('sha256', keySecret)
-        .update(`${razorpay_order_id}|${razorpay_payment_id}`)
-        .digest('hex');
-
-    const a = Buffer.from(expected, 'utf8');
-    const b = Buffer.from(String(razorpay_signature), 'utf8');
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    const sigOk = verifyRazorpaySignature({
+        razorpayOrderId: razorpay_order_id,
+        razorpayPaymentId: razorpay_payment_id,
+        razorpaySignature: razorpay_signature,
+    });
+    if (!sigOk) {
         throw new BillingError(400, 'Payment signature verification failed.');
     }
 
@@ -1090,6 +1631,8 @@ module.exports = {
     hasBoardAccess,
     previewQuote,
     createCheckoutOrder,
+    renderHostedCheckoutPage,
+    handleHostedCheckoutCallback,
     verifyRazorpayModalPayment,
     syncOrderStatus,
     handleWebhook,
