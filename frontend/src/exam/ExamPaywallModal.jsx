@@ -232,6 +232,7 @@ export default function ExamPaywallModal({
                 currency: res.currency || 'INR',
                 name: res.name || 'LearnProof AI',
                 description: res.description,
+                image: 'https://learnproofai.com/razorpay-logo.png',
                 order_id: res.razorpayOrderId,
                 prefill: res.prefill || {},
                 theme: { color: '#f97316' },
