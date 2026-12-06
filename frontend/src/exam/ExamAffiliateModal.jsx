@@ -286,7 +286,7 @@ export default function ExamAffiliateModal({ isOpen, onClose }) {
                             <div className="rounded-xl border border-gray-200 dark:border-gray-800 p-3.5 space-y-2 text-xs text-gray-600 dark:text-gray-300">
                                 <p className="font-bold text-gray-900 dark:text-white">How it works</p>
                                 <p>1. Share your link or code in college WhatsApp groups &amp; with friends.</p>
-                                <p>2. Friend gets <strong>{config.buyerDiscountPercent}% OFF</strong> when they buy any Competitive Exam pass.</p>
+                                <p>2. Friend gets <strong>{config.buyerDiscountPercent}% OFF</strong> on their first Competitive Exam pass purchase.</p>
                                 <p>3. You earn <strong>{config.commissionPercent}% cash</strong> automatically. Once you reach ₹{minWithdraw}, withdraw straight to your UPI or Bank Account.</p>
                             </div>
                         </>

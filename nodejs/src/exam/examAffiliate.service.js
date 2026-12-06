@@ -270,6 +270,28 @@ async function resolveAffiliateForCheckout(userId, explicitCode = null) {
     const cfg = await getAffiliateConfig();
     if (!cfg.isEnabled) return null;
 
+    // First-purchase-only guardrail: renewals, extensions, or repeat purchases do NOT trigger referral discount/commission
+    const priorPaidCount = await prisma.examPaymentOrder.count({
+        where: {
+            userId,
+            status: 'PAID',
+            finalAmountPaise: { gt: 0 },
+        },
+    });
+    if (priorPaidCount > 0) {
+        if (explicitCode && String(explicitCode).trim()) {
+            const clean = normalizeCode(explicitCode);
+            const maybeAffiliate = await prisma.examAffiliateAccount.findFirst({
+                where: { code: { equals: clean, mode: 'insensitive' } },
+                select: { id: true },
+            });
+            if (maybeAffiliate) {
+                throw new AffiliateError(400, 'Referral codes apply on your first exam purchase only (not renewals or extensions).');
+            }
+        }
+        return null;
+    }
+
     if (explicitCode && String(explicitCode).trim()) {
         const clean = normalizeCode(explicitCode);
         const account = await prisma.examAffiliateAccount.findFirst({
@@ -340,6 +362,23 @@ async function recordCommissionForOrderTx(tx, order) {
         where: { paymentOrderId: order.id },
     });
     if (existing) return existing;
+
+    // Enforce strictly first-paid-purchase commission (never on extensions/renewals)
+    const [priorPaidOrder, priorCommission] = await Promise.all([
+        tx.examPaymentOrder.count({
+            where: {
+                userId: order.userId,
+                id: { not: order.id },
+                status: 'PAID',
+                finalAmountPaise: { gt: 0 },
+            },
+        }),
+        tx.examAffiliateCommission.findFirst({
+            where: { buyerUserId: order.userId, status: { not: 'CANCELLED' } },
+            select: { id: true },
+        }),
+    ]);
+    if (priorPaidOrder > 0 || priorCommission) return null;
 
     const cfg = await tx.examAffiliateConfig.findUnique({ where: { id: 1 } });
     if (cfg && !cfg.isEnabled) return null;
