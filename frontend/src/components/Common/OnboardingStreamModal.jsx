@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 // eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Atom, Check, Compass, Dna, Layers, Sparkles, X } from 'lucide-react';
@@ -9,14 +10,14 @@ import { useAuth } from '../../context/AuthContext';
 
 const OPEN_ONBOARDING_STREAM_EVENT = 'learnproof:open-onboarding-stream';
 
-function focusCourseSearchInput() {
+function focusCourseSearchSynchronously() {
     const searchInput = document.querySelector('input[placeholder*="Search for courses"]');
-    if (searchInput) {
+    if (!searchInput) return false;
+    searchInput.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
         searchInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        searchInput.focus();
-        return true;
-    }
-    return false;
+    });
+    return true;
 }
 
 const STREAM_OPTIONS = [
@@ -96,10 +97,45 @@ export default function OnboardingStreamModal() {
         if (saving) return;
 
         const chosen = STREAM_OPTIONS.find((opt) => opt.id === selectedStream) || STREAM_OPTIONS[0];
+        const activeToken = token || localStorage.getItem('google_token');
+
+        if (chosen.id === 'OTHER_SKILLS') {
+            sessionStorage.removeItem('prompt_student_profile');
+            sessionStorage.removeItem('redirect_to');
+            localStorage.removeItem('redirect_to');
+
+            // Unmount overlay synchronously within the tap gesture, then focus search so mobile opens keyboard.
+            flushSync(() => {
+                updateUser({
+                    onboarding_completed: true,
+                    target_stream: chosen.id,
+                });
+                setManualOpen(false);
+            });
+
+            if (location.pathname === '/dashboard') {
+                focusCourseSearchSynchronously();
+            } else {
+                navigate('/dashboard', { replace: true, state: { focusSearch: true } });
+            }
+
+            axios
+                .post(
+                    `${import.meta.env.VITE_BACKEND_URL}/api/profile/onboarding-stream`,
+                    { stream: chosen.id },
+                    {
+                        headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : undefined,
+                    }
+                )
+                .catch((err) => {
+                    console.error('Failed to save onboarding stream:', err);
+                });
+            return;
+        }
+
         setSaving(true);
 
         try {
-            const activeToken = token || localStorage.getItem('google_token');
             await axios.post(
                 `${import.meta.env.VITE_BACKEND_URL}/api/profile/onboarding-stream`,
                 { stream: chosen.id },
@@ -116,17 +152,7 @@ export default function OnboardingStreamModal() {
                 target_stream: chosen.id,
             });
             setManualOpen(false);
-
-            if (chosen.id === 'OTHER_SKILLS') {
-                if (location.pathname !== '/dashboard') {
-                    navigate('/dashboard', { replace: true });
-                }
-                setTimeout(() => {
-                    focusCourseSearchInput();
-                }, 150);
-            } else {
-                navigate(chosen.path, { replace: true });
-            }
+            navigate(chosen.path, { replace: true });
         } catch (err) {
             console.error('Failed to save onboarding stream:', err);
             toast.error('Could not save your preference right now. Please try again.');
@@ -224,14 +250,14 @@ export default function OnboardingStreamModal() {
                             );
                         })}
 
-                        <div className="pt-2.5">
+                        <div className="pt-2 flex justify-end">
                             <button
                                 type="submit"
                                 disabled={saving}
-                                className="w-full flex items-center justify-center gap-2 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-[#FF5100] via-[#FF6315] to-[#FF7730] hover:from-[#E64900] hover:via-[#F55900] hover:to-[#FF6B1A] text-white text-sm sm:text-[15px] font-extrabold shadow-[0_10px_25px_-6px_rgba(255,81,0,0.45)] active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60"
+                                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-6 rounded-xl bg-gradient-to-r from-[#FF5100] via-[#FF6315] to-[#FF7730] hover:from-[#E64900] hover:via-[#F55900] hover:to-[#FF6B1A] text-white text-sm font-bold shadow-md shadow-orange-500/25 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60"
                             >
-                                <span>{saving ? 'Setting up your workspace...' : 'Continue'}</span>
-                                {!saving && <ArrowRight size={16} strokeWidth={2.5} />}
+                                <span>{saving ? 'Saving...' : 'Continue'}</span>
+                                {!saving && <ArrowRight size={15} strokeWidth={2.5} />}
                             </button>
                         </div>
                     </div>
