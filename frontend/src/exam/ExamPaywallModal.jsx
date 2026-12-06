@@ -287,7 +287,7 @@ export default function ExamPaywallModal({
                             <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white leading-tight">
                                 Unlock Full Access
                             </h3>
-                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">
                                 {reasonMessage || 'All chapter PYQs, shift mocks & AI Mistake Vault'}
                             </p>
                         </div>
@@ -312,7 +312,7 @@ export default function ExamPaywallModal({
                                     key={d.key}
                                     type="button"
                                     onClick={() => setDurationKey(d.key)}
-                                    className={`py-2 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                                    className={`py-1.5 px-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
                                         active
                                             ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-xs'
                                             : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
@@ -350,7 +350,7 @@ export default function ExamPaywallModal({
                                     key={plan.key}
                                     type="button"
                                     onClick={() => setSelectedPlanKey(plan.key)}
-                                    className={`w-full text-left px-3.5 py-3 rounded-2xl border transition-all flex items-center gap-3 cursor-pointer ${
+                                    className={`w-full text-left px-3.5 py-2.5 rounded-xl border transition-all flex items-center gap-3 cursor-pointer ${
                                         active
                                             ? 'border-orange-500 bg-orange-50/60 dark:bg-orange-950/25'
                                             : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 hover:border-gray-300 dark:hover:border-gray-700'
@@ -483,24 +483,24 @@ export default function ExamPaywallModal({
                     ) : null}
                 </div>
 
-                {/* Clean Single-Action Footer */}
-                <div className="px-5 py-4 border-t border-gray-100 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-900 space-y-2">
+                {/* Clean Compact Footer */}
+                <div className="px-5 py-3.5 border-t border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-900 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                    <div className="flex items-center justify-center sm:justify-start gap-1.5 text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+                        <ShieldCheck size={13} className="text-emerald-500 shrink-0" />
+                        <span>Razorpay · UPI, GPay &amp; Cards</span>
+                    </div>
                     <button
                         type="button"
                         disabled={paying || quoteLoading}
                         onClick={handleCheckout}
-                        className="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                        className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
                     >
                         {paying
                             ? 'Opening Checkout...'
                             : finalPayableInr === 0
                             ? 'Activate Free Pass'
-                            : `Continue to Pay ₹${finalPayableInr}`}
+                            : `Pay ₹${finalPayableInr} & Unlock`}
                     </button>
-                    <div className="flex items-center justify-center gap-1.5 text-[11px] text-gray-400 font-medium">
-                        <ShieldCheck size={13} className="text-emerald-500 shrink-0" />
-                        <span>Secured by Razorpay · UPI, GPay, PhonePe &amp; Cards</span>
-                    </div>
                 </div>
             </div>
         </div>

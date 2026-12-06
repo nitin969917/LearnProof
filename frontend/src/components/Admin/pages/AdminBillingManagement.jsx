@@ -469,74 +469,76 @@ export default function AdminBillingManagement() {
             {/* Main Panel matching AdminUsersList */}
             <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 overflow-hidden">
                 {/* Header */}
-                <div className="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-slate-50/50 dark:bg-slate-800/10">
-                    <div>
-                        <h2 className="text-xl font-bold text-slate-800 dark:text-white">
-                            Competitive Exam Paid Users & Coupons
-                        </h2>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            Manage paid competitive exam passes, give free access to friends, and create promo codes
-                        </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-3">
-                        {/* Segmented Tabs */}
-                        <div className="flex items-center p-1 bg-slate-200/70 dark:bg-slate-800 rounded-xl text-xs font-bold">
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('users')}
-                                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-                                    activeTab === 'users'
-                                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                                }`}
-                            >
-                                <Users size={14} /> Paid Students
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('coupons')}
-                                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-                                    activeTab === 'coupons'
-                                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                                }`}
-                            >
-                                <BadgePercent size={14} /> Coupons
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveTab('orders')}
-                                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-                                    activeTab === 'orders'
-                                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-                                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                                }`}
-                            >
-                                <CreditCard size={14} /> Payments
-                            </button>
+                <div className="p-5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/10 space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 className="text-lg sm:text-xl font-bold text-slate-800 dark:text-white">
+                                Exam Paid Users &amp; Coupons
+                            </h2>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                Manage competitive exam passes, batch emails, and promo codes
+                            </p>
                         </div>
 
-                        <button
-                            type="button"
-                            onClick={() => {
-                                loadOverview();
-                                if (activeTab === 'users') loadPaidUsers();
-                                if (activeTab === 'coupons') loadCoupons();
-                                if (activeTab === 'orders') loadOrders();
-                            }}
-                            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
-                            title="Refresh"
-                        >
-                            <RefreshCw size={15} />
-                        </button>
+                        <div className="flex items-center gap-2 shrink-0">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    loadOverview();
+                                    if (activeTab === 'users') loadPaidUsers();
+                                    if (activeTab === 'coupons') loadCoupons();
+                                    if (activeTab === 'orders') loadOrders();
+                                }}
+                                className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
+                                title="Refresh"
+                            >
+                                <RefreshCw size={14} />
+                            </button>
 
+                            <button
+                                type="button"
+                                onClick={() => setAddOpen(true)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-xs cursor-pointer transition-colors whitespace-nowrap"
+                            >
+                                <UserPlus size={14} /> Add Student
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Segmented Tabs */}
+                    <div className="inline-flex items-center p-1 bg-slate-200/70 dark:bg-slate-800 rounded-xl text-xs font-bold">
                         <button
                             type="button"
-                            onClick={() => setAddOpen(true)}
-                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-bold shadow-xs cursor-pointer transition-colors"
+                            onClick={() => setActiveTab('users')}
+                            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                                activeTab === 'users'
+                                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                            }`}
                         >
-                            <UserPlus size={15} /> Add Student
+                            <Users size={13} /> Paid Students
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('coupons')}
+                            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                                activeTab === 'coupons'
+                                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                        >
+                            <BadgePercent size={13} /> Coupons
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('orders')}
+                            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                                activeTab === 'orders'
+                                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                        >
+                            <CreditCard size={13} /> Payments
                         </button>
                     </div>
                 </div>
@@ -752,10 +754,10 @@ export default function AdminBillingManagement() {
                                     <select
                                         value={couponForm.discountType}
                                         onChange={(e) => setCouponForm({ ...couponForm, discountType: e.target.value })}
-                                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white"
+                                        className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm text-slate-900 dark:text-white"
                                     >
-                                        <option value="PERCENT">Percentage (%)</option>
-                                        <option value="FLAT">Flat Amount (₹)</option>
+                                        <option value="PERCENT">Percent (%)</option>
+                                        <option value="FLAT">Flat (₹)</option>
                                     </select>
                                 </div>
                                 <div>
@@ -832,13 +834,15 @@ export default function AdminBillingManagement() {
                                 />
                             </div>
 
-                            <button
-                                type="submit"
-                                disabled={creatingCoupon}
-                                className="w-full py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold transition-colors cursor-pointer disabled:opacity-60"
-                            >
-                                {creatingCoupon ? 'Saving...' : 'Create Coupon'}
-                            </button>
+                            <div className="flex justify-end pt-1">
+                                <button
+                                    type="submit"
+                                    disabled={creatingCoupon}
+                                    className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-60"
+                                >
+                                    {creatingCoupon ? 'Saving...' : 'Create Coupon'}
+                                </button>
+                            </div>
                         </form>
 
                         <div className="lg:col-span-2 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
