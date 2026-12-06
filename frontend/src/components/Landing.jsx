@@ -11,6 +11,7 @@ import {
   Clock,
   TrendingUp,
   Sparkles,
+  MessageSquare,
   AlertTriangle,
   Users,
   ChevronDown,
