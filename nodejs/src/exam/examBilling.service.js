@@ -2,6 +2,7 @@ const crypto = require('crypto');
 const axios = require('axios');
 const prisma = require('../lib/prisma');
 const cacheService = require('../services/cache.service');
+const affiliateService = require('./examAffiliate.service');
 const {
     EXAM_PLANS,
     DURATION_OPTIONS,
@@ -217,43 +218,63 @@ async function calculateQuote(userId, { planKey, durationKey = '3m', couponCode 
     const afterUpgradePaise = Math.max(0, baseAmountPaise - upgradeCreditPaise);
     let coupon = null;
     let couponDiscountPaise = 0;
+    let affiliate = null;
+    let affiliateDiscountPaise = 0;
 
     if (couponCode && String(couponCode).trim()) {
         const normalizedCode = String(couponCode).trim().toUpperCase();
-        coupon = await prisma.examCoupon.findUnique({ where: { code: normalizedCode } });
-        if (!coupon || !coupon.isActive) {
-            throw new BillingError(404, 'Coupon code is invalid or inactive.');
-        }
-        if (coupon.expiresAt && new Date(coupon.expiresAt) <= new Date()) {
-            throw new BillingError(400, 'This coupon code has expired.');
-        }
-        if (coupon.maxUses !== null && coupon.maxUses !== undefined && coupon.usedCount >= coupon.maxUses) {
-            throw new BillingError(400, 'This coupon has reached its maximum usage limit.');
-        }
-        if (coupon.applicablePlan && coupon.applicablePlan !== plan.key) {
-            const targetPlanName = EXAM_PLANS[coupon.applicablePlan]?.name || coupon.applicablePlan;
-            throw new BillingError(400, `This coupon applies only to ${targetPlanName}.`);
-        }
+        const foundCoupon = await prisma.examCoupon.findUnique({ where: { code: normalizedCode } });
 
-        if (coupon.discountType === 'PERCENT') {
-            couponDiscountPaise = Math.round((afterUpgradePaise * Math.min(100, Math.max(0, coupon.discountValue))) / 100);
+        if (foundCoupon) {
+            if (!foundCoupon.isActive) {
+                throw new BillingError(404, 'Coupon code is invalid or inactive.');
+            }
+            if (foundCoupon.expiresAt && new Date(foundCoupon.expiresAt) <= new Date()) {
+                throw new BillingError(400, 'This coupon code has expired.');
+            }
+            if (foundCoupon.maxUses !== null && foundCoupon.maxUses !== undefined && foundCoupon.usedCount >= foundCoupon.maxUses) {
+                throw new BillingError(400, 'This coupon has reached its maximum usage limit.');
+            }
+            if (foundCoupon.applicablePlan && foundCoupon.applicablePlan !== plan.key) {
+                const targetPlanName = EXAM_PLANS[foundCoupon.applicablePlan]?.name || foundCoupon.applicablePlan;
+                throw new BillingError(400, `This coupon applies only to ${targetPlanName}.`);
+            }
+
+            coupon = foundCoupon;
+            if (coupon.discountType === 'PERCENT') {
+                couponDiscountPaise = Math.round((afterUpgradePaise * Math.min(100, Math.max(0, coupon.discountValue))) / 100);
+            } else {
+                couponDiscountPaise = Math.max(0, Number(coupon.discountValue || 0) * 100);
+            }
+            couponDiscountPaise = Math.min(afterUpgradePaise, couponDiscountPaise);
         } else {
-            // FLAT discount value is stored in INR
-            couponDiscountPaise = Math.max(0, Number(coupon.discountValue || 0) * 100);
+            affiliate = await affiliateService.resolveAffiliateForCheckout(userId, normalizedCode);
+            if (!affiliate) {
+                throw new BillingError(404, 'Coupon or referral code is invalid.');
+            }
+            affiliateDiscountPaise = Math.round((afterUpgradePaise * Math.min(80, Math.max(0, affiliate.buyerDiscountPercent || 0))) / 100);
+            affiliateDiscountPaise = Math.min(afterUpgradePaise, affiliateDiscountPaise);
         }
-        couponDiscountPaise = Math.min(afterUpgradePaise, couponDiscountPaise);
+    } else {
+        affiliate = await affiliateService.resolveAffiliateForCheckout(userId, null);
+        if (affiliate && affiliate.buyerDiscountPercent > 0) {
+            affiliateDiscountPaise = Math.round((afterUpgradePaise * Math.min(80, Math.max(0, affiliate.buyerDiscountPercent || 0))) / 100);
+            affiliateDiscountPaise = Math.min(afterUpgradePaise, affiliateDiscountPaise);
+        }
     }
 
-    const totalDiscountPaise = upgradeCreditPaise + couponDiscountPaise;
+    const totalDiscountPaise = upgradeCreditPaise + couponDiscountPaise + affiliateDiscountPaise;
     const finalAmountPaise = Math.max(0, baseAmountPaise - totalDiscountPaise);
 
     return {
         plan,
         duration,
         coupon,
+        affiliate,
         baseAmountPaise,
         upgradeCreditPaise,
         couponDiscountPaise,
+        affiliateDiscountPaise,
         totalDiscountPaise,
         finalAmountPaise,
     };
@@ -270,6 +291,7 @@ async function previewQuote(user, body = {}) {
         baseAmountInr: Math.round(quote.baseAmountPaise / 100),
         upgradeCreditInr: Math.round(quote.upgradeCreditPaise / 100),
         couponDiscountInr: Math.round(quote.couponDiscountPaise / 100),
+        affiliateDiscountInr: Math.round(quote.affiliateDiscountPaise / 100),
         finalAmountInr: Math.round(quote.finalAmountPaise / 100),
         finalAmountPaise: quote.finalAmountPaise,
         couponApplied: quote.coupon ? {
@@ -277,6 +299,12 @@ async function previewQuote(user, body = {}) {
             description: quote.coupon.description,
             discountType: quote.coupon.discountType,
             discountValue: quote.coupon.discountValue,
+        } : null,
+        affiliateApplied: quote.affiliate ? {
+            code: quote.affiliate.code,
+            referrerName: quote.affiliate.referrerName,
+            discountPercent: quote.affiliate.buyerDiscountPercent,
+            discountInr: Math.round(quote.affiliateDiscountPaise / 100),
         } : null,
     };
 }
@@ -350,6 +378,10 @@ async function fulfillPaidOrder(orderId, { razorpayPaymentId = null, razorpaySig
             });
         }
 
+        if (updatedOrder.status === 'PAID' && updatedOrder.affiliateCode && updatedOrder.finalAmountPaise > 0) {
+            await affiliateService.recordCommissionForOrderTx(tx, updatedOrder);
+        }
+
         const profile = await tx.userProfile.findUnique({
             where: { id: order.userId },
             select: { uid: true },
@@ -385,6 +417,7 @@ async function createCheckoutOrder(user, body = {}) {
             discountPaise: quote.totalDiscountPaise,
             finalAmountPaise: quote.finalAmountPaise,
             couponCode: quote.coupon ? quote.coupon.code : null,
+            affiliateCode: quote.affiliate ? quote.affiliate.code : null,
             status: 'CREATED',
             platform,
         },
@@ -395,6 +428,8 @@ async function createCheckoutOrder(user, body = {}) {
         await fulfillPaidOrder(order.id, { source: 'COUPON_FREE' });
         const status = await getUserEntitlementSummary(user);
         return {
+            checkoutMode: 'free',
+            unlocked: true,
             freeActivation: true,
             orderId: order.id,
             status,

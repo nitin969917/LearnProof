@@ -176,6 +176,13 @@ export const examApi = {
             if (res.data?.paid) apiCache.invalidate('exam:billing:');
             return res.data;
         }),
+
+    affiliateDashboard: () =>
+        socialApi.get('/exam/affiliate/dashboard').then((res) => res.data),
+    updatePayoutMethod: (body) =>
+        socialApi.post('/exam/affiliate/payout-method', body).then((res) => res.data),
+    requestWithdrawal: (body) =>
+        socialApi.post('/exam/affiliate/withdraw', body).then((res) => res.data),
 };
 
 export function clearAttemptSessionCache(attemptIds) {

@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useModal } from '../../../context/ModalContext';
+import AdminAffiliatePanel from './AdminAffiliatePanel';
 
 const API_BASE = `${import.meta.env.VITE_BACKEND_URL}/api/admin/billing`;
 
@@ -81,8 +82,9 @@ export default function AdminBillingManagement() {
         [token]
     );
 
-    const [activeTab, setActiveTab] = useState('users'); // users | coupons | orders
+    const [activeTab, setActiveTab] = useState('users'); // users | coupons | orders | affiliates
     const [overview, setOverview] = useState(null);
+    const [affiliateRefresh, setAffiliateRefresh] = useState(0);
 
     // Paid Students state
     const [userSearch, setUserSearch] = useState('');
@@ -488,6 +490,7 @@ export default function AdminBillingManagement() {
                                     if (activeTab === 'users') loadPaidUsers();
                                     if (activeTab === 'coupons') loadCoupons();
                                     if (activeTab === 'orders') loadOrders();
+                                    if (activeTab === 'affiliates') setAffiliateRefresh((n) => n + 1);
                                 }}
                                 className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
                                 title="Refresh"
@@ -539,6 +542,17 @@ export default function AdminBillingManagement() {
                             }`}
                         >
                             <CreditCard size={13} /> Payments
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setActiveTab('affiliates')}
+                            className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+                                activeTab === 'affiliates'
+                                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+                                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                            }`}
+                        >
+                            <Crown size={13} className="text-emerald-500" /> Affiliates &amp; Payouts
                         </button>
                     </div>
                 </div>
@@ -1053,6 +1067,11 @@ export default function AdminBillingManagement() {
                             </div>
                         )}
                     </div>
+                )}
+
+                {/* ─────────────── TAB 4: AFFILIATES & PAYOUTS ─────────────── */}
+                {activeTab === 'affiliates' && (
+                    <AdminAffiliatePanel refreshSignal={affiliateRefresh} />
                 )}
             </div>
 

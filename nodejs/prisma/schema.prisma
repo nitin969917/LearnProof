@@ -58,6 +58,8 @@ model UserProfile {
   examProfile  ExamProfile?
   examEntitlements ExamCourseEntitlement[]
   examOrders       ExamPaymentOrder[]
+  examAffiliateAccount     ExamAffiliateAccount?
+  examAffiliateAttribution ExamAffiliateAttribution?
 }
 
 model InboxMessage {
@@ -1126,6 +1128,7 @@ model ExamPaymentOrder {
   finalAmountPaise  Int
   currency          String      @default("INR")
   couponCode        String?
+  affiliateCode     String?
   razorpayOrderId   String?     @unique
   razorpayLinkId    String?     @unique
   razorpayPaymentId String?
@@ -1155,4 +1158,95 @@ model PendingExamGrant {
 
   @@index([email, claimedAt])
   @@map("pending_exam_grants")
+}
+
+model ExamAffiliateConfig {
+  id                   Int      @id @default(1)
+  isEnabled            Boolean  @default(true)
+  buyerDiscountPercent Int      @default(15)
+  commissionPercent    Int      @default(20)
+  minWithdrawalPaise   Int      @default(10000)
+  holdHours            Int      @default(24)
+  updatedBy            String?
+  updatedAt            DateTime @updatedAt
+
+  @@map("exam_affiliate_configs")
+}
+
+model ExamAffiliateAccount {
+  id                   Int      @id @default(autoincrement())
+  user                 UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId               Int      @unique
+  code                 String   @unique
+  customRateOverride   Boolean  @default(false)
+  buyerDiscountPercent Int      @default(15)
+  commissionPercent    Int      @default(20)
+  upiId                String?
+  bankAccountName      String?
+  bankAccountNumber    String?
+  bankIfsc             String?
+  isActive             Boolean  @default(true)
+  isBlocked            Boolean  @default(false)
+  clicksCount          Int      @default(0)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  attributions ExamAffiliateAttribution[]
+  commissions  ExamAffiliateCommission[]
+  payouts      ExamAffiliatePayout[]
+
+  @@map("exam_affiliate_accounts")
+}
+
+model ExamAffiliateAttribution {
+  id             Int                  @id @default(autoincrement())
+  affiliate      ExamAffiliateAccount @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  affiliateId    Int
+  referredUser   UserProfile          @relation(fields: [referredUserId], references: [id], onDelete: Cascade)
+  referredUserId Int                  @unique
+  codeUsed       String
+  createdAt      DateTime             @default(now())
+
+  @@index([affiliateId])
+  @@map("exam_affiliate_attributions")
+}
+
+model ExamAffiliateCommission {
+  id                Int                  @id @default(autoincrement())
+  affiliate         ExamAffiliateAccount @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  affiliateId       Int
+  buyerUserId       Int
+  paymentOrderId    Int                  @unique
+  planName          String?
+  orderAmountPaise  Int
+  discountPaise     Int                  @default(0)
+  netPaidPaise      Int
+  commissionPercent Int
+  commissionPaise   Int
+  status            String               @default("PENDING") // PENDING | CANCELLED
+  unlockAt          DateTime
+  createdAt         DateTime             @default(now())
+
+  @@index([affiliateId, status, unlockAt])
+  @@map("exam_affiliate_commissions")
+}
+
+model ExamAffiliatePayout {
+  id             Int                  @id @default(autoincrement())
+  affiliate      ExamAffiliateAccount @relation(fields: [affiliateId], references: [id], onDelete: Cascade)
+  affiliateId    Int
+  amountPaise    Int
+  payoutMethod   String               @default("UPI") // UPI | BANK
+  upiId          String?
+  bankDetails    String?
+  status         String               @default("PENDING") // PENDING | PAID | REJECTED
+  transactionRef String?
+  adminNote      String?
+  processedBy    String?
+  processedAt    DateTime?
+  createdAt      DateTime             @default(now())
+
+  @@index([affiliateId, status])
+  @@index([status, createdAt])
+  @@map("exam_affiliate_payouts")
 }

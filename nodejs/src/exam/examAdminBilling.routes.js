@@ -1,6 +1,7 @@
 const express = require('express');
 const { authMiddleware, isAdminMiddleware } = require('../middleware/auth');
 const billing = require('./examBilling.service');
+const affiliate = require('./examAffiliate.service');
 
 const router = express.Router();
 
@@ -36,5 +37,15 @@ router.patch('/coupons/:id/toggle', wrap(async (req) => billing.adminToggleCoupo
 router.delete('/coupons/:id', wrap(async (req) => billing.adminDeleteCoupon(req.params.id)));
 
 router.get('/orders', wrap(async (req) => billing.adminListOrders(req.query)));
+
+// Competitive Exam Affiliate & Payout Management
+router.get('/affiliate/overview', wrap(async () => affiliate.adminGetAffiliateOverview()));
+router.post('/affiliate/config', wrap(async (req) => affiliate.adminUpdateAffiliateConfig(req.user, req.body || {})));
+router.get('/affiliate/partners', wrap(async (req) => affiliate.adminListAffiliates(req.query)));
+router.post('/affiliate/partners/save', wrap(async (req) => affiliate.adminCreateOrUpdatePartner(req.body || {})));
+router.get('/affiliate/payouts', wrap(async (req) => affiliate.adminListPayouts(req.query)));
+router.post('/affiliate/payouts/:id/process', wrap(async (req) => affiliate.adminProcessPayout(req.user, req.params.id, req.body || {})));
+router.get('/affiliate/commissions', wrap(async (req) => affiliate.adminListCommissions(req.query)));
+router.post('/affiliate/commissions/:id/toggle-cancel', wrap(async (req) => affiliate.adminToggleCommissionCancel(req.params.id)));
 
 module.exports = router;

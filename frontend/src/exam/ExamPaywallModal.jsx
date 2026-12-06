@@ -270,7 +270,7 @@ export default function ExamPaywallModal({
     const selectedPlanObj = visiblePlans.find((p) => p.key === selectedPlanKey) || allPlans.find((p) => p.key === selectedPlanKey);
     const fallbackPriceInr = Math.round((selectedPlanObj?.prices?.[durationKey] || 0) / 100);
     const finalPayableInr = quote?.finalAmountInr ?? fallbackPriceInr;
-    const totalSavingsInr = (quote?.upgradeCreditInr || 0) + (quote?.couponDiscountInr || 0);
+    const totalSavingsInr = (quote?.upgradeCreditInr || 0) + (quote?.couponDiscountInr || 0) + (quote?.affiliateDiscountInr || 0);
 
     const modal = (
         <div
@@ -401,17 +401,17 @@ export default function ExamPaywallModal({
                         })}
                     </div>
 
-                    {/* Collapsible Coupon + Applied Savings */}
+                    {/* Collapsible Coupon / Friend Code + Applied Savings */}
                     <div className="pt-0.5">
-                        {!showCouponBox && !quote?.couponApplied ? (
+                        {!showCouponBox && !quote?.couponApplied && !quote?.affiliateApplied ? (
                             <button
                                 type="button"
                                 onClick={() => setShowCouponBox(true)}
                                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400 hover:text-orange-600 cursor-pointer"
                             >
-                                <Tag size={13} /> Have a coupon code?
+                                <Tag size={13} /> Have a coupon or friend code?
                             </button>
-                        ) : (
+                        ) : !quote?.affiliateApplied || quote?.affiliateApplied?.source === 'attributed' ? (
                             <div className="space-y-2">
                                 <form onSubmit={handleApplyCoupon} className="flex items-center gap-2">
                                     <div className="relative flex-1">
@@ -420,7 +420,7 @@ export default function ExamPaywallModal({
                                             type="text"
                                             value={couponInput}
                                             onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
-                                            placeholder="Enter coupon code"
+                                            placeholder="Enter coupon or friend code"
                                             className="w-full pl-8 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs font-bold uppercase text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/30"
                                         />
                                     </div>
@@ -435,7 +435,7 @@ export default function ExamPaywallModal({
                                     <p className="text-xs text-red-600 dark:text-red-400 font-semibold">{couponError}</p>
                                 ) : null}
                             </div>
-                        )}
+                        ) : null}
 
                         {totalSavingsInr > 0 ? (
                             <div className="mt-2 px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 flex items-center justify-between text-xs text-emerald-700 dark:text-emerald-300 font-semibold">
@@ -443,9 +443,11 @@ export default function ExamPaywallModal({
                                     <CheckCircle2 size={14} />
                                     {quote?.couponApplied
                                         ? `${quote.couponApplied.code} applied · You save ₹${totalSavingsInr}`
+                                        : quote?.affiliateApplied
+                                        ? `Friend code ${quote.affiliateApplied.code} (${quote.affiliateApplied.discountPercent}% OFF) · You save ₹${totalSavingsInr}`
                                         : `Upgrade credit applied · You save ₹${totalSavingsInr}`}
                                 </span>
-                                {quote?.couponApplied ? (
+                                {(quote?.couponApplied || appliedCoupon) ? (
                                     <button
                                         type="button"
                                         onClick={() => { setAppliedCoupon(''); setCouponInput(''); }}

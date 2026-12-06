@@ -16,6 +16,7 @@ import {
     History,
     Layers,
     Crown,
+    Gift,
     Lock,
     CheckCircle2,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ import ExamConfirmModal from './ExamConfirmModal';
 import ExamHistoryList, { formatExamDuration } from './ExamHistoryList';
 import ExamWeakTopicsCard from './ExamWeakTopicsCard';
 import ExamPaywallModal from './ExamPaywallModal';
+import ExamAffiliateModal from './ExamAffiliateModal';
 import './exam.css';
 
 const SUBJECT_ICON = {
@@ -190,6 +192,7 @@ export default function ExamHome() {
     const [busy, setBusy] = useState(false);
     const [billingStatus, setBillingStatus] = useState(() => examApi.getCachedBillingStatus() || null);
     const [paywallState, setPaywallState] = useState({ open: false, boardCode: 'MHT_CET_PCM', reason: '' });
+    const [affiliateOpen, setAffiliateOpen] = useState(false);
 
     const [reloadTick, setReloadTick] = useState(0);
     const swipeStartRef = useRef({ x: 0, y: 0, time: 0, target: null });
@@ -540,16 +543,26 @@ export default function ExamHome() {
                         <h2 className="text-sm font-black text-gray-900 dark:text-white leading-tight">
                             Choose an Exam
                         </h2>
-                        {attempts.length > 0 ? (
+                        <div className="flex items-center gap-1.5">
                             <button
                                 type="button"
-                                onClick={() => setSearchParams({ tab: 'history' })}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 shadow-xs cursor-pointer shrink-0 active:scale-95"
+                                onClick={() => setAffiliateOpen(true)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 shadow-xs cursor-pointer shrink-0 active:scale-95"
                             >
-                                <History size={12} className="text-orange-500" />
-                                <span>History ({attempts.length})</span>
+                                <Gift size={12} />
+                                <span>Earn 20%</span>
                             </button>
-                        ) : null}
+                            {attempts.length > 0 ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchParams({ tab: 'history' })}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 shadow-xs cursor-pointer shrink-0 active:scale-95"
+                                >
+                                    <History size={12} className="text-orange-500" />
+                                    <span>History ({attempts.length})</span>
+                                </button>
+                            ) : null}
+                        </div>
                     </div>
 
                     {/* Desktop Header */}
@@ -573,19 +586,29 @@ export default function ExamHome() {
                             </div>
                         </div>
 
-                        {attempts.length > 0 ? (
+                        <div className="flex items-center gap-2 shrink-0">
                             <button
                                 type="button"
-                                onClick={() => setSearchParams({ tab: 'history' })}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 hover:border-orange-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors shadow-xs cursor-pointer shrink-0 outline-none focus:outline-none"
+                                onClick={() => setAffiliateOpen(true)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors shadow-xs cursor-pointer"
                             >
-                                <History size={14} className="text-orange-500" />
-                                <span>My History</span>
-                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 leading-none">
-                                    {attempts.length}
-                                </span>
+                                <Gift size={14} />
+                                <span>Refer &amp; Earn 20% Cash</span>
                             </button>
-                        ) : null}
+                            {attempts.length > 0 ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setSearchParams({ tab: 'history' })}
+                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 hover:border-orange-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors shadow-xs cursor-pointer outline-none focus:outline-none"
+                                >
+                                    <History size={14} className="text-orange-500" />
+                                    <span>My History</span>
+                                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 leading-none">
+                                        {attempts.length}
+                                    </span>
+                                </button>
+                            ) : null}
+                        </div>
                     </div>
 
                     {/* Section 1: State CET (2 Balanced Columns) */}
@@ -639,20 +662,30 @@ export default function ExamHome() {
                                 </p>
                             </div>
                         </div>
-                        {billingStatus?.unlockedBoards?.includes(board?.code) ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-black shrink-0">
-                                <CheckCircle2 size={13} /> Pro Unlocked
-                            </span>
-                        ) : (
+                        <div className="flex items-center gap-2 shrink-0">
                             <button
                                 type="button"
-                                onClick={() => setPaywallState({ open: true, boardCode: board?.code || boardCode || 'MHT_CET_PCM', reason: `Unlock all ${board?.name || examBadge} practice sets, shift mocks & Mistake Vault.` })}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-xs font-black shadow-sm shadow-orange-500/20 cursor-pointer shrink-0"
+                                onClick={() => setAffiliateOpen(true)}
+                                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer"
                             >
-                                <Crown size={13} />
-                                <span>Unlock All</span>
+                                <Gift size={13} />
+                                <span>Earn 20%</span>
                             </button>
-                        )}
+                            {billingStatus?.unlockedBoards?.includes(board?.code) ? (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-black shrink-0">
+                                    <CheckCircle2 size={13} /> Pro Unlocked
+                                </span>
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => setPaywallState({ open: true, boardCode: board?.code || boardCode || 'MHT_CET_PCM', reason: `Unlock all ${board?.name || examBadge} practice sets, shift mocks & Mistake Vault.` })}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-xs font-black shadow-sm shadow-orange-500/20 cursor-pointer shrink-0"
+                                >
+                                    <Crown size={13} />
+                                    <span>Unlock All</span>
+                                </button>
+                            )}
+                        </div>
                     </div>
                     {/* Mode Navigation Tabs (Chapters | Mock Papers | History) */}
                     <div className="grid grid-cols-3 sm:flex sm:items-center sm:gap-6 border-b border-gray-200/80 dark:border-gray-800">
@@ -1100,6 +1133,11 @@ export default function ExamHome() {
                     else examApi.billingStatus(true).then(setBillingStatus).catch(() => {});
                 }}
                 onClose={() => setPaywallState((prev) => ({ ...prev, open: false }))}
+            />
+
+            <ExamAffiliateModal
+                isOpen={affiliateOpen}
+                onClose={() => setAffiliateOpen(false)}
             />
         </div>
     );
