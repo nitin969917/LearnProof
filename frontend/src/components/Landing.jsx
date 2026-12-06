@@ -11,9 +11,6 @@ import {
   Clock,
   TrendingUp,
   Sparkles,
-  FileText,
-  MessageSquare,
-  CheckSquare,
   AlertTriangle,
   Users,
   ChevronDown,
@@ -30,11 +27,8 @@ import {
   Atom,
   Dna,
   Layers,
-  History,
   Play,
-  PauseCircle,
   BarChart3,
-  ListChecks,
   Shield,
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -1046,9 +1040,9 @@ const LandingPage = () => {
     {
       icon: <Sparkles className="w-5 h-5" />,
       title: 'AI Study Analyser',
-      description: 'Identify concepts that require further practice and revision.',
+      description: 'Identify weak concepts and speed gaps that require focused revision.',
       tag: 'Insights',
-      span: 'col-span-1 lg:col-span-4',
+      span: 'col-span-1 lg:col-span-3',
       iconClass: 'bg-indigo-50 text-indigo-600 border-indigo-200/80',
       tagClass: 'bg-indigo-50 text-indigo-600 border-indigo-200/70',
       preview: (
@@ -1063,9 +1057,9 @@ const LandingPage = () => {
     {
       icon: <MessageSquare className="w-5 h-5" />,
       title: 'AI Doubt Solver',
-      description: 'Ask question-specific doubts and receive contextual explanations.',
+      description: 'Ask question-specific doubts and get step-by-step explanations.',
       tag: 'Contextual AI',
-      span: 'col-span-1 lg:col-span-4',
+      span: 'col-span-1 lg:col-span-3',
       iconClass: 'bg-violet-50 text-violet-600 border-violet-200/80',
       tagClass: 'bg-violet-50 text-violet-600 border-violet-200/70',
       preview: (
@@ -1086,7 +1080,7 @@ const LandingPage = () => {
       title: 'Detailed Scorecards',
       description: 'Review marks, accuracy, correct, incorrect and skipped questions.',
       tag: 'Analytics',
-      span: 'col-span-2 sm:col-span-1 lg:col-span-4',
+      span: 'col-span-1 lg:col-span-3',
       iconClass: 'bg-emerald-50 text-emerald-600 border-emerald-200/80',
       tagClass: 'bg-emerald-50 text-emerald-700 border-emerald-200/70',
       preview: (
@@ -1099,52 +1093,18 @@ const LandingPage = () => {
     },
     {
       icon: <Layers className="w-5 h-5" />,
-      title: 'Chapter-wise PYQs',
-      description: 'Practise individual chapters from Physics, Chemistry, Mathematics and Biology.',
+      title: 'Chapter PYQs & 440+ Papers',
+      description: 'Practise chapter-wise sets and full shift papers with solutions.',
+      tag: 'PYQs & Mocks',
       span: 'col-span-1 lg:col-span-3',
       iconClass: 'bg-blue-50 text-blue-600 border-blue-200/80',
-    },
-    {
-      icon: <FileText className="w-5 h-5" />,
-      title: '440+ Examination Papers',
-      description: 'Explore previous examination papers and mock practice.',
-      span: 'col-span-1 lg:col-span-3',
-      iconClass: 'bg-purple-50 text-purple-600 border-purple-200/80',
-    },
-    {
-      icon: <ListChecks className="w-5 h-5" />,
-      title: 'Focused Practice Sets',
-      description: 'Solve questions in manageable sets instead of attempting an entire chapter at once.',
-      span: 'col-span-1 lg:col-span-3',
-      iconClass: 'bg-amber-50 text-amber-600 border-amber-200/80',
-    },
-    {
-      icon: <CheckSquare className="w-5 h-5" />,
-      title: 'Step-by-Step Solutions',
-      description: 'Understand numerical problems through detailed mathematical solutions.',
-      span: 'col-span-1 lg:col-span-3',
-      iconClass: 'bg-teal-50 text-teal-600 border-teal-200/80',
-    },
-    {
-      icon: <History className="w-5 h-5" />,
-      title: 'Exam Attempt History',
-      description: 'Access previous attempts and revisit your performance.',
-      span: 'col-span-1 lg:col-span-4',
-      iconClass: 'bg-slate-100 text-slate-700 border-slate-200/80',
-    },
-    {
-      icon: <PauseCircle className="w-5 h-5" />,
-      title: 'Pause and Resume',
-      description: 'Continue eligible unfinished practice attempts whenever convenient.',
-      span: 'col-span-1 lg:col-span-4',
-      iconClass: 'bg-amber-50 text-orange-600 border-orange-200/80',
-    },
-    {
-      icon: <Target className="w-5 h-5" />,
-      title: 'Multiple Competitive Exams',
-      description: 'Access CET, JEE and NEET practice through one platform.',
-      span: 'col-span-2 lg:col-span-4',
-      iconClass: 'bg-orange-50 text-orange-600 border-orange-200/80',
+      tagClass: 'bg-blue-50 text-blue-700 border-blue-200/70',
+      preview: (
+        <div className="mt-3 sm:mt-4 pt-2.5 sm:pt-3 border-t border-gray-100 flex flex-wrap items-center gap-1.5 text-[10px] font-extrabold">
+          <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700">Chapter Sets</span>
+          <span className="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700">Shift Mocks</span>
+        </div>
+      ),
     },
   ];
 
@@ -2209,7 +2169,7 @@ const LandingContent = ({
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-8 sm:mb-14">
             <span className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-orange-100 text-orange-600 text-xs sm:text-sm font-bold mb-3 border border-orange-200">
-              <Sparkles size={14} /> 12 Exam-Ready Features
+              <Sparkles size={14} /> 6 Exam-Ready Features
             </span>
             <h2 className="text-2xl min-[380px]:text-3xl lg:text-5xl font-black mb-2.5 sm:mb-4 text-gray-900 tracking-tight">
               Why Choose{' '}
