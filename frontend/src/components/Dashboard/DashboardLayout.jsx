@@ -664,8 +664,8 @@ const DashboardLayout = () => {
                 <aside
                     className={`fixed lg:static inset-y-0 left-0 z-[60] h-full flex flex-col min-h-0 ${
                         isSidebarExpanded 
-                            ? 'w-56 lg:w-56 bg-white dark:bg-gray-800 border-r border-orange-200 dark:border-gray-700' 
-                            : 'w-56 lg:w-[90px] bg-transparent border-none'
+                            ? 'w-60 lg:w-60 bg-white dark:bg-gray-800 border-r border-orange-200 dark:border-gray-700' 
+                            : 'w-60 lg:w-[90px] bg-transparent border-none'
                     } ${
                         isMobileSidebarOpen 
                             ? 'translate-x-0 bg-white dark:bg-gray-800 border-r border-orange-200 dark:border-gray-700' 

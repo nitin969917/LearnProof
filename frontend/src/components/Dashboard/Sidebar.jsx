@@ -14,7 +14,7 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
     const navigate = useNavigate();
     const location = useLocation();
     const [isDarkMode, setIsDarkMode] = useState(false);
-    const [examsMenuOpen, setExamsMenuOpen] = useState(false);
+    const [examsMenuOpen, setExamsMenuOpen] = useState(true);
     const totalUnreadCount = useSocialMessageStore((state) => state.totalUnreadCount);
     const pendingFriendCount = useSocialFeedStore((state) => state.pendingFriendCount);
     const socialUser = useSocialFeedStore((state) => state.socialUser);
@@ -185,7 +185,7 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                                                     className={({ isActive }) =>
                                                         `group relative flex-1 min-w-0 flex ${
                                                             isExpanded 
-                                                                ? 'flex-row items-center px-2.5 py-2 gap-2.5 rounded-xl' 
+                                                                ? 'flex-row items-center px-2 py-2 gap-2.5 rounded-xl' 
                                                                 : 'flex-col items-center justify-center py-1.5 px-1 rounded-xl'
                                                         } transition-all duration-200 ${isActive
                                                             ? isExpanded
@@ -220,7 +220,7 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                                                                 )}
                                                             </div>
                                                             {isExpanded ? (
-                                                                <span className={`text-[13.5px] text-left transition-colors truncate flex-1 min-w-0 ${isActive ? 'font-bold text-orange-600 dark:text-orange-400' : 'font-medium'}`}>
+                                                                <span className={`text-[13px] text-left transition-colors truncate flex-1 min-w-0 ${isActive ? 'font-bold text-orange-600 dark:text-orange-400' : 'font-medium'}`}>
                                                                     {item.name}
                                                                 </span>
                                                             ) : (
@@ -240,7 +240,7 @@ const Sidebar = ({ isExpanded = true, onProfileClick, onClose, onMenuClick }) =>
                                                             setExamsMenuOpen((prev) => !prev);
                                                         }}
                                                         aria-label={examsMenuOpen ? 'Collapse exam sections' : 'Expand exam sections'}
-                                                        className="shrink-0 p-1.5 rounded-lg text-gray-400 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-500/10 transition-colors cursor-pointer"
+                                                        className="shrink-0 p-1 rounded-lg text-gray-400 hover:text-orange-600 dark:hover:text-orange-400 hover:bg-orange-500/10 transition-colors cursor-pointer"
                                                     >
                                                         {examsMenuOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                                                     </button>
