@@ -700,6 +700,50 @@ export default function ExamHome() {
                             </div>
                         </section>
                     )}
+
+                    {/* Refer & Earn Cash Card */}
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => setAffiliateOpen(true)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setAffiliateOpen(true);
+                            }
+                        }}
+                        className="bg-gradient-to-r from-emerald-50/90 via-[#FFFBF7] to-amber-50/70 dark:from-emerald-950/35 dark:via-gray-800/80 dark:to-amber-950/20 rounded-2xl border border-emerald-200/80 dark:border-emerald-800/60 p-3.5 sm:p-4 flex flex-row items-center justify-between gap-3 shadow-xs hover:shadow-md hover:border-emerald-300 transition-all cursor-pointer group"
+                    >
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-xl bg-emerald-100/90 dark:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                <Gift size={18} />
+                            </div>
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                    <h3 className="font-extrabold text-gray-900 dark:text-white text-xs sm:text-sm leading-tight">
+                                        Refer &amp; Earn 20% Cash
+                                    </h3>
+                                    <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/70 text-emerald-700 dark:text-emerald-300">
+                                        15% Off for Friends
+                                    </span>
+                                </div>
+                                <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium mt-0.5 leading-snug">
+                                    Share your link in class groups · Withdraw to UPI at ₹100 or swap for +50% pass value
+                                </p>
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={(e) => {
+                                e.stopPropagation();
+                                setAffiliateOpen(true);
+                            }}
+                            className="shrink-0 px-3.5 sm:px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-all cursor-pointer shadow-xs shadow-emerald-600/25 active:scale-95 flex items-center gap-1.5"
+                        >
+                            <span>Refer &amp; Earn</span>
+                            <ArrowRight size={13} className="group-hover:translate-x-0.5 transition-transform" />
+                        </button>
+                    </div>
                 </>
             ) : (
                 /* ───────────── DETAILED EXAM VIEW ───────────── */
