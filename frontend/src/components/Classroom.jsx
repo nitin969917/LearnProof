@@ -4780,13 +4780,13 @@ const Classroom = () => {
                           />
                         )}
                         <Icon size={17} strokeWidth={isActive ? 2.5 : 2} className="shrink-0" />
-                        <span className="truncate max-w-full text-center leading-tight">
+                        <span className="truncate max-w-full text-center leading-tight inline-flex items-baseline justify-center gap-0.5">
                           <span className="hidden sm:inline">{tab.label}</span>
                           <span className="sm:hidden">{tab.shortLabel || tab.label}</span>
+                          {tab.badge > 0 && (
+                            <span className="text-[9px] sm:text-[10px] opacity-85 font-extrabold">({tab.badge})</span>
+                          )}
                         </span>
-                        {tab.badge > 0 && (
-                          <span className="ml-0.5 text-[8px] sm:text-[10px] opacity-80">({tab.badge})</span>
-                        )}
                       </button>
                     );
                   })}
@@ -7000,7 +7000,7 @@ const Classroom = () => {
 
                     {/* Part Info */}
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-start justify-between gap-1.5 mb-1">
+                      <div className="flex items-start justify-between gap-2 mb-1">
                         <h3 className={`text-xs font-bold line-clamp-2 leading-snug ${isActive ? 'text-orange-600 dark:text-orange-400' : 'text-gray-700 dark:text-slate-300'}`}>
                           {part.title}
                         </h3>
@@ -7010,14 +7010,15 @@ const Classroom = () => {
                             e.stopPropagation();
                             handleTogglePartCompleted(part);
                           }}
-                          title={part.isCompleted ? "Mark incomplete" : "Mark completed"}
-                          className={`shrink-0 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border transition cursor-pointer ${
+                          aria-label={part.isCompleted ? "Mark part incomplete" : "Mark part completed"}
+                          title={part.isCompleted ? "Completed — click to undo" : "Mark part as done"}
+                          className={`shrink-0 w-6 h-6 rounded-full flex items-center justify-center border transition-all cursor-pointer ${
                             part.isCompleted
-                              ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60'
-                              : 'bg-white dark:bg-slate-800 text-gray-400 dark:text-slate-400 border-gray-200 dark:border-slate-700 hover:border-emerald-300 hover:text-emerald-600'
+                              ? 'bg-emerald-500 border-emerald-500 text-white shadow-xs'
+                              : 'bg-white dark:bg-slate-800 border-gray-300 dark:border-slate-600 text-gray-300 dark:text-slate-500 hover:border-emerald-400 hover:text-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/30'
                           }`}
                         >
-                          {part.isCompleted ? 'Done' : 'Mark'}
+                          <Check size={12} strokeWidth={3} />
                         </button>
                       </div>
 
