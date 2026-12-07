@@ -536,14 +536,17 @@ const App = () => {
 
         let updateStatusBar = null;
         let restoreTimers = [];
-        const resetIosWindowScroll = () => {
-            if (typeof window !== 'undefined') {
-                if (window.scrollY !== 0 || window.scrollX !== 0) {
-                    window.scrollTo(0, 0);
-                }
-                if (document.documentElement) document.documentElement.scrollTop = 0;
-                if (document.body) document.body.scrollTop = 0;
+        const resetIosWindowScroll = (force = false) => {
+            if (typeof window === 'undefined' || !Capacitor.isNativePlatform()) return;
+            const isWindowScrollablePage =
+                document.documentElement &&
+                document.documentElement.scrollHeight > window.innerHeight + 24;
+            if (!force && isWindowScrollablePage) return;
+            if (window.scrollY !== 0 || window.scrollX !== 0) {
+                window.scrollTo(0, 0);
             }
+            if (document.documentElement) document.documentElement.scrollTop = 0;
+            if (document.body) document.body.scrollTop = 0;
         };
 
         if (Capacitor.isNativePlatform()) {
@@ -596,8 +599,9 @@ const App = () => {
             observer.observe(document.documentElement, { attributes: true });
         }
 
-        const scheduleNativeViewportRestore = () => {
-            resetIosWindowScroll();
+        const scheduleNativeViewportRestore = (forceScrollReset = false) => {
+            if (!Capacitor.isNativePlatform()) return;
+            resetIosWindowScroll(forceScrollReset);
             if (!updateStatusBar) return;
             updateStatusBar();
             restoreTimers.forEach(clearTimeout);
@@ -635,15 +639,18 @@ const App = () => {
 
         const onReturnToForeground = () => {
             syncBadge();
-            scheduleNativeViewportRestore();
+            scheduleNativeViewportRestore(false);
+        };
+        const onForceViewportRestore = () => {
+            scheduleNativeViewportRestore(true);
         };
 
         if (typeof document !== 'undefined') {
             document.addEventListener('visibilitychange', syncBadge);
         }
-        window.addEventListener('pageshow', onReturnToForeground);
-        window.addEventListener('focus', onReturnToForeground);
-        window.addEventListener('learnproof:restore-ios-viewport', scheduleNativeViewportRestore);
+        window.addEventListener('pageshow', syncBadge);
+        window.addEventListener('focus', syncBadge);
+        window.addEventListener('learnproof:restore-ios-viewport', onForceViewportRestore);
 
         let appStateListener = null;
         let browserFinishedListener = null;
@@ -658,7 +665,7 @@ const App = () => {
             }).catch(() => {});
 
             CapBrowser.addListener('browserFinished', () => {
-                scheduleNativeViewportRestore();
+                onForceViewportRestore();
             }).then(handle => {
                 browserFinishedListener = handle;
             }).catch(() => {});
@@ -672,9 +679,9 @@ const App = () => {
             if (typeof document !== 'undefined') {
                 document.removeEventListener('visibilitychange', syncBadge);
             }
-            window.removeEventListener('pageshow', onReturnToForeground);
-            window.removeEventListener('focus', onReturnToForeground);
-            window.removeEventListener('learnproof:restore-ios-viewport', scheduleNativeViewportRestore);
+            window.removeEventListener('pageshow', syncBadge);
+            window.removeEventListener('focus', syncBadge);
+            window.removeEventListener('learnproof:restore-ios-viewport', onForceViewportRestore);
             if (appStateListener) {
                 appStateListener.remove();
             }
