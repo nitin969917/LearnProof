@@ -3,6 +3,8 @@ const { generateQuiz, generateFlashcards } = require('../services/ai.service');
 const { generateCertificatePDF } = require('../services/certificate.service');
 const cacheService = require('../services/cache.service');
 const goalService = require('../services/goal.service');
+const videoPartsService = require('../services/videoParts.service');
+const { getTranscriptSlice, fetchTranscript } = require('../services/transcript.service');
 
 const inFlightFlashcardRequests = new Map();
 
@@ -108,7 +110,7 @@ const getQuizList = async (req, res) => {
 };
 
 const startQuiz = async (req, res) => {
-    const { contentType, contentId } = req.body;
+    const { contentType, contentId, partId } = req.body;
     const { uid } = req.user;
 
     try {
@@ -184,20 +186,25 @@ const startQuiz = async (req, res) => {
             }
         }
 
-        const title = target.name;
+        const baseTitle = target.name;
+        const partCtx = (contentType === 'video' && partId)
+            ? await videoPartsService.resolvePartContext(user.id, contentId, partId)
+            : null;
+        const scopedContentKey = partCtx ? partCtx.scopedVid : contentId;
+        const title = partCtx ? `${baseTitle} — ${partCtx.title} (${partCtx.rangeLabel})` : baseTitle;
         const description = target.description || 'No description available';
 
-        // For videos, check if we already have generated questions cached
+        // For videos (or parts), check if we already have generated questions cached
         if (contentType === 'video') {
-            const cachedQuiz = await prisma.videoQuizData.findUnique({ where: { vid: contentId } });
+            const cachedQuiz = await prisma.videoQuizData.findUnique({ where: { vid: scopedContentKey } });
             if (cachedQuiz) {
                 const parsed = normalizeQuestions(cachedQuiz.questions);
                 // Strict validation: must be genuine MCQ questions with options
                 if (Array.isArray(parsed) && parsed.length > 0 && Array.isArray(parsed[0]?.options) && parsed[0].options.length >= 2) {
                     questions = parsed;
                 } else {
-                    console.warn(`[startQuiz] Cached questions for vid ${contentId} are not valid MCQ questions. Cleaning and re-generating.`);
-                    await prisma.videoQuizData.delete({ where: { vid: contentId } }).catch(() => {});
+                    console.warn(`[startQuiz] Cached questions for vid ${scopedContentKey} are not valid MCQ questions. Cleaning and re-generating.`);
+                    await prisma.videoQuizData.delete({ where: { vid: scopedContentKey } }).catch(() => {});
                 }
             }
         }
@@ -208,25 +215,23 @@ const startQuiz = async (req, res) => {
             }
 
             const { generateQuiz, generateIntuition } = require('../services/ai.service');
-            const { fetchTranscript } = require('../services/transcript.service');
 
             let intuitionText = null;
-            // 1. Fetch cached intuition if it exists
-            const intuition = await prisma.videoIntuition.findUnique({ where: { vid: contentId } });
+            // 1. Fetch cached intuition for this scope if it exists
+            const intuition = await prisma.videoIntuition.findUnique({ where: { vid: scopedContentKey } });
             if (intuition) intuitionText = intuition.content;
 
             if (intuitionText) {
-                // Intuition is cached, generate grounded Quiz directly
-                console.log(`[Quiz] Using cached intuition for ${contentId} to generate quiz...`);
+                console.log(`[Quiz] Using cached intuition for ${scopedContentKey} to generate quiz...`);
                 try {
                     const quizRes = await generateQuiz(title, description, target.url, intuitionText, 10);
                     questions = (quizRes.questions || []).slice(0, 10);
 
                     if (questions && questions.length > 0 && !quizRes.isSystemFallback) {
                         await prisma.videoQuizData.upsert({
-                            where: { vid: contentId },
+                            where: { vid: scopedContentKey },
                             update: { questions: JSON.stringify(questions) },
-                            create: { vid: contentId, questions: JSON.stringify(questions) }
+                            create: { vid: scopedContentKey, questions: JSON.stringify(questions) }
                         });
                     }
                 } catch (e) {
@@ -234,54 +239,57 @@ const startQuiz = async (req, res) => {
                 }
             }
 
-            // 2. If intuition is NOT cached, FAST DIRECT GROUNDED PATH (takes ~5-8s instead of ~45s!)
+            // 2. If intuition is NOT cached, FAST DIRECT GROUNDED PATH using sliced transcript
             if (!questions || questions.length === 0) {
-                console.log(`[Quiz] Generating fast direct grounded quiz for ${contentId}...`);
+                console.log(`[Quiz] Generating fast direct grounded quiz for ${scopedContentKey}...`);
                 let transcriptText = null;
+                let sliceRes = null;
                 try {
-                    const transcriptRes = await fetchTranscript(target.url);
-                    if (!transcriptRes.isFallback && transcriptRes.transcript) {
-                        transcriptText = transcriptRes.transcript;
+                    sliceRes = partCtx
+                        ? await getTranscriptSlice(target.url, contentId, partCtx.startSeconds, partCtx.endSeconds)
+                        : await fetchTranscript(target.url);
+                    if (!sliceRes.isFallback && sliceRes.transcript) {
+                        transcriptText = sliceRes.transcript;
                     }
                 } catch (trErr) {
-                    console.warn(`[Quiz] Fast transcript fetch failed for ${contentId}:`, trErr.message);
+                    console.warn(`[Quiz] Fast transcript fetch failed for ${scopedContentKey}:`, trErr.message);
                 }
 
                 try {
-                    // Pass transcriptText directly or URL for Gemini multimodal
                     const quizRes = await generateQuiz(title, description, target.url, null, 10, transcriptText);
                     questions = (quizRes.questions || []).slice(0, 10);
 
-                    // Cache Quiz if successful
                     if (questions && questions.length > 0 && !quizRes.isSystemFallback) {
                         await prisma.videoQuizData.upsert({
-                            where: { vid: contentId },
+                            where: { vid: scopedContentKey },
                             update: { questions: JSON.stringify(questions) },
-                            create: { vid: contentId, questions: JSON.stringify(questions) }
+                            create: { vid: scopedContentKey, questions: JSON.stringify(questions) }
                         });
                     }
 
-                    // Background asynchronous pre-generation of study notes so notes are ready when user visits Notes tab
+                    // Background pre-generation of scoped study notes
                     if (!intuitionText) {
-                        generateIntuition(title, description, target.url, 'English', false, target.duration_seconds || 0)
+                        const partOptions = partCtx ? { overrideTranscriptResult: sliceRes, partLabel: `${partCtx.title} (${partCtx.rangeLabel})` } : null;
+                        const bgDur = partCtx ? partCtx.durationSeconds : (target.duration_seconds || 0);
+                        generateIntuition(title, description, target.url, 'English', false, bgDur, partOptions)
                             .then(async (intuitionRes) => {
                                 if (intuitionRes && intuitionRes.content && !intuitionRes.isSystemFallback) {
                                     await prisma.videoIntuition.upsert({
-                                        where: { vid: contentId },
+                                        where: { vid: scopedContentKey },
                                         update: { 
                                             content: intuitionRes.content, 
                                             model_name: intuitionRes.model_name,
                                             transcript_used: !!intuitionRes.transcript_used
                                         },
                                         create: { 
-                                            vid: contentId, 
+                                            vid: scopedContentKey, 
                                             content: intuitionRes.content, 
                                             model_name: intuitionRes.model_name,
                                             transcript_used: !!intuitionRes.transcript_used
                                         }
                                     });
-                                    await cacheService.del(`video:intuition:${contentId}:English`);
-                                    console.log(`[Quiz -> Background Intuition] Successfully pre-cached notes for ${contentId}`);
+                                    await cacheService.del(`video:intuition:${scopedContentKey}:English`);
+                                    console.log(`[Quiz -> Background Intuition] Successfully pre-cached notes for ${scopedContentKey}`);
                                 }
                             })
                             .catch(err => console.warn(`[Quiz -> Background Intuition] Pre-cache failed:`, err.message));
@@ -301,6 +309,8 @@ const startQuiz = async (req, res) => {
             data: {
                 userId: user.id,
                 videoId: contentType === 'video' ? target.id : null,
+                partId: partCtx?.id || null,
+                partTitle: partCtx?.title || null,
                 playlistId: contentType === 'playlist' ? target.id : null,
                 questions: JSON.stringify(questions),
                 is_combined: contentType === 'playlist',
@@ -312,13 +322,17 @@ const startQuiz = async (req, res) => {
         await prisma.userActivityLog.create({
             data: {
                 userId: user.id,
-                activity_type: contentType === 'video' ? `Quiz Started: ${target.name}` : `Playlist Quiz Started: ${target.name}`
+                activity_type: contentType === 'video'
+                    ? `Quiz Started: ${title}`
+                    : `Playlist Quiz Started: ${target.name}`
             }
         });
 
         res.status(200).json({
             quiz: {
                 quiz_id: quiz.id,
+                partId: quiz.partId,
+                partTitle: quiz.partTitle,
                 questions: questions,
                 time_limit: quiz.time_limit,
                 is_combined: quiz.is_combined
@@ -426,6 +440,9 @@ const submitQuiz = async (req, res) => {
         // Invalidate caches
         await cacheService.del(`user:quiz-list:${user.id}`);
         await cacheService.del(`user:quiz-history:${user.id}`);
+        if (quiz.partId) {
+            await cacheService.delByPattern(`classroom:v1:${user.id}:*`);
+        }
 
         res.status(200).json({
             score: finalScore,
@@ -567,6 +584,8 @@ const getQuizHistory = async (req, res) => {
                 id: true,
                 userId: true,
                 videoId: true,
+                partId: true,
+                partTitle: true,
                 playlistId: true,
                 score: true,
                 passed: true,
@@ -687,6 +706,9 @@ const deleteQuizHistory = async (req, res) => {
         // Invalidate caches
         await cacheService.del(`user:quiz-list:${user.id}`);
         await cacheService.del(`user:quiz-history:${user.id}`);
+        if (quiz.partId) {
+            await cacheService.delByPattern(`classroom:v1:${user.id}:*`);
+        }
 
         res.status(200).json({ success: true, message: 'Quiz attempt deleted successfully' });
     } catch (error) {
@@ -697,6 +719,7 @@ const deleteQuizHistory = async (req, res) => {
 const getQuizFlashcards = async (req, res) => {
     const contentType = req.body?.contentType || req.query?.contentType || 'video';
     const contentId = req.body?.contentId || req.query?.contentId;
+    const partId = req.body?.partId || req.query?.partId;
     const user = req.user;
 
     if (!contentId) {
@@ -704,7 +727,11 @@ const getQuizFlashcards = async (req, res) => {
     }
 
     try {
-        const cacheKey = `flashcards:${contentType}:${contentId}`;
+        const partCtx = (contentType === 'video' && partId)
+            ? await videoPartsService.resolvePartContext(user.id, contentId, partId)
+            : null;
+        const scopedContentKey = partCtx ? partCtx.scopedVid : contentId;
+        const cacheKey = `flashcards:${contentType}:${scopedContentKey}`;
         
         // 1. Fast Redis memory cache check (<1ms)
         const memoryCached = await cacheService.get(cacheKey);
@@ -742,31 +769,32 @@ const getQuizFlashcards = async (req, res) => {
             });
         }
 
-        // 2. If generation is already in-flight for this contentId, await it to prevent duplicate AI calls
-        const inFlightKey = `${contentType}:${contentId}`;
+        // 2. If generation is already in-flight for this scoped contentKey, await it to prevent duplicate AI calls
+        const inFlightKey = `${contentType}:${scopedContentKey}`;
         if (inFlightFlashcardRequests.has(inFlightKey)) {
             const inFlightResult = await inFlightFlashcardRequests.get(inFlightKey);
             return res.status(200).json({
                 questions: inFlightResult || [],
-                title: target?.name || 'Flashcards'
+                title: partCtx ? `${target?.name || 'Flashcards'} — ${partCtx.title}` : (target?.name || 'Flashcards')
             });
         }
 
         // 3. Generate high-speed dedicated flashcards (~1-2s response time)
         const generateTask = (async () => {
             if (!target) return [];
-            const title = target.name;
+            const title = partCtx ? `${target.name} — ${partCtx.title} (${partCtx.rangeLabel})` : target.name;
             const description = target.description || 'No description available';
-            const { fetchTranscript } = require('../services/transcript.service');
 
             let intuitionText = null;
-            const intuition = await prisma.videoIntuition.findUnique({ where: { vid: contentId } });
+            const intuition = await prisma.videoIntuition.findUnique({ where: { vid: scopedContentKey } });
             if (intuition) intuitionText = intuition.content;
 
             let transcriptText = null;
             if (!intuitionText) {
                 try {
-                    const transcriptRes = await fetchTranscript(target.url);
+                    const transcriptRes = partCtx
+                        ? await getTranscriptSlice(target.url, contentId, partCtx.startSeconds, partCtx.endSeconds)
+                        : await fetchTranscript(target.url);
                     if (!transcriptRes.isFallback && transcriptRes.transcript) {
                         transcriptText = transcriptRes.transcript;
                     }

@@ -159,6 +159,9 @@ model VideoPart {
   createdAt           DateTime    @default(now())
   updatedAt           DateTime    @default(now()) @updatedAt
 
+  notes               VideoNote[]
+  quizzes             Quiz[]
+
   @@index([userId, videoId, partIndex])
   @@index([videoId, partIndex])
   @@map("video_parts")
@@ -170,6 +173,9 @@ model Quiz {
   userId       Int
   video        Video?   @relation(fields: [videoId], references: [id], onDelete: SetNull)
   videoId      Int?
+  part         VideoPart? @relation(fields: [partId], references: [id], onDelete: SetNull)
+  partId       Int?
+  partTitle    String?
   playlist     Playlist? @relation(fields: [playlistId], references: [id], onDelete: SetNull)
   playlistId   Int?
   questions    String   @db.Text
@@ -281,16 +287,20 @@ model UserActivityLog {
 }
 
 model VideoNote {
-  id         Int      @id @default(autoincrement())
+  id         Int        @id @default(autoincrement())
   user       UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
   userId     Int
   vid        String
-  content    String   @db.Text
-  updated_at DateTime @updatedAt
+  part       VideoPart? @relation(fields: [partId], references: [id], onDelete: SetNull)
+  partId     Int?
+  scopeKey   String     @default("full")
+  content    String     @db.Text
+  updated_at DateTime   @updatedAt
 
   files      VideoNoteFile[]
 
-  @@unique([userId, vid])
+  @@unique([userId, vid, scopeKey])
+  @@index([partId])
 }
 
 model VideoNoteFile {

@@ -20,10 +20,11 @@ const getVideoParts = async (req, res) => {
 
         const meta = await videoPartsService.hydrateVideoMeta(video, durationSeconds);
 
-        const parts = await prisma.videoPart.findMany({
+        const rawParts = await prisma.videoPart.findMany({
             where: { userId: user.id, videoId: video.id },
             orderBy: { partIndex: 'asc' }
         });
+        const parts = await videoPartsService.enrichPartsWithStudyStatus(user.id, video.vid, rawParts);
 
         const detectedChapters = videoPartsService.parseDescriptionChapters(
             meta.description,

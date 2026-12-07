@@ -110,7 +110,8 @@ const getClassroomVideo = async (req, res) => {
             data: { userId: user.id, activity_type: `Watched: ${video.name}` }
         });
 
-        const parts = Array.isArray(video.parts) ? video.parts : [];
+        const rawParts = Array.isArray(video.parts) ? video.parts : [];
+        const parts = await videoPartsService.enrichPartsWithStudyStatus(user.id, video.vid, rawParts);
         const detectedChapters = videoPartsService.parseDescriptionChapters(
             video.description || '',
             video.duration_seconds || 0

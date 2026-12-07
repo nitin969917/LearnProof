@@ -2,28 +2,33 @@ const prisma = require('../lib/prisma');
 const datingPrisma = require('../utils/datingPrisma');
 const { generateIntuition, translateText, answerVideoDoubt } = require('../services/ai.service');
 const cacheService = require('../services/cache.service');
+const videoPartsService = require('../services/videoParts.service');
+const { getTranscriptSlice } = require('../services/transcript.service');
 
 /**
  * Social & Feedback Controller
  */
 const getNote = async (req, res) => {
     const videoId = req.query.videoId || req.body?.videoId;
+    const partId = req.query.partId || req.body?.partId;
     const { uid } = req.user;
 
     try {
         const user = req.user;
-        const cacheKey = `video:note:${user.id}:${videoId}`;
+        const partCtx = partId ? await videoPartsService.resolvePartContext(user.id, videoId, partId) : null;
+        const scopeKey = partCtx ? partCtx.scopeKey : 'full';
+        const cacheKey = `video:note:${user.id}:${videoId}:${scopeKey}`;
         
         const cached = await cacheService.get(cacheKey);
         if (cached) return res.status(200).json(cached);
 
         const note = await prisma.videoNote.findUnique({
-            where: { userId_vid: { userId: user.id, vid: videoId } },
+            where: { userId_vid_scopeKey: { userId: user.id, vid: videoId, scopeKey } },
             include: { files: true }
         });
 
         if (!note) {
-            const emptyResult = { content: '', files: [] };
+            const emptyResult = { content: '', files: [], scopeKey, partId: partCtx?.id || null };
             return res.status(200).json(emptyResult);
         }
 
@@ -35,16 +40,19 @@ const getNote = async (req, res) => {
 };
 
 const saveNote = async (req, res) => {
-    const { videoId, content, deleted_file_ids } = req.body;
+    const { videoId, content, deleted_file_ids, partId } = req.body;
     const { uid } = req.user;
     const newFiles = req.files || [];
 
     try {
         const user = req.user;
+        const partCtx = partId ? await videoPartsService.resolvePartContext(user.id, videoId, partId) : null;
+        const scopeKey = partCtx ? partCtx.scopeKey : 'full';
+
         const note = await prisma.videoNote.upsert({
-            where: { userId_vid: { userId: user.id, vid: videoId } },
-            update: { content },
-            create: { userId: user.id, vid: videoId, content }
+            where: { userId_vid_scopeKey: { userId: user.id, vid: videoId, scopeKey } },
+            update: { content, partId: partCtx?.id || null },
+            create: { userId: user.id, vid: videoId, partId: partCtx?.id || null, scopeKey, content }
         });
 
         // Handle deletes
@@ -72,7 +80,8 @@ const saveNote = async (req, res) => {
         });
 
         // Invalidate cache
-        await cacheService.del(`video:note:${user.id}:${videoId}`);
+        await cacheService.del(`video:note:${user.id}:${videoId}:${scopeKey}`);
+        await cacheService.delByPattern(`classroom:v1:${user.id}:*`);
 
         res.status(200).json(updatedNote);
     } catch (error) {
@@ -183,6 +192,7 @@ const deleteComment = async (req, res) => {
 
 const getIntuition = async (req, res) => {
     const videoId = req.query.videoId || req.body?.videoId;
+    const partId = req.query.partId || req.body?.partId;
     const targetLanguage = req.query.targetLanguage || req.body?.targetLanguage;
     const deepVisual = req.query.deepVisual || req.body?.deepVisual;
     const requestedLang = targetLanguage && targetLanguage !== 'auto' ? targetLanguage : 'English';
@@ -193,8 +203,13 @@ const getIntuition = async (req, res) => {
     }
 
     try {
-        // --- STEP 1: Check Cache for this specific language ---
-        const cacheKey = `video:intuition:${videoId}:${requestedLang}`;
+        const partCtx = (partId && req.user?.id)
+            ? await videoPartsService.resolvePartContext(req.user.id, videoId, partId)
+            : null;
+        const scopedVid = partCtx ? partCtx.scopedVid : videoId;
+
+        // --- STEP 1: Check Cache for this specific language & scope ---
+        const cacheKey = `video:intuition:${scopedVid}:${requestedLang}`;
         const cached = await cacheService.get(cacheKey);
         
         // If deepVisual is requested but the cached version is not multimodal, bypass cache to regenerate
@@ -205,10 +220,8 @@ const getIntuition = async (req, res) => {
         if (cached && !skipCache) return res.status(200).json(cached);
 
         // --- STEP 2: Get or Generate the English "Master" version from DB ---
-        let englishIntuition = await prisma.videoIntuition.findUnique({ where: { vid: videoId } });
+        let englishIntuition = await prisma.videoIntuition.findUnique({ where: { vid: scopedVid } });
         
-        // Force master regeneration only if missing, generated without transcript (and not multimodal),
-        // or if deep visual analysis is requested but the existing version is transcript-based.
         const isMultimodal = englishIntuition && englishIntuition.model_name && englishIntuition.model_name.includes('(multimodal)');
         const isStale = englishIntuition && (
             (!englishIntuition.transcript_used && !isMultimodal) ||
@@ -218,34 +231,48 @@ const getIntuition = async (req, res) => {
 
         if (!englishIntuition || isStale) {
             const video = await prisma.video.findFirst({ where: { vid: videoId } });
-            const title = video ? video.name : 'Unknown Title';
+            const baseTitle = video ? video.name : 'Unknown Title';
+            const title = partCtx ? `${baseTitle} — ${partCtx.title} (${partCtx.rangeLabel})` : baseTitle;
             const description = video ? video.description : 'No description available.';
             const url = (video && video.url) ? video.url : (videoId ? `https://www.youtube.com/watch?v=${videoId}` : null);
-            const durationSeconds = video ? (video.duration_seconds || 0) : 0;
+            const durationSeconds = partCtx ? partCtx.durationSeconds : (video ? (video.duration_seconds || 0) : 0);
 
-            console.log(`[Intuition] 🔥 Zero-to-Master English generation for ${videoId} (duration: ${durationSeconds}s, url: ${url})...`);
-            const { content, isSystemFallback, model_name, transcript_used } = await generateIntuition(title, description, url, 'English', isDeepVisual, durationSeconds);
+            let partOptions = null;
+            if (partCtx) {
+                const sliceRes = await getTranscriptSlice(url, videoId, partCtx.startSeconds, partCtx.endSeconds);
+                partOptions = {
+                    overrideTranscriptResult: sliceRes,
+                    partLabel: `${partCtx.title} (${partCtx.rangeLabel})`
+                };
+            }
+
+            console.log(`[Intuition] 🔥 Zero-to-Master English generation for ${scopedVid} (duration: ${durationSeconds}s, url: ${url})...`);
+            const { content, isSystemFallback, model_name, transcript_used } = await generateIntuition(
+                title,
+                description,
+                url,
+                'English',
+                isDeepVisual,
+                durationSeconds,
+                partOptions
+            );
             const isTranscriptUsed = !!transcript_used;
             
             if (!isSystemFallback) {
                 englishIntuition = await prisma.videoIntuition.upsert({
-                    where: { vid: videoId },
+                    where: { vid: scopedVid },
                     update: { content, model_name, transcript_used: isTranscriptUsed },
-                    create: { vid: videoId, content, model_name, transcript_used: isTranscriptUsed }
+                    create: { vid: scopedVid, content, model_name, transcript_used: isTranscriptUsed }
                 });
             } else {
-                // Return fallback early if AI failed completely
-                return res.status(200).json({ vid: videoId, content, model_name, transcript_used: false });
+                return res.status(200).json({ vid: scopedVid, content, model_name, transcript_used: false });
             }
         }
 
         // --- STEP 3: Handle Translation if a specific language is requested ---
         if (requestedLang !== 'English') {
-            console.log(`[Intuition] 🌏 Rapid FREE translation to ${requestedLang} for ${videoId}...`);
+            console.log(`[Intuition] 🌏 Rapid FREE translation to ${requestedLang} for ${scopedVid}...`);
             let { content: translatedContent, model_name: translatorModel } = await translateText(englishIntuition.content, requestedLang);
-            
-            // If the free translator returned something suspicious (repetitive or broken), 
-            // the translateText utility now throws or handles it, but we can also check here if we want.
 
             const result = {
                 ...englishIntuition,
@@ -268,14 +295,33 @@ const getIntuition = async (req, res) => {
 };
 
 const askVideoDoubt = async (req, res) => {
-    const { videoId, question, chatHistory, language } = req.body;
+    const { videoId, question, chatHistory, language, partId } = req.body;
     if (!question || !question.trim()) {
         return res.status(400).json({ error: 'Question is required' });
     }
 
     try {
         const video = await prisma.video.findFirst({ where: { vid: videoId } });
-        const intuition = await prisma.videoIntuition.findUnique({ where: { vid: videoId } });
+        const partCtx = (partId && req.user?.id)
+            ? await videoPartsService.resolvePartContext(req.user.id, videoId, partId)
+            : null;
+        const scopedVid = partCtx ? partCtx.scopedVid : videoId;
+
+        let intuition = await prisma.videoIntuition.findUnique({ where: { vid: scopedVid } });
+        if (!intuition && partCtx) {
+            intuition = await prisma.videoIntuition.findUnique({ where: { vid: videoId } });
+        }
+
+        let partContextPayload = null;
+        if (partCtx) {
+            const url = (video && video.url) ? video.url : `https://www.youtube.com/watch?v=${videoId}`;
+            const sliceRes = await getTranscriptSlice(url, videoId, partCtx.startSeconds, partCtx.endSeconds);
+            partContextPayload = {
+                title: partCtx.title,
+                rangeLabel: partCtx.rangeLabel,
+                transcriptSlice: !sliceRes.isFallback ? sliceRes.transcript : null
+            };
+        }
 
         const answer = await answerVideoDoubt({
             videoId,
@@ -284,7 +330,8 @@ const askVideoDoubt = async (req, res) => {
             intuition: intuition ? intuition.content : '',
             question: question.trim(),
             chatHistory: Array.isArray(chatHistory) ? chatHistory : [],
-            language: language || 'English'
+            language: language || 'English',
+            partContext: partContextPayload
         });
 
         res.status(200).json({

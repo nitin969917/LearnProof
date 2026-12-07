@@ -798,14 +798,33 @@ const Classroom = () => {
   const [hasDescriptionChapters, setHasDescriptionChapters] = useState(false);
   const [detectedChapterCount, setDetectedChapterCount] = useState(0);
   const [partTransitionOverlay, setPartTransitionOverlay] = useState(null);
+  const [contentScope, setContentScope] = useState('part'); // 'part' | 'full'
   const dismissedPartEndIdsRef = useRef(new Set());
   const lastPartProgressSentRef = useRef({ partId: null, ts: 0, pct: -1 });
   const videoPartsRef = useRef([]);
   const activePartIdRef = useRef(null);
 
+  const scopedQuizHistory = useMemo(() => {
+    const list = Array.isArray(quizHistory) ? quizHistory : [];
+    if (videoParts.length === 0) return list;
+    return scopedPartId
+      ? list.filter((h) => Number(h.partId) === Number(scopedPartId))
+      : list.filter((h) => !h.partId);
+  }, [quizHistory, videoParts.length, scopedPartId]);
+
   const activePart = useMemo(
     () => videoParts.find((p) => p.id === activePartId) || null,
     [videoParts, activePartId]
+  );
+
+  const scopedPartId = useMemo(
+    () => (videoParts.length > 0 && activePart?.id && contentScope === 'part' ? activePart.id : null),
+    [videoParts.length, activePart?.id, contentScope]
+  );
+
+  const scopedChatStorageKey = useMemo(
+    () => (scopedPartId ? `learnproof_ai_chat_${videoId}_part_${scopedPartId}` : `learnproof_ai_chat_${videoId}`),
+    [videoId, scopedPartId]
   );
 
   useEffect(() => {
@@ -1507,10 +1526,10 @@ const Classroom = () => {
   }, [aiChatMessages, aiChatLoading, activeTab]);
 
   useEffect(() => {
-    // Load persisted AI chat when changing videos
+    // Load persisted AI chat when changing videos or part scope
     if (videoId) {
       try {
-        const saved = localStorage.getItem(`learnproof_ai_chat_${videoId}`);
+        const saved = localStorage.getItem(scopedChatStorageKey);
         setAiChatMessages(saved ? JSON.parse(saved) : []);
       } catch {
         setAiChatMessages([]);
@@ -1518,13 +1537,13 @@ const Classroom = () => {
       setAiChatInput('');
       setAiChatLoading(false);
     }
-  }, [videoId]);
+  }, [videoId, scopedChatStorageKey]);
 
   const updateAiMessages = (newMessages) => {
     setAiChatMessages(newMessages);
     if (videoId) {
       try {
-        localStorage.setItem(`learnproof_ai_chat_${videoId}`, JSON.stringify(newMessages));
+        localStorage.setItem(scopedChatStorageKey, JSON.stringify(newMessages));
       } catch (e) {
         console.error('Failed to save AI chat to storage', e);
       }
@@ -1591,6 +1610,7 @@ const Classroom = () => {
       const token = localStorage.getItem('google_token');
       const res = await axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/video-ask-ai/`, {
         videoId: video.vid,
+        ...(scopedPartId ? { partId: scopedPartId } : {}),
         question,
         chatHistory: aiChatMessages.slice(-6).map(m => ({ role: m.role, content: m.content }))
       }, {
@@ -2373,12 +2393,17 @@ const Classroom = () => {
     }
   }, [activeTab]);
 
-  const fetchDiscussionData = async () => {
+  const fetchDiscussionData = async (partIdOverride = scopedPartId) => {
     try {
       const effectiveToken = token || (typeof window !== 'undefined' ? localStorage.getItem('google_token') : null);
       if (!effectiveToken || !videoId) return;
 
-      const safeParams = { idToken: effectiveToken, videoId, _t: Date.now() };
+      const safeParams = {
+        idToken: effectiveToken,
+        videoId,
+        ...(partIdOverride ? { partId: partIdOverride } : {}),
+        _t: Date.now()
+      };
 
       let noteRes;
       try {
@@ -2387,7 +2412,8 @@ const Classroom = () => {
           headers: { Authorization: `Bearer ${effectiveToken}` }
         });
       } catch (_) {
-        noteRes = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/video-note/?idToken=${encodeURIComponent(effectiveToken)}&videoId=${encodeURIComponent(videoId)}&_t=${Date.now()}`, {
+        const partQuery = partIdOverride ? `&partId=${encodeURIComponent(partIdOverride)}` : '';
+        noteRes = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/video-note/?idToken=${encodeURIComponent(effectiveToken)}&videoId=${encodeURIComponent(videoId)}${partQuery}&_t=${Date.now()}`, {
           headers: { Authorization: `Bearer ${effectiveToken}` }
         });
       }
@@ -2435,6 +2461,7 @@ const Classroom = () => {
       const payload = {
         idToken: effectiveToken,
         videoId,
+        ...(scopedPartId ? { partId: scopedPartId } : {}),
         targetLanguage: lang || selectedLanguage || 'English',
         refresh: forceRefresh ? 'true' : 'false',
         _t: Date.now()
@@ -2456,6 +2483,7 @@ const Classroom = () => {
           const queryParams = new URLSearchParams({
             idToken: effectiveToken,
             videoId: videoId,
+            ...(scopedPartId ? { partId: String(scopedPartId) } : {}),
             ...(lang ? { targetLanguage: lang } : {}),
             ...(forceRefresh ? { refresh: 'true' } : {}),
             _t: Date.now().toString()
@@ -3096,6 +3124,9 @@ const Classroom = () => {
       const formData = new FormData();
       formData.append('idToken', token);
       formData.append('videoId', videoId);
+      if (scopedPartId) {
+        formData.append('partId', String(scopedPartId));
+      }
       formData.append('content', noteContent);
 
       // Append array of new files
@@ -3126,6 +3157,11 @@ const Classroom = () => {
       }
       setNewNoteFiles([]); // Clear pending uploads
       setDeletedFileIds([]); // Clear pending deletions
+      if (scopedPartId) {
+        const plainNote = String(noteContent || '').replace(/<[^>]*>/g, '').trim();
+        const hasAnyNotes = plainNote.length > 0 || (res.data?.files && res.data.files.length > 0);
+        setVideoParts((prev) => prev.map((p) => (p.id === scopedPartId ? { ...p, hasNotes: hasAnyNotes } : p)));
+      }
     } catch (err) {
       toast.error("Failed to save note");
     } finally {
@@ -3298,6 +3334,19 @@ const Classroom = () => {
     }
   }, [videoId, playlistPage, activeTab === 'playlist']);
 
+  // Refresh Notes, AI Notes, Quiz, and Flashcards whenever active part scope changes
+  useEffect(() => {
+    if (!token || !videoId) return;
+    setIntuitionContent("");
+    setQuizData(null);
+    setQuizResult(null);
+    setSelectedHistoryQuiz(null);
+    setFlashcardsStarted(false);
+    setFlashcardQuestions([]);
+    inFlightFlashcardPromiseRef.current = null;
+    fetchDiscussionData(scopedPartId);
+  }, [scopedPartId]);
+
   // Fetch intuition only when the tab is opened
   useEffect(() => {
     if (activeTab === 'intuition') {
@@ -3306,7 +3355,7 @@ const Classroom = () => {
     if (activeTab === 'quiz' && quizHistory.length === 0) {
       fetchQuizHistory();
     }
-  }, [activeTab, token, videoId, video]);
+  }, [activeTab, token, videoId, video, scopedPartId]);
 
   // Intuition Generation Countdown
   useEffect(() => {
@@ -3346,6 +3395,7 @@ const Classroom = () => {
         idToken: token,
         contentType: 'video',
         contentId: videoId,
+        ...(scopedPartId ? { partId: scopedPartId } : {}),
       });
       toast.dismiss();
       setQuizData(res.data.quiz);
@@ -3376,7 +3426,7 @@ const Classroom = () => {
     if ((activeTab === 'flashcards' || activeTab === 'quiz') && flashcardQuestions.length === 0 && !loadingFlashcards && !inFlightFlashcardPromiseRef.current) {
       fetchFlashcards(false, true);
     }
-  }, [activeTab, videoId]);
+  }, [activeTab, videoId, scopedPartId]);
 
   const fetchFlashcards = async (forceRefresh = false, silent = false) => {
     if (!forceRefresh && flashcardQuestions.length > 0) return flashcardQuestions;
@@ -3402,6 +3452,7 @@ const Classroom = () => {
           idToken: token,
           contentType: 'video',
           contentId: videoId,
+          ...(scopedPartId ? { partId: scopedPartId } : {}),
           videoTitle: video?.name || '',
         }, {
           headers: { Authorization: `Bearer ${token}` }
@@ -3456,6 +3507,22 @@ const Classroom = () => {
         answers: answerList,
       });
       setQuizResult(res.data);
+      if (res.data?.quiz?.partId) {
+        const subPartId = Number(res.data.quiz.partId);
+        const subScore = Math.round(res.data.score || 0);
+        setVideoParts((prev) =>
+          prev.map((p) =>
+            p.id === subPartId
+              ? {
+                  ...p,
+                  quizPassed: p.quizPassed || Boolean(res.data.passed),
+                  bestQuizScore: p.bestQuizScore == null ? subScore : Math.max(p.bestQuizScore, subScore),
+                  quizAttempts: (p.quizAttempts || 0) + 1
+                }
+              : p
+          )
+        );
+      }
       await fetchQuizHistory();
       toast.success("Quiz submitted!");
       setQuizData(null);
@@ -4409,23 +4476,36 @@ const Classroom = () => {
                   <h4 className="text-sm font-extrabold text-white line-clamp-1">
                     Up Next: {partTransitionOverlay.nextPart?.title}
                   </h4>
-                  <div className="flex gap-2 pt-1">
+                  <div className="flex flex-wrap gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => {
                         setPartTransitionOverlay(null);
                         playerRef.current?.playVideo?.();
                       }}
-                      className="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer"
+                      className="flex-1 py-2 px-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer"
                     >
                       Keep Watching
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleSelectPart(partTransitionOverlay.nextPart)}
-                      className="flex-1 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-xs font-extrabold text-white cursor-pointer"
+                      onClick={() => {
+                        const finishedId = partTransitionOverlay.completedPart?.id;
+                        setPartTransitionOverlay(null);
+                        if (finishedId) setActivePartId(finishedId);
+                        setContentScope('part');
+                        handleSelectTab('quiz', true);
+                      }}
+                      className="flex-1 py-2 px-2 rounded-xl bg-indigo-500/80 hover:bg-indigo-500 text-xs font-bold text-white cursor-pointer"
                     >
-                      Start Next Part →
+                      Quiz This Part
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPart(partTransitionOverlay.nextPart)}
+                      className="flex-1 py-2 px-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-xs font-extrabold text-white cursor-pointer"
+                    >
+                      Next Part →
                     </button>
                   </div>
                 </div>
@@ -4696,6 +4776,43 @@ const Classroom = () => {
                     transition={{ duration: 0.18, ease: "easeOut" }}
                     className="w-full"
                   >
+                    {videoParts.length > 0 && activePart && ['intuition', 'ai-chat', 'quiz', 'flashcards', 'notes'].includes(activeTab) && (
+                      <div className="mb-3 px-3 py-2 rounded-2xl bg-orange-50/70 dark:bg-slate-800/70 border border-orange-200/70 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Scissors size={13} className="text-orange-500 shrink-0" />
+                          <span className="text-[11px] sm:text-xs font-bold text-gray-800 dark:text-slate-200 truncate">
+                            {contentScope === 'part'
+                              ? `Part ${activePart.partIndex}: ${activePart.title} (${formatPartTime(activePart.startSeconds)}–${formatPartTime(activePart.endSeconds)})`
+                              : `Full Video Scope (${videoParts.length} parts)`}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 bg-white dark:bg-slate-900 p-0.5 rounded-xl border border-gray-200/70 dark:border-slate-700 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setContentScope('part')}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition cursor-pointer ${
+                              contentScope === 'part'
+                                ? 'bg-orange-500 text-white shadow-xs'
+                                : 'text-gray-500 dark:text-slate-400 hover:text-gray-800 dark:hover:text-white'
+                            }`}
+                          >
+                            This Part
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setContentScope('full')}
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-black transition cursor-pointer ${
+                              contentScope === 'full'
+                                ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-xs'
+                                : 'text-gray-500 dark:text-slate-400 hover:text-gray-800 dark:hover:text-white'
+                            }`}
+                          >
+                            Full Video
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     {activeTab === 'parts' && (
                       <VideoPartsPanel
                         parts={videoParts}
@@ -5899,7 +6016,7 @@ const Classroom = () => {
                           <div>
                             <div className="flex items-center gap-2">
                               <h3 className="text-base sm:text-xl font-extrabold text-orange-950 dark:text-orange-100 m-0 leading-tight">AI Practice Quiz</h3>
-                              {quizHistory.some(h => h.passed) && (
+                              {scopedQuizHistory.some(h => h.passed) && (
                                 <span className="bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400 text-[10px] uppercase font-black px-2 py-0.5 rounded-md flex items-center gap-1">
                                   <CheckCircle size={10} /> Passed
                                 </span>
@@ -6212,13 +6329,13 @@ const Classroom = () => {
                               </button>
                             </div>
 
-                            {quizHistory.length > 0 && (
+                            {scopedQuizHistory.length > 0 && (
                               <div className="mt-10 sm:mt-14 w-full max-w-2xl mx-auto text-left">
                                 <h3 className="text-sm sm:text-base font-bold text-gray-800 dark:text-gray-200 mb-3 flex items-center gap-2 border-b border-orange-200/60 dark:border-gray-700 pb-2.5">
                                   <Clock size={16} className="text-orange-500" /> Previous Attempts
                                 </h3>
                                 <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1 custom-scrollbar">
-                                  {(quizHistory || []).map(hist => (
+                                  {(scopedQuizHistory || []).map(hist => (
                                     <div
                                       key={hist.id}
                                       onClick={() => handleSelectHistoryQuiz(hist)}

@@ -1,4 +1,5 @@
 const axios = require('axios');
+const cacheService = require('./cache.service');
 
 /**
  * Extracts the YouTube video ID from a URL or raw ID.
@@ -72,18 +73,34 @@ const parseCaptionXml = (xml, langCode) => {
     const newFormat = /<p\s+t="(\d+)"\s+d="(\d+)"[^>]*>([\s\S]*?)<\/p>/g;
 
     let match;
-    // Try new format first
+    // Try new format first (<p t="ms" d="ms">)
     while ((match = newFormat.exec(xml)) !== null) {
         const raw = match[3].replace(/<[^>]+>/g, '').trim();
         const text = decodeEntities(raw);
-        if (text) segments.push({ text, offset: parseInt(match[1], 10), lang: langCode });
+        const offsetMs = parseInt(match[1], 10);
+        if (text) {
+            segments.push({
+                text,
+                offset: offsetMs,
+                offsetSec: offsetMs / 1000,
+                lang: langCode
+            });
+        }
     }
 
-    // Fallback to old format if nothing found
+    // Fallback to old format (<text start="sec" dur="sec">) if nothing found
     if (segments.length === 0) {
         while ((match = oldFormat.exec(xml)) !== null) {
             const text = decodeEntities(match[3]).trim();
-            if (text) segments.push({ text, offset: parseFloat(match[1]), lang: langCode });
+            const offsetSec = parseFloat(match[1]);
+            if (text) {
+                segments.push({
+                    text,
+                    offset: offsetSec,
+                    offsetSec,
+                    lang: langCode
+                });
+            }
         }
     }
 
@@ -160,5 +177,79 @@ const fetchTranscript = async (url, videoId = null) => {
     }
 };
 
-module.exports = { fetchTranscript, extractVideoId };
+/**
+ * Fetch and cache timestamped transcript segments for a video ID.
+ */
+const fetchTranscriptSegments = async (url, videoId = null) => {
+    const vid = videoId || extractVideoId(url);
+    if (!vid) {
+        return { segments: [], language: null, isFallback: true, reason: 'Could not extract video ID' };
+    }
+
+    const cacheKey = `video:transcript_segments:v1:${vid}`;
+    try {
+        const cached = await cacheService.get(cacheKey);
+        if (cached && Array.isArray(cached.segments) && cached.segments.length > 0) {
+            return { segments: cached.segments, language: cached.language, isFallback: false };
+        }
+    } catch (_) {}
+
+    try {
+        const tracks = await getCaptionTracks(vid);
+        if (!tracks || tracks.length === 0) {
+            return { segments: [], language: null, isFallback: true, reason: 'No caption tracks found' };
+        }
+
+        const preferred = tracks.find((t) => !t.kind || t.kind !== 'asr') || tracks[0];
+        const langCode = preferred.languageCode || 'unknown';
+        const captionResponse = await axios.get(preferred.baseUrl, {
+            headers: { 'User-Agent': 'Mozilla/5.0' },
+            timeout: 8000,
+        });
+
+        const segments = parseCaptionXml(captionResponse.data, langCode);
+        if (!segments || segments.length === 0) {
+            return { segments: [], language: null, isFallback: true, reason: 'Empty caption data received' };
+        }
+
+        const fullText = segments.map((s) => s.text).join(' ').trim();
+        const language = detectLanguage(fullText) || langCode;
+
+        await cacheService.set(cacheKey, { segments, language }, 86400).catch(() => {});
+        return { segments, language, isFallback: false };
+    } catch (error) {
+        console.warn(`[Transcript] ⚠️  Could not fetch transcript segments for ${vid}: ${error.message}`);
+        return { segments: [], language: null, isFallback: true, reason: error.message };
+    }
+};
+
+/**
+ * Fetch transcript sliced strictly to a specific [startSeconds, endSeconds] video part window.
+ */
+const getTranscriptSlice = async (url, videoId = null, startSeconds = 0, endSeconds = 0) => {
+    const res = await fetchTranscriptSegments(url, videoId);
+    if (res.isFallback || !res.segments.length) {
+        return { transcript: null, language: null, isFallback: true, reason: res.reason };
+    }
+
+    const start = Math.max(0, Number(startSeconds) - 15);
+    const end = Number(endSeconds) > startSeconds ? Number(endSeconds) + 15 : Number.MAX_SAFE_INTEGER;
+    const sliced = res.segments.filter((seg) => {
+        const sec = typeof seg.offsetSec === 'number' ? seg.offsetSec : Number(seg.offset) || 0;
+        return sec >= start && sec <= end;
+    });
+
+    if (sliced.length === 0) {
+        return { transcript: null, language: res.language, isFallback: true, reason: 'No transcript segments in part range' };
+    }
+
+    const text = sliced.map((s) => s.text).join(' ').trim().slice(0, 180000);
+    return {
+        transcript: text,
+        language: res.language,
+        isFallback: !text
+    };
+};
+
+module.exports = { fetchTranscript, fetchTranscriptSegments, getTranscriptSlice, extractVideoId };
 

@@ -406,6 +406,8 @@ const formatPartsSummary = (parts) => {
 
     const watchedSeconds = Math.min(totalSpan, Math.round(watchedSpan));
     const remainingSeconds = Math.max(0, totalSpan - watchedSeconds);
+    const passedQuizCount = parts.filter((p) => p.quizPassed).length;
+    const notesCount = parts.filter((p) => p.hasNotes).length;
     const overallProgress = totalSpan > 0
         ? Math.min(100, Math.round((watchedSpan / totalSpan) * 1000) / 10)
         : 0;
@@ -422,6 +424,8 @@ const formatPartsSummary = (parts) => {
         totalSeconds: totalSpan,
         watchedSeconds,
         remainingSeconds,
+        passedQuizCount,
+        notesCount,
         overallProgress,
         activePartId: activePart?.id || null,
         activePartIndex: activePart?.partIndex || 1,
@@ -429,6 +433,84 @@ const formatPartsSummary = (parts) => {
         activePartProgress: activePart?.watchProgress || 0,
         activePartResumeSeconds: activePart?.lastPositionSeconds ?? activePart?.startSeconds ?? 0
     };
+};
+
+/**
+ * Resolve & authorize a user's VideoPart by ID and build canonical scoping keys.
+ */
+const resolvePartContext = async (userId, vid, partId) => {
+    const parsedId = parseInt(partId, 10);
+    if (!partId || Number.isNaN(parsedId)) return null;
+
+    const part = await prisma.videoPart.findFirst({
+        where: {
+            id: parsedId,
+            userId,
+            video: { vid }
+        }
+    });
+    if (!part) return null;
+
+    return {
+        id: part.id,
+        partIndex: part.partIndex,
+        title: part.title,
+        startSeconds: part.startSeconds,
+        endSeconds: part.endSeconds,
+        durationSeconds: Math.max(60, part.endSeconds - part.startSeconds),
+        rangeLabel: `${formatSeconds(part.startSeconds)}–${formatSeconds(part.endSeconds)}`,
+        scopeKey: `part_${part.id}`,
+        scopedVid: `${vid}::part_${part.startSeconds}_${part.endSeconds}`
+    };
+};
+
+/**
+ * Enrich an array of VideoPart rows with per-part hasNotes and quizPassed metadata.
+ */
+const enrichPartsWithStudyStatus = async (userId, vid, parts) => {
+    if (!Array.isArray(parts) || parts.length === 0) return [];
+    const partIds = parts.map((p) => p.id);
+
+    const [notes, quizzes] = await Promise.all([
+        prisma.videoNote.findMany({
+            where: { userId, vid, partId: { in: partIds } },
+            select: { partId: true, content: true, files: { select: { id: true }, take: 1 } }
+        }),
+        prisma.quiz.findMany({
+            where: { userId, partId: { in: partIds }, score: { not: null } },
+            select: { partId: true, score: true, passed: true }
+        })
+    ]);
+
+    const noteSet = new Set();
+    for (const n of notes) {
+        const plain = String(n.content || '').replace(/<[^>]*>/g, '').trim();
+        if (plain.length > 0 || (n.files && n.files.length > 0)) {
+            noteSet.add(n.partId);
+        }
+    }
+
+    const quizMap = new Map();
+    for (const q of quizzes) {
+        const prev = quizMap.get(q.partId) || { quizPassed: false, bestQuizScore: null, quizAttempts: 0 };
+        const scoreVal = typeof q.score === 'number' ? Math.round(q.score) : null;
+        quizMap.set(q.partId, {
+            quizPassed: prev.quizPassed || Boolean(q.passed),
+            bestQuizScore: prev.bestQuizScore === null ? scoreVal : Math.max(prev.bestQuizScore, scoreVal ?? 0),
+            quizAttempts: prev.quizAttempts + 1
+        });
+    }
+
+    return parts.map((p) => {
+        const qInfo = quizMap.get(p.id) || { quizPassed: false, bestQuizScore: null, quizAttempts: 0 };
+        return {
+            ...p,
+            hasNotes: noteSet.has(p.id),
+            quizPassed: qInfo.quizPassed,
+            bestQuizScore: qInfo.bestQuizScore,
+            quizAttempts: qInfo.quizAttempts
+        };
+    });
 };
 
 /**
@@ -450,15 +532,16 @@ const invalidateVideoPartsCaches = async (userId, uid, vid, playlistPid = null) 
  * Recompute parent Video.watch_progress & is_completed from its VideoPart rows.
  */
 const rollupVideoProgress = async (userId, uid, video) => {
-    const parts = await prisma.videoPart.findMany({
+    const rawParts = await prisma.videoPart.findMany({
         where: { userId, videoId: video.id },
         orderBy: { partIndex: 'asc' }
     });
 
-    if (parts.length === 0) {
+    if (rawParts.length === 0) {
         return { parts: [], summary: null, videoUpdated: false };
     }
 
+    const parts = await enrichPartsWithStudyStatus(userId, video.vid, rawParts);
     const summary = formatPartsSummary(parts);
     const allCompleted = parts.every((p) => p.isCompleted);
     const nextProgress = allCompleted ? 100 : summary.overallProgress;
@@ -508,5 +591,7 @@ module.exports = {
     hydrateVideoMeta,
     formatPartsSummary,
     invalidateVideoPartsCaches,
-    rollupVideoProgress
+    rollupVideoProgress,
+    resolvePartContext,
+    enrichPartsWithStudyStatus
 };

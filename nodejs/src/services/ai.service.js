@@ -956,13 +956,19 @@ const dedent = (str) => {
  * Generate intuition/study notes using the actual video transcript as the primary source.
  * Dynamically scales depth and chapter count based on lecture duration and subject matter.
  */
-const generateIntuition = async (title, description, url = null, targetLanguage = null, forceDeepVisual = false, durationSeconds = 0) => {
+const generateIntuition = async (title, description, url = null, targetLanguage = null, forceDeepVisual = false, durationSeconds = 0, partOptions = null) => {
     // --- STEP 1: Determine Routing Path ---
     let transcriptResult = { transcript: null, language: null, isFallback: true };
     let hasTranscript = false;
     let transcriptText = null;
 
-    if (!forceDeepVisual && url) {
+    if (partOptions?.overrideTranscriptResult) {
+        transcriptResult = partOptions.overrideTranscriptResult;
+        hasTranscript = !transcriptResult.isFallback && !!transcriptResult.transcript;
+        if (hasTranscript) {
+            transcriptText = transcriptResult.transcript;
+        }
+    } else if (!forceDeepVisual && url) {
         transcriptResult = await fetchTranscript(url);
         hasTranscript = !transcriptResult.isFallback && !!transcriptResult.transcript;
 
@@ -1144,6 +1150,7 @@ const generateIntuition = async (title, description, url = null, targetLanguage 
         Video Title: '${title}'
         Video URL: '${url || 'Not provided'}'
         Video Description: '${description}'
+        ${partOptions?.partLabel ? `ACTIVE PART SCOPE: Focus strictly on the section "${partOptions.partLabel}". Do NOT cover unrelated parts of the full lecture.` : ''}
         ${transcriptSection}
         
         IMPORTANT: Your entire response MUST be formatted strictly as valid JSON matching this schema:
@@ -1477,7 +1484,7 @@ const benchmarkAllModels = async (title, description, url = null) => {
 /**
  * Answer student doubt / questions regarding the video lecture in real-time
  */
-const answerVideoDoubt = async ({ videoId, title, description, intuition, question, chatHistory = [], language = 'English' }) => {
+const answerVideoDoubt = async ({ videoId, title, description, intuition, question, chatHistory = [], language = 'English', partContext = null }) => {
     // 1. Cleanly parse the intuition content if it is JSON
     let parsedNotes = '';
     let subjectCategory = 'theory_humanities';
@@ -1529,6 +1536,8 @@ A student is watching this educational video lecture and asking a doubt or quest
 
 Video Lecture Title: "${title || 'Educational Lecture'}"
 Video Description: "${description || 'None'}"
+${partContext ? `Active Part Scope: "${partContext.title}" (${partContext.rangeLabel}). Prioritize answering based on what is taught in this specific part.` : ''}
+${partContext?.transcriptSlice ? `\n=== ACTIVE PART TRANSCRIPT EXCERPT ===\n${partContext.transcriptSlice.slice(0, 14000)}\n=== END EXCERPT ===\n` : ''}
 ${parsedNotes ? `\n=== LECTURE KNOWLEDGE BASE & DETAILED STUDY NOTES ===\n${parsedNotes}\n=== END OF NOTES ===\n` : ''}
 
 Student's Question: "${question}"
