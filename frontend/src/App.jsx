@@ -96,6 +96,7 @@ const AdminSupportList = lazyWithRetry(() => import('./components/Admin/pages/Ad
 const PrivacyPolicy = lazyWithRetry(() => import('./components/Common/PrivacyPolicy'));
 const DeleteAccount = lazyWithRetry(() => import('./components/Common/DeleteAccount'));
 const TermsOfService = lazyWithRetry(() => import('./components/Common/TermsOfService'));
+const AboutPage = lazyWithRetry(() => import('./components/Common/AboutPage'));
 const DownloadPage = lazyWithRetry(() => import('./components/Common/DownloadPage'));
 const ContactCardPage = lazyWithRetry(() => import('./components/Common/ContactCardPage'));
 const FounderContactPage = lazyWithRetry(() => import('./components/Common/FounderContactPage'));
@@ -189,6 +190,7 @@ const ColdStartGuard = () => {
                 path.startsWith('/verify') ||
                 path.startsWith('/privacy') ||
                 path.startsWith('/terms') ||
+                path.startsWith('/about') ||
                 path.startsWith('/delete-account') ||
                 path.startsWith('/support') ||
                 window.location.hash.includes('id_token=') ||
@@ -703,6 +705,7 @@ const App = () => {
                                 <Route path='/verify/:certId' element={<VerifyCertificate />} />
                                 <Route path='/privacy-policy' element={<PrivacyPolicy />} />
                                 <Route path='/terms' element={<TermsOfService />} />
+                                <Route path='/about' element={<AboutPage />} />
                                 <Route path='/support' element={<Support />} />
                                 <Route path='/contact' element={<ContactCardPage />} />
                                 <Route path='/contact-nitin' element={<FounderContactPage slug="nitin" />} />

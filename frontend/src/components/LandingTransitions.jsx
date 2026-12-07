@@ -91,9 +91,9 @@ export function ConnectedSection({
     restDelta: 0.001,
   });
 
-  const y = useTransform(smoothProgress, [0, 0.22, 0.78, 1], [enterY, 0, 0, exitY]);
-  const scale = useTransform(smoothProgress, [0, 0.22, 0.82, 1], [enterScale, 1, 1, exitScale]);
-  const opacity = useTransform(smoothProgress, [0, 0.16, 0.88, 1], [0.25, 1, 1, 0.45]);
+  const y = useTransform(smoothProgress, [0, 0.2, 0.82, 1], [enterY, 0, 0, exitY]);
+  const scale = useTransform(smoothProgress, [0, 0.2, 0.85, 1], [enterScale, 1, 1, exitScale]);
+  const opacity = useTransform(smoothProgress, [0, 0.14, 0.9, 1], [0.75, 1, 1, 0.75]);
 
   return (
     <section id={id} ref={ref} className={`relative ${className}`}>
