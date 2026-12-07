@@ -1,5 +1,8 @@
-import { Check, Play, Scissors, Clock, Sparkles, SlidersHorizontal, BarChart2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Play, Scissors, Clock, Sparkles, SlidersHorizontal, BarChart2, ArrowLeft, ChevronRight } from "lucide-react";
 import { formatPartTime, formatHumanDuration } from "./VideoPartsModal";
+
+const PARTS_PER_PAGE = 20;
 
 const VideoPartsPanel = ({
   parts = [],
@@ -15,6 +18,26 @@ const VideoPartsPanel = ({
   onQuickSplitPreset,
   onOpenOverview
 }) => {
+  const [currentPage, setCurrentPage] = useState(1);
+
+  const totalPages = Math.max(1, Math.ceil(parts.length / PARTS_PER_PAGE));
+
+  useEffect(() => {
+    if (!activePartId || parts.length === 0) return;
+    const idx = parts.findIndex((p) => p.id === activePartId);
+    if (idx !== -1) {
+      setCurrentPage(Math.floor(idx / PARTS_PER_PAGE) + 1);
+    }
+  }, [activePartId, parts.length]);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  const paginatedParts = parts.slice((currentPage - 1) * PARTS_PER_PAGE, currentPage * PARTS_PER_PAGE);
+
   const completedCount = parts.filter((p) => p.isCompleted).length;
   const remainingCount = Math.max(0, parts.length - completedCount);
 
@@ -168,7 +191,7 @@ const VideoPartsPanel = ({
 
       {/* Parts List */}
       <div className="space-y-2">
-        {parts.map((part) => {
+        {paginatedParts.map((part) => {
           const isActive = part.id === activePartId;
           const partDur = Math.max(1, (part.endSeconds || 0) - (part.startSeconds || 0));
           const progressPct = part.isCompleted
@@ -279,6 +302,30 @@ const VideoPartsPanel = ({
           );
         })}
       </div>
+
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-slate-800">
+          <button
+            type="button"
+            disabled={currentPage === 1}
+            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-black uppercase tracking-widest text-gray-500 dark:text-slate-400 disabled:opacity-30 disabled:cursor-not-allowed hover:text-orange-500 transition-colors cursor-pointer"
+          >
+            <ArrowLeft size={14} /> Previous
+          </button>
+          <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500">
+            Page {currentPage} of {totalPages}
+          </span>
+          <button
+            type="button"
+            disabled={currentPage === totalPages}
+            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-black uppercase tracking-widest text-gray-500 dark:text-slate-400 disabled:opacity-30 disabled:cursor-not-allowed hover:text-orange-500 transition-colors cursor-pointer"
+          >
+            Next <ChevronRight size={14} />
+          </button>
+        </div>
+      )}
     </div>
   );
 };

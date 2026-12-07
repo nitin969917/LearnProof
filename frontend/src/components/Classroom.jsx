@@ -48,10 +48,12 @@ import {
   Minimize2,
   Pause,
   Eye,
-  Scissors
+  Scissors,
+  BarChart2,
+  SlidersHorizontal
 } from "lucide-react";
 import ClassroomCodeEditor from "./Classroom/ClassroomCodeEditor";
-import VideoPartsModal, { formatPartTime } from "./Classroom/VideoPartsModal";
+import VideoPartsModal, { formatPartTime, formatHumanDuration } from "./Classroom/VideoPartsModal";
 import VideoPartsPanel from "./Classroom/VideoPartsPanel";
 import HandwrittenNotebookView from "./Dashboard/HandwrittenNotebookView";
 import { convertCodeSnippet } from "../api/compilerApi";
@@ -799,6 +801,11 @@ const Classroom = () => {
   const [detectedChapterCount, setDetectedChapterCount] = useState(0);
   const [partTransitionOverlay, setPartTransitionOverlay] = useState(null);
   const [contentScope, setContentScope] = useState('part'); // 'part' | 'full'
+  const [isDesktopViewport, setIsDesktopViewport] = useState(() => (
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  ));
+  const [partsPage, setPartsPage] = useState(1);
+  const activePartSidebarRef = useRef(null);
   const dismissedPartEndIdsRef = useRef(new Set());
   const lastPartProgressSentRef = useRef({ partId: null, ts: 0, pct: -1 });
   const videoPartsRef = useRef([]);
@@ -1443,14 +1450,41 @@ const Classroom = () => {
 
   // Safety fallback: if user is on any hidden tab, route to intuition (AI Notes)
   useEffect(() => {
-    const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1024;
-    if (isDesktop && activeTab === 'playlist') {
+    const mq = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1024px)')
+      : null;
+    if (!mq) return;
+    const handleChange = (e) => setIsDesktopViewport(e.matches);
+    setIsDesktopViewport(mq.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
+  useEffect(() => {
+    if (isDesktopViewport && activeTab === 'playlist') {
+      setActiveTab('intuition');
+    }
+    if (isDesktopViewport && videoParts.length > 0 && activeTab === 'parts') {
       setActiveTab('intuition');
     }
     if (['overview', 'code-editor', 'discussion'].includes(activeTab)) {
       setActiveTab('intuition');
     }
-  }, [activeTab]);
+  }, [activeTab, isDesktopViewport, videoParts.length]);
+
+  useEffect(() => {
+    if (!activePartId || videoParts.length === 0) return;
+    const idx = videoParts.findIndex((p) => p.id === activePartId);
+    if (idx !== -1) {
+      setPartsPage(Math.floor(idx / 20) + 1);
+      const t = setTimeout(() => {
+        try {
+          activePartSidebarRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        } catch (_) {}
+      }, 60);
+      return () => clearTimeout(t);
+    }
+  }, [activePartId, videoParts.length]);
 
   useEffect(() => {
     if (videoId && activeTab && !['overview', 'code-editor', 'discussion'].includes(activeTab)) {
@@ -2306,7 +2340,7 @@ const Classroom = () => {
 
   const classroomTabs = useMemo(() => [
     ...(playlist ? [{ id: 'playlist', label: 'Playlist', shortLabel: 'Videos', icon: PlayCircle, hideOnDesktop: true }] : []),
-    { id: 'parts', label: 'Parts', shortLabel: 'Parts', badge: videoParts.length > 0 ? videoParts.length : 0, icon: Scissors },
+    { id: 'parts', label: 'Parts', shortLabel: 'Parts', badge: videoParts.length > 0 ? videoParts.length : 0, icon: Scissors, hideOnDesktop: videoParts.length > 0 },
     // Hidden per user request to simplify the interface
     // { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: BookOpen },
     { id: 'intuition', label: 'AI Notes', shortLabel: 'AI Notes', icon: Sparkles },
@@ -2319,8 +2353,8 @@ const Classroom = () => {
   ], [playlist, videoParts.length]);
 
   const visibleClassroomTabs = useMemo(() => {
-    return classroomTabs.filter(t => !t.hideOnDesktop || (typeof window !== 'undefined' && window.innerWidth < 1024));
-  }, [classroomTabs]);
+    return classroomTabs.filter(t => !t.hideOnDesktop || !isDesktopViewport);
+  }, [classroomTabs, isDesktopViewport]);
 
   const handleTouchStart = (e) => {
     // Never switch tabs via swipe when on AI Notes, AI Chat, Code Editor, Flashcards, or touching any scrollable elements/tables/code/buttons
@@ -6848,6 +6882,213 @@ const Classroom = () => {
           })()}
         </div>
       )}
+
+      {/* Desktop Left Sidebar for Divided Video Parts */}
+      {videoParts.length > 0 && (() => {
+        const completedCount = videoParts.filter((p) => p.isCompleted).length;
+        let totalPartsSec = 0;
+        let watchedPartsSec = 0;
+        for (const p of videoParts) {
+          const span = Math.max(1, (p.endSeconds || 0) - (p.startSeconds || 0));
+          totalPartsSec += span;
+          const pct = p.isCompleted ? 100 : Math.max(0, Math.min(100, Number(p.watchProgress) || 0));
+          watchedPartsSec += span * (pct / 100);
+        }
+        const remainingPartsSec = Math.max(0, totalPartsSec - Math.round(watchedPartsSec));
+        const overallPartsPct = totalPartsSec > 0 ? Math.min(100, Math.round((watchedPartsSec / totalPartsSec) * 100)) : 0;
+        const totalPartsPages = Math.max(1, Math.ceil(videoParts.length / ITEMS_PER_PAGE));
+        const safePartsPage = Math.min(partsPage, totalPartsPages);
+        const paginatedParts = videoParts.slice((safePartsPage - 1) * ITEMS_PER_PAGE, safePartsPage * ITEMS_PER_PAGE);
+
+        return (
+          <div className="hidden lg:flex w-full lg:w-80 shrink-0 lg:order-first bg-white dark:bg-slate-900 border-t lg:border-t-0 lg:border-r border-gray-100 dark:border-slate-800 lg:h-screen lg:overflow-hidden flex-col">
+            {/* Sidebar Header */}
+            <div className="px-4 py-4 border-b border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-10">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <div className="flex items-center gap-2.5">
+                  <div className="p-1.5 bg-orange-500 text-white rounded-lg">
+                    <Scissors size={15} />
+                  </div>
+                  <span className="text-[10px] font-black uppercase tracking-widest text-orange-500">
+                    Video Parts
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/dashboard/video-progress/${videoId}`)}
+                    className="p-1.5 rounded-lg bg-gray-100 dark:bg-slate-800 hover:bg-orange-50 dark:hover:bg-slate-700 text-gray-600 dark:text-slate-300 hover:text-orange-600 transition cursor-pointer"
+                    title="Parts Progress Overview"
+                  >
+                    <BarChart2 size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowPartsModal(true)}
+                    className="px-2 py-1 rounded-lg bg-orange-50 dark:bg-orange-950/40 hover:bg-orange-100 text-orange-600 dark:text-orange-400 border border-orange-200/70 dark:border-orange-800/50 text-[10px] font-black uppercase tracking-wider flex items-center gap-1 transition cursor-pointer"
+                    title="Edit or split parts"
+                  >
+                    <SlidersHorizontal size={11} />
+                    <span>Edit</span>
+                  </button>
+                </div>
+              </div>
+
+              <h2 className="text-sm font-black text-gray-800 dark:text-white line-clamp-2 leading-snug">
+                {video.name}
+              </h2>
+              <div className="flex items-center justify-between text-[10px] text-gray-400 dark:text-slate-500 font-bold uppercase tracking-widest mt-1.5">
+                <span>{completedCount}/{videoParts.length} parts • {overallPartsPct}%</span>
+                <span>{remainingPartsSec > 0 ? `${formatHumanDuration(remainingPartsSec)} left` : 'All done'}</span>
+              </div>
+              <div className="mt-2 h-1.5 w-full bg-gray-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div
+                  style={{ width: `${overallPartsPct}%` }}
+                  className={`h-full rounded-full transition-all duration-300 ${overallPartsPct >= 100 ? 'bg-emerald-500' : 'bg-gradient-to-r from-orange-500 to-amber-400'}`}
+                />
+              </div>
+            </div>
+
+            {/* Paginated Parts List */}
+            <div className="flex-1 overflow-y-auto divide-y divide-gray-50 dark:divide-slate-800">
+              {paginatedParts.map((part) => {
+                const isActive = part.id === activePartId;
+                const partDur = Math.max(1, (part.endSeconds || 0) - (part.startSeconds || 0));
+                const progress = Math.min(
+                  100,
+                  Math.max(
+                    0,
+                    part.isCompleted
+                      ? 100
+                      : Math.round(
+                          isActive && playbackSeconds >= part.startSeconds && playbackSeconds <= part.endSeconds
+                            ? Math.max(part.watchProgress || 0, ((playbackSeconds - part.startSeconds) / partDur) * 100)
+                            : (part.watchProgress || 0)
+                        )
+                  )
+                );
+
+                return (
+                  <div
+                    key={part.id}
+                    ref={isActive ? activePartSidebarRef : null}
+                    onClick={() => handleSelectPart(part)}
+                    className={`group flex gap-3 p-3 cursor-pointer transition-all duration-200 ${
+                      isActive
+                        ? 'bg-orange-50 dark:bg-orange-900/10 border-l-2 border-orange-500'
+                        : 'hover:bg-gray-50 dark:hover:bg-slate-800/60'
+                    }`}
+                  >
+                    {/* Index / Status Tile */}
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-black text-xs transition-all ${
+                        part.isCompleted
+                          ? 'bg-emerald-500 text-white shadow-xs'
+                          : isActive
+                          ? 'bg-orange-500 text-white shadow-sm shadow-orange-500/30'
+                          : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 group-hover:bg-orange-100 group-hover:text-orange-600'
+                      }`}
+                    >
+                      {part.isCompleted ? (
+                        <Check size={15} strokeWidth={3} />
+                      ) : isActive ? (
+                        <Play size={14} className="fill-white ml-0.5" />
+                      ) : (
+                        part.partIndex
+                      )}
+                    </div>
+
+                    {/* Part Info */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-1.5 mb-1">
+                        <h3 className={`text-xs font-bold line-clamp-2 leading-snug ${isActive ? 'text-orange-600 dark:text-orange-400' : 'text-gray-700 dark:text-slate-300'}`}>
+                          {part.title}
+                        </h3>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleTogglePartCompleted(part);
+                          }}
+                          title={part.isCompleted ? "Mark incomplete" : "Mark completed"}
+                          className={`shrink-0 px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border transition cursor-pointer ${
+                            part.isCompleted
+                              ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/60'
+                              : 'bg-white dark:bg-slate-800 text-gray-400 dark:text-slate-400 border-gray-200 dark:border-slate-700 hover:border-emerald-300 hover:text-emerald-600'
+                          }`}
+                        >
+                          {part.isCompleted ? 'Done' : 'Mark'}
+                        </button>
+                      </div>
+
+                      <div className="h-1 w-full bg-gray-100 dark:bg-slate-700 rounded-full overflow-hidden mb-1">
+                        <div
+                          style={{ width: `${progress}%` }}
+                          className={`h-1 rounded-full ${part.isCompleted ? 'bg-emerald-500' : 'bg-orange-500'}`}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between text-[9px] font-bold text-gray-400 dark:text-slate-500 uppercase tracking-wider">
+                        <span className="font-mono">{formatPartTime(part.startSeconds)}–{formatPartTime(part.endSeconds)}</span>
+                        <span className="flex items-center gap-0.5 text-gray-500 dark:text-slate-400">
+                          <Clock size={9} />
+                          {formatHumanDuration(partDur)} • {progress}%
+                        </span>
+                      </div>
+
+                      {(part.hasNotes || part.quizAttempts > 0) && (
+                        <div className="flex flex-wrap items-center gap-1 mt-1">
+                          {part.hasNotes && (
+                            <span className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 text-[9px] font-bold border border-sky-200/70 dark:border-sky-900/50">
+                              Notes
+                            </span>
+                          )}
+                          {part.quizAttempts > 0 && (
+                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold border ${
+                              part.quizPassed
+                                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200/70 dark:border-emerald-900/50'
+                                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200/70 dark:border-amber-900/50'
+                            }`}>
+                              {part.quizPassed ? `Quiz ${part.bestQuizScore ?? 100}%` : `Quiz ${part.bestQuizScore ?? 0}%`}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Pagination Footer */}
+            {totalPartsPages > 1 && (
+              <div className="px-4 py-3 border-t border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between shrink-0">
+                <button
+                  type="button"
+                  disabled={safePartsPage === 1}
+                  onClick={() => setPartsPage((p) => Math.max(1, p - 1))}
+                  className="p-1.5 text-gray-400 dark:text-slate-500 hover:text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/40 rounded-lg transition-all disabled:opacity-20 disabled:cursor-not-allowed cursor-pointer"
+                  title="Previous Page"
+                >
+                  <ArrowLeft size={16} />
+                </button>
+                <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-500">
+                  Page {safePartsPage} of {totalPartsPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePartsPage === totalPartsPages}
+                  onClick={() => setPartsPage((p) => Math.min(totalPartsPages, p + 1))}
+                  className="p-1.5 text-gray-400 dark:text-slate-500 hover:text-orange-500 hover:bg-orange-50 dark:hover:bg-orange-900/40 rounded-lg transition-all disabled:opacity-20 disabled:cursor-not-allowed cursor-pointer"
+                  title="Next Page"
+                >
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* Preview Modal */}
       {previewFile && (

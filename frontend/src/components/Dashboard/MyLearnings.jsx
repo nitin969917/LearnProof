@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import axios from "axios";
 import { useAuth } from "../../context/AuthContext";
 import { toast } from "react-hot-toast";
@@ -26,28 +26,42 @@ const MyLearnings = () => {
     const [searchParams, setSearchParams] = useSearchParams();
 
     const urlTab = searchParams.get('tab');
-    const initialTab = (urlTab && ['playlists', 'videos', 'roadmap'].includes(urlTab))
-        ? urlTab
-        : (localStorage.getItem("libraryActiveTab") || "playlists");
-
-    const [activeTab, setActiveTab] = useState(initialTab);
-
-    useEffect(() => {
-        if (urlTab && ['playlists', 'videos', 'roadmap'].includes(urlTab) && urlTab !== activeTab) {
-            setActiveTab(urlTab);
-        }
-    }, [urlTab]);
-
-    useEffect(() => {
-        localStorage.setItem("libraryActiveTab", activeTab);
-    }, [activeTab]);
-
+    const userSelectedTabRef = useRef(Boolean(urlTab && ['playlists', 'videos', 'roadmap'].includes(urlTab)));
     const [searchQuery, setSearchQuery] = useState("");
     const [page, setPage] = useState(1);
     const debouncedSearch = useDebouncedValue(searchQuery);
 
     const cacheKey = `user:learnings:page:${page}:${debouncedSearch}`;
     const cachedData = token ? apiCache.get(cacheKey) : null;
+
+    const resolveDynamicLibraryTab = (pls, vids, preferredTab) => {
+        if (pls.length === 0 && vids.length > 0) return 'videos';
+        if (vids.length === 0 && pls.length > 0 && preferredTab === 'videos') return 'playlists';
+        return preferredTab || 'playlists';
+    };
+
+    const initialTab = (urlTab && ['playlists', 'videos', 'roadmap'].includes(urlTab))
+        ? urlTab
+        : resolveDynamicLibraryTab(
+            cachedData?.playlists || [],
+            cachedData?.videos?.results || [],
+            localStorage.getItem("libraryActiveTab") || "playlists"
+          );
+
+    const [activeTab, setActiveTab] = useState(initialTab);
+
+    useEffect(() => {
+        if (urlTab && ['playlists', 'videos', 'roadmap'].includes(urlTab)) {
+            userSelectedTabRef.current = true;
+            if (urlTab !== activeTab) {
+                setActiveTab(urlTab);
+            }
+        }
+    }, [urlTab]);
+
+    useEffect(() => {
+        localStorage.setItem("libraryActiveTab", activeTab);
+    }, [activeTab]);
 
     const [videos, setVideos] = useState(cachedData?.videos?.results || []);
     const [playlists, setPlaylists] = useState(cachedData?.playlists || []);
@@ -100,6 +114,9 @@ const MyLearnings = () => {
                             videos: vids.length > 0,
                             playlists: pls.length > 0
                         });
+                        if (!urlTab && !userSelectedTabRef.current) {
+                            setActiveTab(prev => resolveDynamicLibraryTab(pls, vids, prev));
+                        }
                     }
                 },
                 onError: (err) => {
@@ -273,6 +290,7 @@ const MyLearnings = () => {
             navigate('/dashboard/quiz');
             return;
         }
+        userSelectedTabRef.current = true;
         setActiveTab(tabId);
         setSearchQuery("");
         localStorage.setItem("libraryActiveTab", tabId);
