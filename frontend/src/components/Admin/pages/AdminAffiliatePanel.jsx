@@ -160,6 +160,13 @@ export default function AdminAffiliatePanel({ refreshSignal = 0 }) {
 
     const handleSaveConfig = async (e) => {
         e.preventDefault();
+        const ok = await confirm({
+            title: 'Update Global Affiliate Rates?',
+            message: `Save live settings (${configForm.buyerDiscountPercent}% buyer discount, ${configForm.commissionPercent}% commission, ₹${configForm.minWithdrawalInr} min withdrawal)?`,
+            confirmText: 'Save Settings',
+            type: 'warning',
+        });
+        if (!ok) return;
         setSavingConfig(true);
         try {
             const res = await axios.post(`${API_BASE}/config`, configForm, authHeaders);
@@ -252,7 +259,7 @@ export default function AdminAffiliatePanel({ refreshSignal = 0 }) {
                     ? `Restore ₹${c.commissionInr} to ${c.affiliateCode}?`
                     : `Cancel ₹${c.commissionInr} commission for ${c.affiliateCode}?`,
             confirmText: c.status === 'CANCELLED' ? 'Restore' : 'Cancel Commission',
-            variant: c.status === 'CANCELLED' ? 'primary' : 'danger',
+            type: c.status === 'CANCELLED' ? 'info' : 'danger',
         });
         if (!ok) return;
         try {

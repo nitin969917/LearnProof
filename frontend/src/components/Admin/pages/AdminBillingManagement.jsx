@@ -310,6 +310,13 @@ export default function AdminBillingManagement() {
     };
 
     const handleDeletePendingGrant = async (pg) => {
+        const ok = await confirm({
+            title: 'Remove Pending Batch Email?',
+            message: `Remove queued ${COURSE_LABELS[pg.planKey] || pg.planKey} access for ${pg.email}? They will no longer receive access automatically on sign-up.`,
+            confirmText: 'Remove Email',
+            type: 'danger',
+        });
+        if (!ok) return;
         try {
             await axios.delete(`${API_BASE}/pending-grants/${pg.id}`, authHeaders);
             toast.success(`Removed ${pg.email}`);
@@ -319,9 +326,19 @@ export default function AdminBillingManagement() {
         }
     };
 
-    const handleExtendEntitlement = async (entitlementId, days = 30) => {
+    const handleExtendEntitlement = async (ent, days = 30) => {
+        const entId = typeof ent === 'object' ? ent.id : ent;
+        const studentLabel = typeof ent === 'object' ? (ent.user?.name || ent.user?.email || 'this student') : 'this student';
+        const courseLabel = typeof ent === 'object' ? (STREAM_LABELS[ent.scopeCode] || ent.scopeCode) : 'course';
+        const ok = await confirm({
+            title: `Extend Access by +${days} Days?`,
+            message: `Add +${days} extra days to ${courseLabel} for ${studentLabel}?`,
+            confirmText: `Add +${days} Days`,
+            type: 'info',
+        });
+        if (!ok) return;
         try {
-            await axios.post(`${API_BASE}/entitlements/${entitlementId}/extend`, { days }, authHeaders);
+            await axios.post(`${API_BASE}/entitlements/${entId}/extend`, { days }, authHeaders);
             toast.success(`Added +${days} days`);
             loadPaidUsers();
         } catch (err) {
@@ -334,7 +351,7 @@ export default function AdminBillingManagement() {
             title: 'Remove Course Access?',
             message: `Remove ${STREAM_LABELS[ent.scopeCode] || ent.scopeCode} access for ${ent.user?.name || ent.user?.email}?`,
             confirmText: 'Remove Access',
-            variant: 'danger',
+            type: 'danger',
         });
         if (!ok) return;
         try {
@@ -388,6 +405,15 @@ export default function AdminBillingManagement() {
     };
 
     const handleToggleCoupon = async (coupon) => {
+        const ok = await confirm({
+            title: coupon.isActive ? `Pause Coupon ${coupon.code}?` : `Activate Coupon ${coupon.code}?`,
+            message: coupon.isActive
+                ? `Students will no longer be able to apply ${coupon.code} at checkout while paused.`
+                : `Students will be able to redeem ${coupon.code} at checkout immediately.`,
+            confirmText: coupon.isActive ? 'Pause Coupon' : 'Activate Coupon',
+            type: coupon.isActive ? 'warning' : 'info',
+        });
+        if (!ok) return;
         try {
             await axios.patch(`${API_BASE}/coupons/${coupon.id}/toggle`, {}, authHeaders);
             toast.success(`${coupon.code} ${coupon.isActive ? 'paused' : 'activated'}`);
@@ -403,7 +429,7 @@ export default function AdminBillingManagement() {
             title: `Delete ${coupon.code}?`,
             message: 'Students will no longer be able to use this promo code.',
             confirmText: 'Delete',
-            variant: 'danger',
+            type: 'danger',
         });
         if (!ok) return;
         try {
@@ -676,7 +702,7 @@ export default function AdminBillingManagement() {
                                                         <div className="inline-flex items-center gap-1.5">
                                                             <button
                                                                 type="button"
-                                                                onClick={() => handleExtendEntitlement(ent.id, 30)}
+                                                                onClick={() => handleExtendEntitlement(ent, 30)}
                                                                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 text-xs font-bold cursor-pointer"
                                                             >
                                                                 <CalendarPlus size={13} /> +30 Days
