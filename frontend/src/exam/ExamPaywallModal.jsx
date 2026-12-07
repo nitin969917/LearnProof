@@ -95,11 +95,13 @@ export default function ExamPaywallModal({
     const syncingRef = useRef(false);
     const unlockedRef = useRef(false);
     const syncPendingRef = useRef(null);
+    const preserveCouponErrorRef = useRef(false);
 
     useEffect(() => {
         if (!isOpen) return;
         setSelectedPlanKey(defaultPlanKey);
         setDurationKey(defaultDurationKey || '1m');
+        preserveCouponErrorRef.current = false;
         setCouponError('');
         setPendingLinkOrder(null);
         setShowCouponBox(Boolean(appliedCoupon));
@@ -111,7 +113,11 @@ export default function ExamPaywallModal({
         if (!isOpen || !selectedPlanKey) return;
         let cancelled = false;
         setQuoteLoading(true);
-        setCouponError('');
+        if (preserveCouponErrorRef.current) {
+            preserveCouponErrorRef.current = false;
+        } else {
+            setCouponError('');
+        }
         examApi.billingQuote({
             planKey: selectedPlanKey,
             durationKey,
@@ -122,8 +128,12 @@ export default function ExamPaywallModal({
             })
             .catch((err) => {
                 if (!cancelled) {
-                    setCouponError(examError(err));
-                    if (appliedCoupon) setAppliedCoupon('');
+                    const msg = examError(err);
+                    setCouponError(msg);
+                    if (appliedCoupon) {
+                        preserveCouponErrorRef.current = true;
+                        setAppliedCoupon('');
+                    }
                 }
             })
             .finally(() => {
@@ -464,7 +474,10 @@ export default function ExamPaywallModal({
                                         <input
                                             type="text"
                                             value={couponInput}
-                                            onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                                            onChange={(e) => {
+                                                setCouponInput(e.target.value.toUpperCase());
+                                                if (couponError) setCouponError('');
+                                            }}
                                             placeholder="Enter coupon or friend code"
                                             className="w-full pl-8 pr-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-xs font-bold uppercase text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/30"
                                         />
