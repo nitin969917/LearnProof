@@ -35,7 +35,7 @@ const TopBar = ({ onMenuClick }) => {
 
     const checkLearnSubActive = (tab) => {
         const params = new URLSearchParams(location.search);
-        const currentTab = params.get('tab') || 'playlists';
+        const currentTab = params.get('tab') || (typeof window !== 'undefined' ? localStorage.getItem('libraryActiveTab') : null) || 'playlists';
 
         if (tab.id === 'quiz') {
             return location.pathname.startsWith('/dashboard/quiz');

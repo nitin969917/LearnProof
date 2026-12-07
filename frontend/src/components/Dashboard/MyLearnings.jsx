@@ -26,7 +26,9 @@ const MyLearnings = () => {
     const [searchParams, setSearchParams] = useSearchParams();
 
     const urlTab = searchParams.get('tab');
-    const userSelectedTabRef = useRef(Boolean(urlTab && ['playlists', 'videos', 'roadmap'].includes(urlTab)));
+    const isValidTab = (t) => ['playlists', 'videos', 'roadmap'].includes(t);
+    const userSelectedTabRef = useRef(isValidTab(urlTab));
+    const isAutoSyncingTabRef = useRef(false);
     const [searchQuery, setSearchQuery] = useState("");
     const [page, setPage] = useState(1);
     const debouncedSearch = useDebouncedValue(searchQuery);
@@ -34,25 +36,47 @@ const MyLearnings = () => {
     const cacheKey = `user:learnings:page:${page}:${debouncedSearch}`;
     const cachedData = token ? apiCache.get(cacheKey) : null;
 
-    const resolveDynamicLibraryTab = (pls, vids, preferredTab) => {
+    const resolveDynamicLibraryTab = (pls, vids) => {
         if (pls.length === 0 && vids.length > 0) return 'videos';
-        if (vids.length === 0 && pls.length > 0 && preferredTab === 'videos') return 'playlists';
-        return preferredTab || 'playlists';
+        return 'playlists';
     };
 
-    const initialTab = (urlTab && ['playlists', 'videos', 'roadmap'].includes(urlTab))
+    const syncDynamicTab = (nextTab) => {
+        setActiveTab(nextTab);
+        localStorage.setItem("libraryActiveTab", nextTab);
+        isAutoSyncingTabRef.current = true;
+        setSearchParams(prev => {
+            const next = new URLSearchParams(prev);
+            next.set('tab', nextTab);
+            return next;
+        }, { replace: true });
+    };
+
+    const initialTab = isValidTab(urlTab)
         ? urlTab
-        : resolveDynamicLibraryTab(
-            cachedData?.playlists || [],
-            cachedData?.videos?.results || [],
-            localStorage.getItem("libraryActiveTab") || "playlists"
-          );
+        : (cachedData
+            ? resolveDynamicLibraryTab(cachedData?.playlists || [], cachedData?.videos?.results || [])
+            : "playlists");
 
     const [activeTab, setActiveTab] = useState(initialTab);
 
     useEffect(() => {
-        if (urlTab && ['playlists', 'videos', 'roadmap'].includes(urlTab)) {
-            userSelectedTabRef.current = true;
+        if (!urlTab) {
+            userSelectedTabRef.current = false;
+            if (cachedData && !debouncedSearch) {
+                const resolved = resolveDynamicLibraryTab(cachedData?.playlists || [], cachedData?.videos?.results || []);
+                if (resolved !== activeTab || searchParams.get('tab') !== resolved) {
+                    syncDynamicTab(resolved);
+                }
+            }
+            return;
+        }
+        if (isValidTab(urlTab)) {
+            if (isAutoSyncingTabRef.current) {
+                isAutoSyncingTabRef.current = false;
+            } else {
+                userSelectedTabRef.current = true;
+            }
             if (urlTab !== activeTab) {
                 setActiveTab(urlTab);
             }
@@ -114,8 +138,11 @@ const MyLearnings = () => {
                             videos: vids.length > 0,
                             playlists: pls.length > 0
                         });
-                        if (!urlTab && !userSelectedTabRef.current) {
-                            setActiveTab(prev => resolveDynamicLibraryTab(pls, vids, prev));
+                        if (!userSelectedTabRef.current) {
+                            const resolved = resolveDynamicLibraryTab(pls, vids);
+                            if (resolved !== activeTab || searchParams.get('tab') !== resolved) {
+                                syncDynamicTab(resolved);
+                            }
                         }
                     }
                 },

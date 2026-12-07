@@ -621,7 +621,7 @@ const DashboardLayout = () => {
             ];
 
             const params = new URLSearchParams(location.search);
-            const currentTab = params.get('tab') || 'playlists';
+            const currentTab = params.get('tab') || (typeof window !== 'undefined' ? localStorage.getItem('libraryActiveTab') : null) || 'playlists';
 
             let currentIndex = 0;
             if (location.pathname.startsWith('/dashboard/quiz')) {
