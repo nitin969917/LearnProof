@@ -36,6 +36,7 @@ model UserProfile {
 
   playlists    Playlist[]
   videos       Video[]
+  videoParts   VideoPart[]
   quizzes      Quiz[]
   certificates Certificate[]
   certificateRequests CertificateRequest[]
@@ -132,12 +133,35 @@ model Video {
   quizzes      Quiz[]
   certificates Certificate[]
   certificateRequests CertificateRequest[]
+  parts        VideoPart[]
 
   @@unique([userId, vid])
   @@index([playlistId])
   @@index([userId, playlistId, imported_at])
   @@index([userId, is_completed, watch_progress])
   @@index([userId, is_completed, updated_at])
+}
+
+model VideoPart {
+  id                  Int         @id @default(autoincrement())
+  user                UserProfile @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId              Int
+  video               Video       @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  videoId             Int
+  partIndex           Int
+  title               String
+  startSeconds        Int
+  endSeconds          Int
+  watchProgress       Float       @default(0.0)
+  lastPositionSeconds Int         @default(0)
+  isCompleted         Boolean     @default(false)
+  source              String      @default("custom")
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @default(now()) @updatedAt
+
+  @@index([userId, videoId, partIndex])
+  @@index([videoId, partIndex])
+  @@map("video_parts")
 }
 
 model Quiz {

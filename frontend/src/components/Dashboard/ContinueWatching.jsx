@@ -91,7 +91,7 @@ const ContinueWatching = ({ videos: propVideos, loading: propLoading }) => {
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: index * 0.05 }}
                             className="flex-shrink-0 w-[210px] sm:w-[290px] bg-white dark:bg-gray-800 rounded-2xl shadow-sm hover:shadow-md transition-all cursor-pointer snap-start flex flex-col overflow-hidden group/item"
-                            onClick={() => navigate(`/classroom/${video.vid}`)}
+                            onClick={() => navigate(`/classroom/${video.vid}`, video.partsSummary?.activePartId ? { state: { partId: video.partsSummary.activePartId } } : undefined)}
                         >
                             <div className="w-full aspect-video relative flex items-center justify-center overflow-hidden bg-gray-100 dark:bg-gray-700 shrink-0 shadow-sm">
                                 <img 
@@ -99,6 +99,11 @@ const ContinueWatching = ({ videos: propVideos, loading: propLoading }) => {
                                     alt={video.name} 
                                     className="w-full h-full object-cover animate-none"
                                 />
+                                {video.partsSummary ? (
+                                    <div className="absolute bottom-1 left-1 bg-orange-600/90 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md">
+                                        Part {video.partsSummary.activePartIndex}/{video.partsSummary.totalParts}
+                                    </div>
+                                ) : null}
                                 <div className="absolute bottom-1 right-1 bg-black/75 text-white text-[8px] font-black px-1.5 py-0.5 rounded-md">
                                     Continue
                                 </div>
@@ -108,9 +113,13 @@ const ContinueWatching = ({ videos: propVideos, loading: propLoading }) => {
                                     {video.name}
                                 </h3>
                                 <div className="mt-2.5">
-                                    <div className="flex items-center justify-between text-[10px] text-gray-400 dark:text-slate-400 font-bold mb-0.5">
-                                        <span>Progress</span>
-                                        <span>{Math.round(video.watch_progress || 0)}%</span>
+                                    <div className="flex items-center justify-between text-[10px] text-gray-400 dark:text-slate-400 font-bold mb-0.5 gap-1">
+                                        <span className="truncate">
+                                            {video.partsSummary
+                                                ? `${video.partsSummary.completedParts}/${video.partsSummary.totalParts} Parts`
+                                                : 'Progress'}
+                                        </span>
+                                        <span className="shrink-0">{Math.round(video.watch_progress || 0)}%</span>
                                     </div>
                                     <div className="w-full bg-gray-105 dark:bg-gray-700 h-1 rounded-full overflow-hidden">
                                         <div

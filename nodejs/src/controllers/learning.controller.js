@@ -1,6 +1,7 @@
 const prisma = require('../lib/prisma');
 const youtube = require('../lib/youtube');
 const cacheService = require('../services/cache.service');
+const videoPartsService = require('../services/videoParts.service');
 
 /**
  * Learning Management Controller
@@ -175,7 +176,7 @@ const getMyLearnings = async (req, res) => {
             playlistWhere.name = queryCondition;
         }
 
-        const [videos, totalVideos, playlists] = await Promise.all([
+        const [rawVideos, totalVideos, playlists] = await Promise.all([
             prisma.video.findMany({
                 where: videoWhere,
                 skip,
@@ -187,7 +188,11 @@ const getMyLearnings = async (req, res) => {
                     url: true,
                     watch_progress: true,
                     is_completed: true,
-                    imported_at: true
+                    duration_seconds: true,
+                    imported_at: true,
+                    parts: {
+                        orderBy: { partIndex: 'asc' }
+                    }
                 },
                 orderBy: { imported_at: 'desc' }
             }),
@@ -213,6 +218,11 @@ const getMyLearnings = async (req, res) => {
                 orderBy: { id: 'desc' }
             })
         ]);
+
+        const videos = rawVideos.map(({ parts, ...v }) => ({
+            ...v,
+            partsSummary: videoPartsService.formatPartsSummary(parts)
+        }));
 
         // Format paginated response mimic DRF
         const paginatedVideos = {
@@ -310,6 +320,9 @@ const getPlaylistDetail = async (req, res) => {
                 videos: { 
                     orderBy: { position: 'asc' },
                     include: {
+                        parts: {
+                            orderBy: { partIndex: 'asc' }
+                        },
                         quizzes: {
                             where: { userId: user.id, passed: true },
                             select: { id: true },
@@ -322,9 +335,10 @@ const getPlaylistDetail = async (req, res) => {
 
         if (!playlist) return res.status(404).json({ error: 'Playlist not found' });
 
-        const formattedVideos = playlist.videos.map(v => ({
+        const formattedVideos = playlist.videos.map(({ parts, quizzes, ...v }) => ({
             ...v,
-            passed_quiz: v.quizzes.length > 0
+            passed_quiz: quizzes.length > 0,
+            partsSummary: videoPartsService.formatPartsSummary(parts)
         }));
 
         const result = {

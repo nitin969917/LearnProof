@@ -585,7 +585,7 @@ const PlaylistProgress = () => {
                                         transition={{ duration: 0.2, delay: Math.min(index * 0.015, 0.15), ease: "easeOut" }}
                                         whileHover={{ x: 2 }}
                                         whileTap={{ scale: 0.99 }}
-                                        onClick={() => navigate(`/classroom/${video.vid}`)}
+                                        onClick={() => navigate(`/classroom/${video.vid}`, video.partsSummary?.activePartId ? { state: { partId: video.partsSummary.activePartId } } : undefined)}
                                         className={`group flex items-center justify-between gap-2 sm:gap-4 p-1.5 sm:p-3 rounded-xl sm:rounded-2xl border transition-[border-color,background-color] duration-150 transform-gpu cursor-pointer select-none ${
                                             isCompleted
                                                 ? 'bg-[#F4FAF6] dark:bg-emerald-950/20 border-emerald-100 dark:border-emerald-900/30 hover:border-emerald-300'
@@ -630,7 +630,9 @@ const PlaylistProgress = () => {
 
                                                 {/* Video Duration / Timestamp on Bottom Right */}
                                                 <div className="absolute bottom-1 right-1 px-1.5 py-0.5 bg-black/85 backdrop-blur-xs text-white text-[8px] sm:text-[9px] font-black rounded sm:rounded-md leading-none z-10 shadow-xs">
-                                                    {formatVideoDuration(video.duration_seconds) || `#${absoluteIndex + 1}`}
+                                                    {video.partsSummary
+                                                        ? `${video.partsSummary.completedParts}/${video.partsSummary.totalParts} pts`
+                                                        : (formatVideoDuration(video.duration_seconds) || `#${absoluteIndex + 1}`)}
                                                 </div>
 
                                                 {/* YouTube Timeline Progress Bar on Thumbnail */}

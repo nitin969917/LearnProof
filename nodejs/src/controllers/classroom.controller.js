@@ -4,6 +4,7 @@ const youtube = require('../lib/youtube');
 const cacheService = require('../services/cache.service');
 const goalService = require('../services/goal.service');
 const pushNotifier = require('../utils/pushNotifier');
+const videoPartsService = require('../services/videoParts.service');
 
 /**
  * Classroom Controller
@@ -26,7 +27,10 @@ const getClassroomVideo = async (req, res) => {
 
         let video = await prisma.video.findUnique({
             where: { userId_vid: { userId: user.id, vid: videoId } },
-            include: { playlist: true }
+            include: {
+                playlist: true,
+                parts: { orderBy: { partIndex: 'asc' } }
+            }
         });
 
         // Allow direct playback of searched or shared YouTube videos not yet added to library
@@ -77,7 +81,10 @@ const getClassroomVideo = async (req, res) => {
                         duration_seconds: resolvedDurationSeconds,
                         imported_at: new Date(),
                     },
-                    include: { playlist: true },
+                    include: {
+                        playlist: true,
+                        parts: { orderBy: { partIndex: 'asc' } }
+                    },
                 });
                 await cacheService.delByPattern(`user:learnings:${user.id}:*`).catch(() => {});
                 await cacheService.del(`user:quiz-list:${user.id}`).catch(() => {});
@@ -103,9 +110,22 @@ const getClassroomVideo = async (req, res) => {
             data: { userId: user.id, activity_type: `Watched: ${video.name}` }
         });
 
+        const parts = Array.isArray(video.parts) ? video.parts : [];
+        const detectedChapters = videoPartsService.parseDescriptionChapters(
+            video.description || '',
+            video.duration_seconds || 0
+        );
+
         const result = {
-            video: video,
-            playlist: playlistData
+            video: {
+                ...video,
+                partsSummary: videoPartsService.formatPartsSummary(parts)
+            },
+            playlist: playlistData,
+            parts,
+            partsSummary: videoPartsService.formatPartsSummary(parts),
+            hasDescriptionChapters: detectedChapters.length >= 2,
+            detectedChapterCount: detectedChapters.length
         };
 
         await cacheService.set(cacheKey, result, 3600);
@@ -132,6 +152,11 @@ const markVideoCompleted = async (req, res) => {
         await prisma.video.update({
             where: { id: video.id },
             data: { is_completed: true, watch_progress: 100 }
+        });
+
+        await prisma.videoPart.updateMany({
+            where: { userId: user.id, videoId: video.id },
+            data: { isCompleted: true, watchProgress: 100 }
         });
 
         const newXp = user.xp + 10;
@@ -187,6 +212,11 @@ const unmarkVideoCompleted = async (req, res) => {
             await prisma.video.update({
                 where: { id: video.id },
                 data: { is_completed: false, watch_progress: 0 }
+            });
+
+            await prisma.videoPart.updateMany({
+                where: { userId: user.id, videoId: video.id },
+                data: { isCompleted: false, watchProgress: 0 }
             });
 
             let newXp = user.xp;
@@ -260,14 +290,25 @@ const getContinueWatching = async (req, res) => {
         const cached = await cacheService.get(cacheKey);
         if (cached) return res.status(200).json({ videos: cached });
 
-        const videos = await prisma.video.findMany({
+        const rawVideos = await prisma.video.findMany({
             where: {
                 userId: user.id,
                 is_completed: false,
-                watch_progress: {
-                    gt: 0,
-                    lt: 90
-                }
+                OR: [
+                    {
+                        watch_progress: {
+                            gt: 0,
+                            lt: 90
+                        }
+                    },
+                    {
+                        parts: { some: { isCompleted: false } },
+                        watch_progress: {
+                            gt: 0,
+                            lt: 100
+                        }
+                    }
+                ]
             },
             select: {
                 id: true,
@@ -276,11 +317,20 @@ const getContinueWatching = async (req, res) => {
                 url: true,
                 watch_progress: true,
                 is_completed: true,
-                imported_at: true
+                duration_seconds: true,
+                imported_at: true,
+                parts: {
+                    orderBy: { partIndex: 'asc' }
+                }
             },
-            orderBy: { imported_at: 'desc' },
-            take: 3
+            orderBy: { updated_at: 'desc' },
+            take: 6
         });
+
+        const videos = rawVideos.slice(0, 6).map(({ parts, ...rest }) => ({
+            ...rest,
+            partsSummary: videoPartsService.formatPartsSummary(parts)
+        }));
         
         await cacheService.set(cacheKey, videos, 600); // Cache for 10 mins
 

@@ -471,7 +471,7 @@ const MyLearnings = () => {
 
                                             <div 
                                                 className="cursor-pointer flex flex-col h-full"
-                                                onClick={() => navigate(`/classroom/${video.vid}`)}
+                                                onClick={() => navigate(`/classroom/${video.vid}`, video.partsSummary?.activePartId ? { state: { partId: video.partsSummary.activePartId } } : undefined)}
                                             >
                                                 <div className="aspect-video bg-gray-105 dark:bg-gray-700/50 relative flex items-center justify-center overflow-hidden border-b border-gray-100 dark:border-gray-700/50 transition-transform duration-500 group-hover/card:scale-[1.05]">
                                                     <img
@@ -492,9 +492,20 @@ const MyLearnings = () => {
                                                 </div>
 
                                                 <div className="p-4 pt-3 flex flex-col flex-1">
-                                                    <div className="flex items-center gap-1.5 mb-2">
-                                                        <div className="w-1.5 h-1.5 rounded-full bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.5)]"></div>
-                                                        <span className="text-[9px] font-black text-orange-600 dark:text-orange-400 uppercase tracking-widest">Video Lesson</span>
+                                                    <div className="flex items-center justify-between gap-1.5 mb-2">
+                                                        <div className="flex items-center gap-1.5 min-w-0">
+                                                            <div className="w-1.5 h-1.5 rounded-full bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.5)] shrink-0"></div>
+                                                            <span className="text-[9px] font-black text-orange-600 dark:text-orange-400 uppercase tracking-widest truncate">Video Lesson</span>
+                                                        </div>
+                                                        {video.partsSummary ? (
+                                                            <span className="px-1.5 py-0.5 rounded-md bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 text-[9px] font-black shrink-0 border border-orange-200/70 dark:border-orange-900/50">
+                                                                {video.partsSummary.completedParts}/{video.partsSummary.totalParts} Parts
+                                                            </span>
+                                                        ) : video.duration_seconds >= 3600 ? (
+                                                            <span className="px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[9px] font-bold shrink-0">
+                                                                {Math.floor(video.duration_seconds / 3600)}h+ One-Shot
+                                                            </span>
+                                                        ) : null}
                                                     </div>
                                                     
                                                     <h3 className="font-bold text-gray-900 dark:text-white group-hover/card:text-orange-500 dark:group-hover/card:text-orange-400 text-sm mb-1.5 line-clamp-2 transition-colors duration-300 leading-snug flex-1">

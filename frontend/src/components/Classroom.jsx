@@ -47,9 +47,12 @@ import {
   Maximize2,
   Minimize2,
   Pause,
-  Eye
+  Eye,
+  Scissors
 } from "lucide-react";
 import ClassroomCodeEditor from "./Classroom/ClassroomCodeEditor";
+import VideoPartsModal, { formatPartTime } from "./Classroom/VideoPartsModal";
+import VideoPartsPanel from "./Classroom/VideoPartsPanel";
 import HandwrittenNotebookView from "./Dashboard/HandwrittenNotebookView";
 import { convertCodeSnippet } from "../api/compilerApi";
 import { useModal } from "../context/ModalContext";
@@ -787,6 +790,31 @@ const Classroom = () => {
   const statusBarHiddenRef = useRef(false);
   const [handheldPlayer] = useState(() => isHandheldVideoDevice());
   const [playbackSeconds, setPlaybackSeconds] = useState(0);
+
+  // One-shot / Long Video Parts state
+  const [videoParts, setVideoParts] = useState([]);
+  const [activePartId, setActivePartId] = useState(null);
+  const [showPartsModal, setShowPartsModal] = useState(false);
+  const [hasDescriptionChapters, setHasDescriptionChapters] = useState(false);
+  const [detectedChapterCount, setDetectedChapterCount] = useState(0);
+  const [partTransitionOverlay, setPartTransitionOverlay] = useState(null);
+  const dismissedPartEndIdsRef = useRef(new Set());
+  const lastPartProgressSentRef = useRef({ partId: null, ts: 0, pct: -1 });
+  const videoPartsRef = useRef([]);
+  const activePartIdRef = useRef(null);
+
+  const activePart = useMemo(
+    () => videoParts.find((p) => p.id === activePartId) || null,
+    [videoParts, activePartId]
+  );
+
+  useEffect(() => {
+    videoPartsRef.current = videoParts;
+  }, [videoParts]);
+
+  useEffect(() => {
+    activePartIdRef.current = activePartId;
+  }, [activePartId]);
 
   const youtubeOpts = useMemo(() => {
     const origin = typeof window !== 'undefined' ? window.location.origin : 'https://learnproofai.com';
@@ -1840,14 +1868,150 @@ const Classroom = () => {
   };
 
   const handleMobileSeek = (event) => {
-    const next = Number(event.target.value);
-    if (Number.isNaN(next)) return;
+    const sliderVal = Number(event.target.value);
+    if (Number.isNaN(sliderVal)) return;
+    const partOffset = activePart ? (activePart.startSeconds || 0) : 0;
+    const next = partOffset + sliderVal;
     setPlaybackSeconds(next);
     const p = playerRef.current;
     if (p && typeof p.seekTo === 'function') {
       try { p.seekTo(next, true); } catch (_) {}
     }
     showControlsTemporarily();
+  };
+
+  const applyPartsPayload = (payload) => {
+    const nextParts = Array.isArray(payload?.parts) ? payload.parts : [];
+    setVideoParts(nextParts);
+    setPartTransitionOverlay(null);
+    if (typeof payload?.watch_progress === 'number') {
+      setVideo((prev) => prev ? { ...prev, watch_progress: payload.watch_progress, is_completed: Boolean(payload.is_completed) } : prev);
+      setLiveProgress(payload.watch_progress);
+      setLastSavedProgress(payload.watch_progress);
+      if (video?.vid) {
+        updatePlaylistVideoState(video.vid, { watch_progress: payload.watch_progress, is_completed: Boolean(payload.is_completed) });
+      }
+    }
+    if (nextParts.length > 0) {
+      const curTime = Number(playbackSeconds) || 0;
+      const matching = nextParts.find((p) => curTime >= p.startSeconds && curTime < p.endSeconds)
+        || nextParts.find((p) => !p.isCompleted)
+        || nextParts[0];
+      setActivePartId(matching?.id || null);
+      setActiveTab('parts');
+    } else {
+      setActivePartId(null);
+    }
+  };
+
+  const handleSelectPart = (part) => {
+    if (!part) return;
+    setActivePartId(part.id);
+    setPartTransitionOverlay(null);
+    dismissedPartEndIdsRef.current.delete(part.id);
+
+    const resumeAt = (!part.isCompleted && part.lastPositionSeconds > part.startSeconds && part.lastPositionSeconds < part.endSeconds - 3)
+      ? part.lastPositionSeconds
+      : part.startSeconds;
+
+    setPlaybackSeconds(resumeAt);
+    lastPlayheadRef.current = resumeAt;
+    const p = playerRef.current;
+    if (p && typeof p.seekTo === 'function') {
+      try {
+        p.seekTo(resumeAt, true);
+        if (typeof p.playVideo === 'function') p.playVideo();
+      } catch (_) {}
+    }
+    try {
+      localStorage.setItem(`learnproof_seek_${videoId}`, String(resumeAt));
+    } catch (_) {}
+  };
+
+  const handleTogglePartCompleted = async (part) => {
+    if (!part || !token) return;
+    const targetCompleted = !part.isCompleted;
+    try {
+      const res = await axios.post(
+        `${import.meta.env.VITE_BACKEND_URL}/api/classroom/video-parts/progress`,
+        {
+          idToken: token,
+          partId: part.id,
+          isCompleted: targetCompleted
+        }
+      );
+      if (Array.isArray(res.data?.parts)) {
+        setVideoParts(res.data.parts);
+      }
+      if (typeof res.data?.watch_progress === 'number') {
+        setVideo((prev) => prev ? { ...prev, watch_progress: res.data.watch_progress, is_completed: Boolean(res.data.is_completed) } : prev);
+        setLiveProgress(res.data.watch_progress);
+        setLastSavedProgress(res.data.watch_progress);
+        if (video?.vid) {
+          updatePlaylistVideoState(video.vid, { watch_progress: res.data.watch_progress, is_completed: Boolean(res.data.is_completed) });
+        }
+      }
+    } catch (err) {
+      toast.error("Failed to update part status");
+    }
+  };
+
+  const handleQuickSplitPreset = async (mode, value) => {
+    if (!video?.vid || !token) return;
+    let resolvedDuration = Math.floor(Number(videoDuration) || Number(video.duration_seconds) || 0);
+    if (resolvedDuration <= 0 && playerRef.current?.getDuration) {
+      try { resolvedDuration = Math.floor(Number(await playerRef.current.getDuration()) || 0); } catch (_) {}
+    }
+    const toastId = toast.loading(mode === 'ai' ? 'AI is analyzing topics...' : 'Dividing video into parts...');
+    try {
+      const res = await axios.post(
+        `${import.meta.env.VITE_BACKEND_URL}/api/classroom/video-parts/generate`,
+        {
+          idToken: token,
+          videoId: video.vid,
+          mode,
+          value,
+          durationSeconds: resolvedDuration
+        }
+      );
+      applyPartsPayload(res.data);
+      toast.success(`Divided into ${res.data.parts?.length || 0} parts!`, { id: toastId });
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Could not split video", { id: toastId });
+    }
+  };
+
+  const handleQuickSplitHere = async () => {
+    if (!video?.vid || !token || videoParts.length === 0) return;
+    const splitAt = Math.floor(Number(playbackSeconds) || 0);
+    const idx = videoParts.findIndex((p) => splitAt > p.startSeconds + 5 && splitAt < p.endSeconds - 5);
+    if (idx === -1) {
+      toast("Move inside a part (at least 5s from its edges) to split here.", { icon: "✂️" });
+      return;
+    }
+    const target = videoParts[idx];
+    const updatedParts = [
+      ...videoParts.slice(0, idx).map((p) => ({ title: p.title, startSeconds: p.startSeconds, endSeconds: p.endSeconds, source: p.source })),
+      { title: target.title, startSeconds: target.startSeconds, endSeconds: splitAt, source: "custom" },
+      { title: `Part ${videoParts.length + 1}`, startSeconds: splitAt, endSeconds: target.endSeconds, source: "custom" },
+      ...videoParts.slice(idx + 1).map((p) => ({ title: p.title, startSeconds: p.startSeconds, endSeconds: p.endSeconds, source: p.source }))
+    ];
+    try {
+      const res = await axios.post(
+        `${import.meta.env.VITE_BACKEND_URL}/api/classroom/video-parts/save`,
+        {
+          idToken: token,
+          videoId: video.vid,
+          parts: updatedParts,
+          durationSeconds: Math.floor(Number(videoDuration) || Number(video.duration_seconds) || 0),
+          preserveProgress: true
+        }
+      );
+      applyPartsPayload(res.data);
+      toast.success(`Split added at ${formatPartTime(splitAt)}`);
+    } catch (err) {
+      toast.error(err.response?.data?.error || "Failed to add split");
+    }
   };
 
   const disableCaptions = (playerInstance) => {
@@ -2123,6 +2287,7 @@ const Classroom = () => {
 
   const classroomTabs = useMemo(() => [
     ...(playlist ? [{ id: 'playlist', label: 'Playlist', shortLabel: 'Videos', icon: PlayCircle, hideOnDesktop: true }] : []),
+    { id: 'parts', label: 'Parts', shortLabel: 'Parts', badge: videoParts.length > 0 ? videoParts.length : 0, icon: Scissors },
     // Hidden per user request to simplify the interface
     // { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: BookOpen },
     { id: 'intuition', label: 'AI Notes', shortLabel: 'AI Notes', icon: Sparkles },
@@ -2132,7 +2297,7 @@ const Classroom = () => {
     { id: 'flashcards', label: 'Flashcards', shortLabel: 'Cards', icon: Layers },
     { id: 'notes', label: 'Notes', shortLabel: 'Notes', icon: FileText },
     // { id: 'discussion', label: `Discussion (${(comments && comments.length) || 0})`, shortLabel: 'Discuss', badge: (comments && comments.length) || 0, icon: MessageSquare },
-  ], [playlist]);
+  ], [playlist, videoParts.length]);
 
   const visibleClassroomTabs = useMemo(() => {
     return classroomTabs.filter(t => !t.hideOnDesktop || (typeof window !== 'undefined' && window.innerWidth < 1024));
@@ -3052,10 +3217,27 @@ const Classroom = () => {
         setHasSeeked(false);
         setPlaylist(res.data.playlist);
 
+        const loadedParts = Array.isArray(res.data.parts) ? res.data.parts : [];
+        setVideoParts(loadedParts);
+        setHasDescriptionChapters(Boolean(res.data.hasDescriptionChapters));
+        setDetectedChapterCount(res.data.detectedChapterCount || 0);
+        if (loadedParts.length > 0) {
+          const requestedPartId = location.state?.partId ? Number(location.state.partId) : null;
+          const requestedPart = requestedPartId ? loadedParts.find(p => p.id === requestedPartId) : null;
+          const nextIncomplete = loadedParts.find(p => !p.isCompleted && (p.watchProgress > 0 || p.lastPositionSeconds > p.startSeconds))
+            || loadedParts.find(p => !p.isCompleted)
+            || loadedParts[0];
+          setActivePartId((requestedPart || nextIncomplete)?.id || null);
+        } else {
+          setActivePartId(null);
+        }
+
         if (res.data.playlist && window.innerWidth < 1024) {
           setActiveTab('playlist');
         } else if (!res.data.playlist && activeTab === 'playlist') {
-          setActiveTab('overview');
+          setActiveTab(loadedParts.length > 0 ? 'parts' : 'overview');
+        } else if (loadedParts.length > 0 && location.state?.partId) {
+          setActiveTab('parts');
         } else {
           const savedTab = localStorage.getItem(`learnproof_active_tab_${videoId}`);
           if (savedTab) {
@@ -3072,6 +3254,11 @@ const Classroom = () => {
     if (token && videoId) {
       setShowNextOverlay(false); // Reset next video overlay
       setHasCancelledOverlay(false); // Reset next video cancel state
+      setPartTransitionOverlay(null);
+      setVideoParts([]);
+      setActivePartId(null);
+      dismissedPartEndIdsRef.current = new Set();
+      lastPartProgressSentRef.current = { partId: null, ts: 0, pct: -1 };
       setIntuitionContent(""); // Clear previous intuition when video changes
       setQuizData(null);
       setQuizResult(null);
@@ -3369,8 +3556,12 @@ const Classroom = () => {
 
             const percentRaw = (currentTime / duration) * 100;
             const percentage = Math.round(percentRaw);
+            const currentParts = videoPartsRef.current;
+            const hasParts = Array.isArray(currentParts) && currentParts.length > 0;
 
-            setLiveProgress(percentage);
+            if (!hasParts) {
+              setLiveProgress(percentage);
+            }
             if (!scrubbingRef.current) {
               setPlaybackSeconds(currentTime);
             }
@@ -3440,28 +3631,99 @@ const Classroom = () => {
               }
             }
 
-            // Only save to backend every 2% changes or if it reached >95%
-            if (percentage > lastSavedProgress + 2 || (percentage > 95 && lastSavedProgress <= 95)) {
-              console.log("Saving progress to backend:", percentage);
-              setLastSavedProgress(percentage);
+            // Track & update Video Parts progress when this video is divided into parts
+            if (hasParts) {
+              const activeId = activePartIdRef.current;
+              let matchedPart = currentParts.find((p) => p.id === activeId);
+              const strictlyInsideActive = matchedPart && currentTime >= matchedPart.startSeconds - 1 && currentTime <= matchedPart.endSeconds + 1;
+              if (!strictlyInsideActive) {
+                const byTime = currentParts.find((p) => currentTime >= p.startSeconds && currentTime < p.endSeconds);
+                if (byTime) {
+                  matchedPart = byTime;
+                  if (byTime.id !== activeId) {
+                    setActivePartId(byTime.id);
+                  }
+                }
+              }
 
-              if (percentage >= 95 && !video.is_completed) {
-                // Auto-mark completed
-                const res = await axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/mark-completed/`, {
-                  idToken: token,
-                  videoId: video.vid,
-                });
-                setVideo(prev => ({ ...prev, watch_progress: 100, is_completed: true }));
-                updatePlaylistVideoState(video.vid, { watch_progress: 100, is_completed: true });
-              } else {
-                // Just update partial progress
-                await axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/update-progress/`, {
-                  idToken: token,
-                  videoId: video.vid,
-                  progress: percentage
-                });
-                setVideo(prev => ({ ...prev, watch_progress: percentage }));
-                updatePlaylistVideoState(video.vid, { watch_progress: percentage });
+              if (matchedPart) {
+                const span = Math.max(1, matchedPart.endSeconds - matchedPart.startSeconds);
+                const clampedInPart = Math.max(matchedPart.startSeconds, Math.min(matchedPart.endSeconds, currentTime));
+                const partPct = Math.min(100, Math.round(((clampedInPart - matchedPart.startSeconds) / span) * 100));
+                const nowMs = Date.now();
+                const lastSent = lastPartProgressSentRef.current;
+
+                // End-of-part milestone & smooth auto-advance prompt
+                if (movedForward && currentTime >= matchedPart.endSeconds - 1 && !dismissedPartEndIdsRef.current.has(matchedPart.id)) {
+                  dismissedPartEndIdsRef.current.add(matchedPart.id);
+                  const nextPartObj = currentParts.find((p) => p.partIndex === matchedPart.partIndex + 1) || null;
+                  if (!matchedPart.isCompleted) {
+                    lastPartProgressSentRef.current = { partId: matchedPart.id, ts: nowMs, pct: 100 };
+                    axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/classroom/video-parts/progress`, {
+                      idToken: token,
+                      partId: matchedPart.id,
+                      positionSeconds: matchedPart.endSeconds,
+                      progress: 100,
+                      isCompleted: true
+                    }).then((res) => {
+                      if (Array.isArray(res.data?.parts)) setVideoParts(res.data.parts);
+                      if (typeof res.data?.watch_progress === 'number') {
+                        setVideo((prev) => prev ? { ...prev, watch_progress: res.data.watch_progress, is_completed: Boolean(res.data.is_completed) } : prev);
+                        setLiveProgress(res.data.watch_progress);
+                        setLastSavedProgress(res.data.watch_progress);
+                        updatePlaylistVideoState(video.vid, { watch_progress: res.data.watch_progress, is_completed: Boolean(res.data.is_completed) });
+                      }
+                    }).catch(() => {});
+                  }
+                  if (nextPartObj) {
+                    try { if (typeof player.pauseVideo === 'function') player.pauseVideo(); } catch (_) {}
+                    setPartTransitionOverlay({ completedPart: matchedPart, nextPart: nextPartObj });
+                  }
+                } else if (
+                  !matchedPart.isCompleted &&
+                  ((lastSent.partId !== matchedPart.id) || (nowMs - lastSent.ts >= 6000) || (partPct >= lastSent.pct + 5))
+                ) {
+                  lastPartProgressSentRef.current = { partId: matchedPart.id, ts: nowMs, pct: partPct };
+                  axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/classroom/video-parts/progress`, {
+                    idToken: token,
+                    partId: matchedPart.id,
+                    positionSeconds: clampedInPart,
+                    progress: partPct
+                  }).then((res) => {
+                    if (Array.isArray(res.data?.parts)) setVideoParts(res.data.parts);
+                    if (typeof res.data?.watch_progress === 'number') {
+                      setVideo((prev) => prev ? { ...prev, watch_progress: res.data.watch_progress, is_completed: Boolean(res.data.is_completed) } : prev);
+                      setLiveProgress(res.data.watch_progress);
+                      setLastSavedProgress(res.data.watch_progress);
+                      updatePlaylistVideoState(video.vid, { watch_progress: res.data.watch_progress, is_completed: Boolean(res.data.is_completed) });
+                    }
+                  }).catch(() => {});
+                }
+              }
+            } else {
+              // Only save to backend every 2% changes or if it reached >95%
+              if (percentage > lastSavedProgress + 2 || (percentage > 95 && lastSavedProgress <= 95)) {
+                console.log("Saving progress to backend:", percentage);
+                setLastSavedProgress(percentage);
+
+                if (percentage >= 95 && !video.is_completed) {
+                  // Auto-mark completed
+                  const res = await axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/mark-completed/`, {
+                    idToken: token,
+                    videoId: video.vid,
+                  });
+                  setVideo(prev => ({ ...prev, watch_progress: 100, is_completed: true }));
+                  updatePlaylistVideoState(video.vid, { watch_progress: 100, is_completed: true });
+                } else {
+                  // Just update partial progress
+                  await axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/update-progress/`, {
+                    idToken: token,
+                    videoId: video.vid,
+                    progress: percentage
+                  });
+                  setVideo(prev => ({ ...prev, watch_progress: percentage }));
+                  updatePlaylistVideoState(video.vid, { watch_progress: percentage });
+                }
               }
             }
           }
@@ -3473,8 +3735,8 @@ const Classroom = () => {
 
     return () => {
       clearInterval(interval);
-      // Final save on unmount/video change if progress changed
-      if (latestProgressRef?.current > lastSavedProgress) {
+      // Final save on unmount/video change if progress changed (regular videos without parts)
+      if (videoPartsRef.current.length === 0 && latestProgressRef?.current > lastSavedProgress) {
         axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/update-progress/`, {
           idToken: token,
           videoId: video?.vid,
@@ -3509,8 +3771,20 @@ const Classroom = () => {
         setHasSeeked(true);
         const duration = await event.target.getDuration();
         const savedSeekSeconds = parseFloat(localStorage.getItem(`learnproof_seek_${videoId}`) || '0');
-        if (savedSeekSeconds > 3 && duration > 0 && savedSeekSeconds < duration - 5) {
+        const currentParts = videoPartsRef.current;
+        const curActivePart = currentParts.find((p) => p.id === activePartIdRef.current);
+
+        if (location.state?.partId && curActivePart) {
+          const partResume = (!curActivePart.isCompleted && curActivePart.lastPositionSeconds > curActivePart.startSeconds)
+            ? curActivePart.lastPositionSeconds
+            : curActivePart.startSeconds;
+          event.target.seekTo(partResume, true);
+          didSeek = true;
+        } else if (savedSeekSeconds > 3 && duration > 0 && savedSeekSeconds < duration - 5) {
           event.target.seekTo(savedSeekSeconds, true);
+          didSeek = true;
+        } else if (curActivePart && curActivePart.lastPositionSeconds > 3) {
+          event.target.seekTo(curActivePart.lastPositionSeconds, true);
           didSeek = true;
         } else if (video?.watch_progress > 0 && video?.watch_progress < 98 && duration > 0) {
           const seekSeconds = (video.watch_progress / 100) * duration;
@@ -4015,33 +4289,46 @@ const Classroom = () => {
                     >
                       -10
                     </button>
-                    <input
-                      type="range"
-                      min={0}
-                      max={Math.max(videoDuration || 0, playbackSeconds || 0, 1)}
-                      step={0.1}
-                      value={Math.min(playbackSeconds || 0, Math.max(videoDuration || 0, playbackSeconds || 0, 1))}
-                      onPointerDown={() => { scrubbingRef.current = true; }}
-                      onPointerUp={() => { scrubbingRef.current = false; }}
-                      onPointerCancel={() => { scrubbingRef.current = false; }}
-                      onTouchStart={() => { scrubbingRef.current = true; }}
-                      onTouchEnd={() => { scrubbingRef.current = false; }}
-                      onBlur={() => { scrubbingRef.current = false; }}
-                      onChange={handleMobileSeek}
-                      className="lp-seek flex-1 min-w-0"
-                      aria-label="Seek"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => nudgePlayback(10)}
-                      className="h-9 px-1.5 shrink-0 rounded-full text-[11px] font-bold text-white/90"
-                      aria-label="Forward 10 seconds"
-                    >
-                      +10
-                    </button>
-                    <span className="shrink-0 text-[11px] font-mono tabular-nums text-white/90">
-                      {formatPlaybackClock(playbackSeconds)}
-                    </span>
+                    {(() => {
+                      const partBase = activePart ? (activePart.startSeconds || 0) : 0;
+                      const partSpan = activePart
+                        ? Math.max(1, (activePart.endSeconds || 0) - partBase)
+                        : Math.max(videoDuration || 0, playbackSeconds || 0, 1);
+                      const relSeconds = Math.max(0, Math.min(partSpan, (playbackSeconds || 0) - partBase));
+                      return (
+                        <>
+                          <input
+                            type="range"
+                            min={0}
+                            max={partSpan}
+                            step={0.1}
+                            value={relSeconds}
+                            onPointerDown={() => { scrubbingRef.current = true; }}
+                            onPointerUp={() => { scrubbingRef.current = false; }}
+                            onPointerCancel={() => { scrubbingRef.current = false; }}
+                            onTouchStart={() => { scrubbingRef.current = true; }}
+                            onTouchEnd={() => { scrubbingRef.current = false; }}
+                            onBlur={() => { scrubbingRef.current = false; }}
+                            onChange={handleMobileSeek}
+                            className="lp-seek flex-1 min-w-0"
+                            aria-label="Seek"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => nudgePlayback(10)}
+                            className="h-9 px-1.5 shrink-0 rounded-full text-[11px] font-bold text-white/90"
+                            aria-label="Forward 10 seconds"
+                          >
+                            +10
+                          </button>
+                          <span className="shrink-0 text-[11px] font-mono tabular-nums text-white/90">
+                            {activePart
+                              ? `${formatPlaybackClock(relSeconds)} / ${formatPartTime(partSpan)}`
+                              : formatPlaybackClock(playbackSeconds)}
+                          </span>
+                        </>
+                      );
+                    })()}
                     <button
                       type="button"
                       onClick={handleFullscreenToggle}
@@ -4105,6 +4392,43 @@ const Classroom = () => {
                   <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" /></svg>
                   Watch on YouTube
                 </a>
+              </div>
+            )}
+
+            {/* Part Completed -> Next Part transition overlay */}
+            {partTransitionOverlay && (
+              <div className="absolute inset-0 z-30 flex flex-col items-center justify-center bg-black/55 backdrop-blur-xs text-white text-center p-3">
+                <div className="max-w-sm w-full bg-slate-900/90 border border-white/15 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-3">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black uppercase tracking-wider">
+                    <Check size={12} strokeWidth={3} />
+                    <span>Part Completed</span>
+                  </div>
+                  <p className="text-xs text-slate-300 font-medium line-clamp-1">
+                    Finished: {partTransitionOverlay.completedPart?.title}
+                  </p>
+                  <h4 className="text-sm font-extrabold text-white line-clamp-1">
+                    Up Next: {partTransitionOverlay.nextPart?.title}
+                  </h4>
+                  <div className="flex gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPartTransitionOverlay(null);
+                        playerRef.current?.playVideo?.();
+                      }}
+                      className="flex-1 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer"
+                    >
+                      Keep Watching
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPart(partTransitionOverlay.nextPart)}
+                      className="flex-1 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-xs font-extrabold text-white cursor-pointer"
+                    >
+                      Start Next Part →
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
 
@@ -4265,6 +4589,24 @@ const Classroom = () => {
                     {Math.round(liveProgress)}%
                   </span>
 
+                  <button
+                    type="button"
+                    onClick={() => setShowPartsModal(true)}
+                    className={`h-6 sm:h-7 px-2 sm:px-2.5 rounded-full text-[10px] sm:text-xs font-bold flex items-center gap-1 transition-all cursor-pointer border select-none ${
+                      videoParts.length > 0
+                        ? 'bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 border-orange-200 dark:border-orange-800/60 hover:bg-orange-100'
+                        : 'bg-gray-100 dark:bg-slate-800 text-gray-600 dark:text-slate-300 border-gray-200 dark:border-slate-700 hover:border-orange-300'
+                    }`}
+                    title="Split long one-shot video into manageable parts"
+                  >
+                    <Scissors size={11} />
+                    <span>
+                      {videoParts.length > 0
+                        ? `Part ${activePart?.partIndex || 1}/${videoParts.length}`
+                        : 'Split Parts'}
+                    </span>
+                  </button>
+
                   {/* Quizzes ON / OFF Toggle Button */}
                   {!PAUSE_DUOLINGO_FEATURE && (
                   <button
@@ -4354,6 +4696,22 @@ const Classroom = () => {
                     transition={{ duration: 0.18, ease: "easeOut" }}
                     className="w-full"
                   >
+                    {activeTab === 'parts' && (
+                      <VideoPartsPanel
+                        parts={videoParts}
+                        activePartId={activePartId}
+                        playbackSeconds={playbackSeconds}
+                        videoDuration={videoDuration || video?.duration_seconds || 0}
+                        hasDescriptionChapters={hasDescriptionChapters}
+                        detectedChapterCount={detectedChapterCount}
+                        onSelectPart={handleSelectPart}
+                        onTogglePartCompleted={handleTogglePartCompleted}
+                        onOpenSplitModal={() => setShowPartsModal(true)}
+                        onQuickSplitHere={handleQuickSplitHere}
+                        onQuickSplitPreset={handleQuickSplitPreset}
+                      />
+                    )}
+
                     {activeTab === 'playlist' && playlist && (() => {
                     const allVideos = playlist.videos || [];
                     const totalPages = Math.ceil(allVideos.length / ITEMS_PER_PAGE);
@@ -6793,6 +7151,19 @@ const Classroom = () => {
         </div>
       )}
 
+      <VideoPartsModal
+        isOpen={showPartsModal}
+        onClose={() => setShowPartsModal(false)}
+        videoId={video?.vid}
+        videoTitle={video?.name}
+        durationSeconds={videoDuration || video?.duration_seconds || 0}
+        playbackSeconds={playbackSeconds}
+        token={token}
+        existingParts={videoParts}
+        hasDescriptionChapters={hasDescriptionChapters}
+        detectedChapterCount={detectedChapterCount}
+        onPartsUpdated={applyPartsPayload}
+      />
     </div>
   );
 };

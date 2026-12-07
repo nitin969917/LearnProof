@@ -28,6 +28,7 @@ const livekitController = require('../controllers/livekit.controller');
 const metricsController = require('../controllers/metrics.controller');
 const goalController = require('../controllers/goal.controller');
 const checkpointController = require('../controllers/checkpoint.controller');
+const videoPartsController = require('../controllers/videoParts.controller');
 
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
@@ -117,6 +118,13 @@ router.post('/classroom/cache-rendered-pdf', authMiddleware, classroomController
 router.post('/cache-rendered-pdf', authMiddleware, classroomController.cacheRenderedPdf);
 router.get('/classroom/download-file/:downloadId/:fileName', classroomController.downloadNotesFile);
 router.get('/download-file/:downloadId/:fileName', classroomController.downloadNotesFile);
+
+// Video Parts / One-Shot Chapter Splitting
+router.post('/classroom/video-parts/', authMiddleware, videoPartsController.getVideoParts);
+router.post('/classroom/video-parts/generate', authMiddleware, videoPartsController.generateVideoParts);
+router.post('/classroom/video-parts/save', authMiddleware, videoPartsController.saveCustomVideoParts);
+router.post('/classroom/video-parts/progress', authMiddleware, videoPartsController.updatePartProgress);
+router.post('/classroom/video-parts/reset', authMiddleware, videoPartsController.deleteVideoParts);
 
 
 // Social
