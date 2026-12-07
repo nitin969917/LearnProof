@@ -459,8 +459,12 @@ export default function ExamHome() {
                                 {item.name}
                             </h3>
                             {billingStatus?.unlockedBoards?.includes(item.code) ? (
-                                <span className="inline-flex items-center gap-0.5 text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 shrink-0">
-                                    <CheckCircle2 size={10} /> Unlocked
+                                <span
+                                    title="Full access unlocked"
+                                    className="inline-flex items-center gap-1 text-[10px] font-semibold leading-none px-1.5 py-0.5 rounded-full bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400 shrink-0"
+                                >
+                                    <CheckCircle2 size={10} strokeWidth={2.4} />
+                                    <span>Unlocked</span>
                                 </span>
                             ) : null}
                         </div>
@@ -783,8 +787,9 @@ export default function ExamHome() {
                                 <span>Earn 20%</span>
                             </button>
                             {billingStatus?.unlockedBoards?.includes(board?.code) ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-black shrink-0">
-                                    <CheckCircle2 size={13} /> Pro Unlocked
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold shrink-0">
+                                    <CheckCircle2 size={12} strokeWidth={2.4} />
+                                    <span>Pro Unlocked</span>
                                 </span>
                             ) : (
                                 <button
