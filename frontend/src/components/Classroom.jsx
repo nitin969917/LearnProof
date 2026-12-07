@@ -804,14 +804,6 @@ const Classroom = () => {
   const videoPartsRef = useRef([]);
   const activePartIdRef = useRef(null);
 
-  const scopedQuizHistory = useMemo(() => {
-    const list = Array.isArray(quizHistory) ? quizHistory : [];
-    if (videoParts.length === 0) return list;
-    return scopedPartId
-      ? list.filter((h) => Number(h.partId) === Number(scopedPartId))
-      : list.filter((h) => !h.partId);
-  }, [quizHistory, videoParts.length, scopedPartId]);
-
   const activePart = useMemo(
     () => videoParts.find((p) => p.id === activePartId) || null,
     [videoParts, activePartId]
@@ -2188,6 +2180,13 @@ const Classroom = () => {
   // - Immediate Review: Added an immediate "Review Answers" button after submission so users can check correct answers without leaving the results screen.
   // - History List: Both the Dashboard and Classroom Video Quiz tab display a list of "Previous Attempts" (filtered for the specific video), which users can click to see a detailed, interactive test review.
   const [quizHistory, setQuizHistory] = useState([]);
+  const scopedQuizHistory = useMemo(() => {
+    const list = Array.isArray(quizHistory) ? quizHistory : [];
+    if (videoParts.length === 0) return list;
+    return scopedPartId
+      ? list.filter((h) => Number(h.partId) === Number(scopedPartId))
+      : list.filter((h) => !h.partId);
+  }, [quizHistory, videoParts.length, scopedPartId]);
   const [selectedHistoryQuiz, setSelectedHistoryQuiz] = useState(null);
   const [loadingHistoryDetails, setLoadingHistoryDetails] = useState(false);
 
