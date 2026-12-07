@@ -24,7 +24,7 @@ import {
   Mic, MicOff, Video, VideoOff,
   PhoneOff, Users, Globe, MessageSquare,
   Volume2, Send, UserX, UserPlus, UserMinus,
-  Check, X, Hand, LogOut, ChevronsDown, Settings, Languages, Sparkles, Camera,
+  Check, X, Hand, LogOut, ChevronsDown, Settings, Languages, Sparkles, Camera, SwitchCamera,
   Lock, Search, UserCheck, ScreenShare, Monitor, MonitorOff, PencilRuler, Presentation, PenTool,
   MoreHorizontal, ShieldCheck, Sliders, Shield, HeartHandshake,
   Trophy, Award, Clock, ArrowRight, ArrowDown
@@ -547,10 +547,11 @@ function CustomLanguageRoomContent({ roomName, handleLeaveRoom, user, dbRoom, us
   });
   const [videoDevices, setVideoDevices] = useState([]);
   const [selectedDevice, setSelectedDevice] = useState('');
+  const [facingMode, setFacingMode] = useState('user');
+  const [isSwitchingCamera, setIsSwitchingCamera] = useState(false);
   const [activeSettingsTab, setActiveSettingsTab] = useState('camera'); // 'camera' or 'filter'
 
-
-  // Fetch devices when settings modal is opened
+  // Keep video device list in sync for direct camera switching & settings modal
   useEffect(() => {
     const fetchDevices = async () => {
       try {
@@ -573,10 +574,10 @@ function CustomLanguageRoomContent({ roomName, handleLeaveRoom, user, dbRoom, us
       }
     };
 
-    if (showSettingsModal) {
+    if (showSettingsModal || isVideoRoom) {
       fetchDevices();
     }
-  }, [showSettingsModal, room]);
+  }, [showSettingsModal, isVideoRoom, isCamEnabled, room]);
 
   const handleDeviceChange = async (deviceId) => {
     if (!room) return;
@@ -592,6 +593,62 @@ function CustomLanguageRoomContent({ roomName, handleLeaveRoom, user, dbRoom, us
       toast.error('Failed to switch camera. Make sure the device is not in use.');
     }
   };
+
+  // Direct camera flip/switch (front <-> back on mobile, or cycle cameras on desktop)
+  const handleFlipCamera = useCallback(async () => {
+    if (!room || !localParticipant || !isVideoRoom || !canPublish || isSwitchingCamera) return;
+    setIsSwitchingCamera(true);
+    try {
+      if (!localParticipant.isCameraEnabled) {
+        await localParticipant.setCameraEnabled(true);
+        setIsCamEnabled(true);
+        localStorage.setItem(`livekit_cam_${roomName}`, 'enabled');
+      }
+
+      const devices = navigator.mediaDevices?.enumerateDevices
+        ? (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput')
+        : [];
+      if (devices.length > 0) setVideoDevices(devices);
+
+      const camPub = localParticipant.getTrackPublication(Track.Source.Camera);
+      const videoTrack = camPub?.track;
+      const nextFacing = facingMode === 'user' ? 'environment' : 'user';
+      const hasFrontBack = devices.some(d => /front|user|facetime/i.test(d.label))
+        && devices.some(d => /back|rear|environment/i.test(d.label));
+      const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || navigator.maxTouchPoints > 1;
+
+      let switched = false;
+      if (videoTrack?.restartTrack && (isMobile || hasFrontBack || devices.length <= 1)) {
+        try {
+          await videoTrack.restartTrack({ facingMode: nextFacing });
+          setFacingMode(nextFacing);
+          const activeId = room.getActiveDevice?.('videoinput');
+          if (activeId) setSelectedDevice(activeId);
+          switched = true;
+        } catch (restartErr) {
+          if (devices.length <= 1) throw restartErr;
+        }
+      }
+
+      if (!switched) {
+        if (devices.length > 1 && room.switchActiveDevice) {
+          const activeId = room.getActiveDevice?.('videoinput') || selectedDevice || devices[0].deviceId;
+          const currentIdx = devices.findIndex(d => d.deviceId === activeId);
+          const nextDevice = devices[(currentIdx + 1) % devices.length];
+          await room.switchActiveDevice('videoinput', nextDevice.deviceId);
+          setSelectedDevice(nextDevice.deviceId);
+          setFacingMode(nextFacing);
+        } else {
+          toast('Only one camera detected on this device.', { icon: '📷' });
+        }
+      }
+    } catch (err) {
+      console.error('Failed to switch camera:', err);
+      toast.error('Failed to switch camera. Make sure camera access is allowed.');
+    } finally {
+      setIsSwitchingCamera(false);
+    }
+  }, [room, localParticipant, isVideoRoom, canPublish, isSwitchingCamera, facingMode, selectedDevice, roomName]);
 
   const handleSelectFilter = (filterName) => {
     setBeautyFilter(filterName);
@@ -3048,7 +3105,19 @@ function CustomLanguageRoomContent({ roomName, handleLeaveRoom, user, dbRoom, us
             </div>
           ) : isVideoRoom ? (
             // Video room: show camera when active, fallback to same card as audio room
-            <div className="w-full h-full p-2 bg-orange-50 dark:bg-gray-950 overflow-hidden">
+            <div className="relative w-full h-full p-2 bg-orange-50 dark:bg-gray-950 overflow-hidden">
+              {canPublish && isCamEnabled && (
+                <button
+                  type="button"
+                  onClick={handleFlipCamera}
+                  disabled={isSwitchingCamera}
+                  title="Switch Camera"
+                  className="absolute top-4 right-4 z-20 flex items-center gap-1.5 px-3 py-2 rounded-full bg-black/50 hover:bg-black/70 text-white backdrop-blur-md border border-white/15 shadow-lg active:scale-95 transition-all cursor-pointer disabled:opacity-60"
+                >
+                  <SwitchCamera size={16} className={isSwitchingCamera ? 'animate-spin' : ''} />
+                  <span className="text-[11px] font-bold tracking-tight">Switch</span>
+                </button>
+              )}
               <div className={`grid ${getGridClassName(stageSpeakers.length)} w-full h-full gap-2`}>
                 {stageSpeakers.map((p, i) => {
                   // Check if this participant has their camera on
@@ -3132,7 +3201,7 @@ function CustomLanguageRoomContent({ roomName, handleLeaveRoom, user, dbRoom, us
       </div>
 
       {/* ── Global Bottom Controls Bar ── */}
-      <div className="bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-white/5 py-3 px-3 sm:px-6 flex items-center justify-around z-30 shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.02)] gap-1 sm:gap-2 pb-[max(0.75rem,calc(var(--sab,0px)+0.75rem))]">
+      <div className="bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-white/5 py-3 px-2 sm:px-6 flex items-center justify-around z-30 shrink-0 shadow-[0_-4px_20px_rgba(0,0,0,0.02)] gap-1 sm:gap-2 pb-[max(0.75rem,calc(var(--sab,0px)+0.75rem))]">
 
         {/* On-Stage Controls: Shown only when user is on Stage (Host or Approved Speaker) */}
         {(canPublish || isHost) ? (
@@ -3140,15 +3209,15 @@ function CustomLanguageRoomContent({ roomName, handleLeaveRoom, user, dbRoom, us
             {/* 1. Mute / Unmute Button */}
             <div
               onClick={toggleMic}
-              className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 select-none min-w-[54px] sm:min-w-[64px]"
+              className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 select-none min-w-[46px] sm:min-w-[64px]"
             >
-              <div className={`w-12 sm:w-14 h-11 rounded-2xl flex items-center justify-center transition-all ${isMicEnabled
+              <div className={`w-10 sm:w-14 h-10 sm:h-11 rounded-2xl flex items-center justify-center transition-all ${isMicEnabled
                   ? 'bg-orange-500 text-white shadow-md shadow-orange-500/20'
                   : 'bg-red-50 dark:bg-red-950/30 text-red-500 border border-red-200/50 dark:border-red-900/30'
                 }`}>
-                {isMicEnabled ? <Mic size={20} /> : <MicOff size={20} />}
+                {isMicEnabled ? <Mic size={19} /> : <MicOff size={19} />}
               </div>
-              <span className="text-[11px] font-black tracking-tight text-gray-700 dark:text-gray-300">
+              <span className="text-[10px] sm:text-[11px] font-black tracking-tight text-gray-700 dark:text-gray-300 whitespace-nowrap">
                 {isMicEnabled ? 'Mute' : 'Unmute'}
               </span>
             </div>
@@ -3157,16 +3226,34 @@ function CustomLanguageRoomContent({ roomName, handleLeaveRoom, user, dbRoom, us
             {isVideoRoom && (
               <div
                 onClick={toggleCam}
-                className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 select-none min-w-[54px] sm:min-w-[64px]"
+                className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 select-none min-w-[46px] sm:min-w-[64px]"
               >
-                <div className={`w-12 sm:w-14 h-11 rounded-2xl flex items-center justify-center transition-all ${isCamEnabled
+                <div className={`w-10 sm:w-14 h-10 sm:h-11 rounded-2xl flex items-center justify-center transition-all ${isCamEnabled
                     ? 'bg-blue-600 text-white shadow-md shadow-blue-600/20'
                     : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200/50 dark:border-white/5'
                   }`}>
-                  {isCamEnabled ? <Video size={20} /> : <VideoOff size={20} />}
+                  {isCamEnabled ? <Video size={19} /> : <VideoOff size={19} />}
                 </div>
-                <span className="text-[11px] font-black tracking-tight text-gray-700 dark:text-gray-300">
+                <span className="text-[10px] sm:text-[11px] font-black tracking-tight text-gray-700 dark:text-gray-300 whitespace-nowrap">
                   {isCamEnabled ? 'Stop Video' : 'Start Video'}
+                </span>
+              </div>
+            )}
+
+            {/* 2b. Direct Switch Camera Button (if video room & speaker can publish) */}
+            {isVideoRoom && canPublish && (
+              <div
+                onClick={handleFlipCamera}
+                className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 select-none min-w-[44px] sm:min-w-[64px]"
+              >
+                <div className={`w-10 sm:w-14 h-10 sm:h-11 rounded-2xl flex items-center justify-center transition-all ${isCamEnabled
+                    ? 'bg-sky-50 dark:bg-sky-950/30 text-sky-600 dark:text-sky-400 border border-sky-200/60 dark:border-sky-900/40'
+                    : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 border border-gray-200/50 dark:border-white/5'
+                  }`}>
+                  <SwitchCamera size={19} className={isSwitchingCamera ? 'animate-spin' : ''} />
+                </div>
+                <span className="text-[10px] sm:text-[11px] font-black tracking-tight text-gray-700 dark:text-gray-300 whitespace-nowrap">
+                  Switch
                 </span>
               </div>
             )}
@@ -3174,15 +3261,15 @@ function CustomLanguageRoomContent({ roomName, handleLeaveRoom, user, dbRoom, us
             {/* 3. Stage Action: Invite Friends (Host) or Leave Stage (Speaker) */}
             <div
               onClick={isHost ? handleOpenInviteFriendsModal : handleLeaveStage}
-              className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 select-none min-w-[54px] sm:min-w-[64px]"
+              className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 select-none min-w-[44px] sm:min-w-[64px]"
             >
-              <div className={`w-12 sm:w-14 h-11 rounded-2xl flex items-center justify-center transition-all ${isHost
+              <div className={`w-10 sm:w-14 h-10 sm:h-11 rounded-2xl flex items-center justify-center transition-all ${isHost
                   ? 'bg-purple-100 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400'
                   : 'bg-red-50 dark:bg-red-950/30 text-red-500 border border-red-200/50 dark:border-red-900/30'
                 }`}>
-                {isHost ? <UserPlus size={20} /> : <ChevronsDown size={20} />}
+                {isHost ? <UserPlus size={19} /> : <ChevronsDown size={19} />}
               </div>
-              <span className="text-[11px] font-black tracking-tight text-gray-700 dark:text-gray-300">
+              <span className="text-[10px] sm:text-[11px] font-black tracking-tight text-gray-700 dark:text-gray-300 whitespace-nowrap">
                 {isHost ? 'Invite' : 'Leave Stage'}
               </span>
             </div>
@@ -3219,20 +3306,20 @@ function CustomLanguageRoomContent({ roomName, handleLeaveRoom, user, dbRoom, us
               return next;
             });
           }}
-          className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 select-none min-w-[54px] sm:min-w-[64px] relative"
+          className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 select-none min-w-[44px] sm:min-w-[64px] relative"
         >
-          <div className={`w-12 sm:w-14 h-11 rounded-2xl flex items-center justify-center transition-all relative ${showChatPanel
+          <div className={`w-10 sm:w-14 h-10 sm:h-11 rounded-2xl flex items-center justify-center transition-all relative ${showChatPanel
               ? 'bg-orange-500 text-white shadow-md shadow-orange-500/20'
               : 'bg-orange-50 dark:bg-orange-950/30 text-orange-500 border border-orange-200/40 dark:border-orange-900/30'
             }`}>
-            <MessageSquare size={20} />
+            <MessageSquare size={19} />
             {!showChatPanel && unreadChatCount > 0 && (
               <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-black rounded-full flex items-center justify-center ring-2 ring-white dark:ring-gray-900 animate-pulse shadow-sm">
                 {unreadChatCount > 99 ? '99+' : unreadChatCount}
               </span>
             )}
           </div>
-          <span className="text-[11px] font-black tracking-tight text-gray-700 dark:text-gray-300">
+          <span className="text-[10px] sm:text-[11px] font-black tracking-tight text-gray-700 dark:text-gray-300 whitespace-nowrap">
             Chat
           </span>
         </div>
@@ -3249,20 +3336,20 @@ function CustomLanguageRoomContent({ roomName, handleLeaveRoom, user, dbRoom, us
               return next;
             });
           }}
-          className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 select-none min-w-[54px] sm:min-w-[64px] relative"
+          className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 select-none min-w-[44px] sm:min-w-[64px] relative"
         >
-          <div className={`w-12 sm:w-14 h-11 rounded-2xl flex items-center justify-center transition-all relative ${showParticipants
+          <div className={`w-10 sm:w-14 h-10 sm:h-11 rounded-2xl flex items-center justify-center transition-all relative ${showParticipants
               ? 'bg-green-600 text-white shadow-md shadow-green-600/20'
               : 'bg-green-50 dark:bg-green-950/30 text-green-600 dark:text-green-400 border border-green-200/40 dark:border-green-900/30'
             }`}>
-            <Users size={20} />
+            <Users size={19} />
             {uniqueParticipants.length > 0 && (
               <span className="absolute -top-1 -right-1 px-1.5 py-0.2 min-w-[18px] text-center bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-[9px] font-black rounded-full shadow-sm">
                 {uniqueParticipants.length}
               </span>
             )}
           </div>
-          <span className="text-[11px] font-black tracking-tight text-gray-700 dark:text-gray-300">
+          <span className="text-[10px] sm:text-[11px] font-black tracking-tight text-gray-700 dark:text-gray-300 whitespace-nowrap">
             People
           </span>
         </div>
@@ -3270,18 +3357,18 @@ function CustomLanguageRoomContent({ roomName, handleLeaveRoom, user, dbRoom, us
         {/* More Options / Settings Button */}
         <div
           onClick={() => setShowSettingsModal(true)}
-          className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 select-none min-w-[54px] sm:min-w-[64px] relative"
+          className="flex flex-col items-center gap-1 cursor-pointer active:scale-95 select-none min-w-[44px] sm:min-w-[64px] relative"
         >
-          <div className={`w-12 sm:w-14 h-11 rounded-2xl flex items-center justify-center transition-all relative ${showSettingsModal || isWhiteboardOpen || isScreenSharing
+          <div className={`w-10 sm:w-14 h-10 sm:h-11 rounded-2xl flex items-center justify-center transition-all relative ${showSettingsModal || isWhiteboardOpen || isScreenSharing
               ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 shadow-md'
               : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 border border-gray-200/50 dark:border-white/5'
             }`}>
-            <MoreHorizontal size={20} />
+            <MoreHorizontal size={19} />
             {(isWhiteboardOpen || isScreenSharing || (isHost && speakRequests.length > 0)) && (
               <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-orange-500 rounded-full ring-2 ring-white dark:ring-gray-900 animate-pulse" />
             )}
           </div>
-          <span className="text-[11px] font-black tracking-tight text-gray-700 dark:text-gray-300">
+          <span className="text-[10px] sm:text-[11px] font-black tracking-tight text-gray-700 dark:text-gray-300 whitespace-nowrap">
             More
           </span>
         </div>

@@ -1894,13 +1894,13 @@ export default function ChatsTab({ currentUserId, selectedContact, onClearSelect
           selectedChat 
             ? 'flex fixed inset-0 z-[70] md:static md:z-auto w-full h-[100dvh] md:h-full' 
             : 'hidden md:flex'
-        } flex-1 flex-row h-full min-h-0 bg-[#FAF7F2]/40 dark:bg-gray-900 relative`}
+        } flex-1 flex-row h-full min-h-0 min-w-0 max-w-full overflow-hidden bg-[#FAF7F2]/40 dark:bg-gray-900 relative`}
       >
         {selectedChat ? (
           <>
-            <div className="flex-1 flex flex-col h-full min-h-0 relative">
+            <div className="flex-1 flex flex-col h-full min-h-0 min-w-0 w-full max-w-full overflow-hidden relative">
               {/* Active Conversation Header */}
-              <div className="p-3 sm:p-4 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 flex items-center justify-between flex-shrink-0 z-10 shadow-xs pt-[calc(0.75rem+var(--sat,0px))] md:pt-3">
+              <div className="p-3 sm:p-4 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 flex items-center justify-between gap-2 flex-shrink-0 z-10 shadow-xs pt-[calc(0.75rem+var(--sat,0px))] md:pt-3 min-w-0 max-w-full">
                 <div 
                   onClick={() => {
                     if (selectedChat.type === 'group') {
@@ -1911,7 +1911,7 @@ export default function ChatsTab({ currentUserId, selectedContact, onClearSelect
                       }
                     }
                   }}
-                  className="flex items-center gap-2.5 sm:gap-3.5 min-w-0 cursor-pointer hover:opacity-90 active:scale-[0.99] transition-all"
+                  className="flex-1 flex items-center gap-2.5 sm:gap-3.5 min-w-0 cursor-pointer hover:opacity-90 active:scale-[0.99] transition-all"
                 >
                   {/* Mobile Back Arrow Button */}
                   <button
@@ -1945,36 +1945,36 @@ export default function ChatsTab({ currentUserId, selectedContact, onClearSelect
                   </div>
 
                   {/* Name & Status */}
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <h3 className="font-bold text-gray-900 dark:text-white text-sm sm:text-base truncate">
+                  <div className="flex-1 min-w-0 overflow-hidden">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <h3 className="font-bold text-gray-900 dark:text-white text-sm sm:text-base truncate min-w-0">
                         {selectedChat.name || (selectedChat.type === 'direct' ? 'Friend' : 'Group')}
                       </h3>
                       {selectedChat.type === 'group' && (
                         selectedChat.isPrivate ? (
-                          <span className="flex items-center gap-0.5 text-[9px] text-red-500 bg-red-50 dark:bg-red-950/20 px-1.5 py-0.5 rounded-md font-bold uppercase">
+                          <span className="flex items-center gap-0.5 text-[9px] text-red-500 bg-red-50 dark:bg-red-950/20 px-1.5 py-0.5 rounded-md font-bold uppercase shrink-0">
                             <Lock size={8} /> Private
                           </span>
                         ) : (
-                          <span className="flex items-center gap-0.5 text-[9px] text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20 px-1.5 py-0.5 rounded-md font-bold uppercase">
+                          <span className="flex items-center gap-0.5 text-[9px] text-emerald-600 bg-emerald-50 dark:bg-emerald-950/20 px-1.5 py-0.5 rounded-md font-bold uppercase shrink-0">
                             <Unlock size={8} /> Public
                           </span>
                         )
                       )}
                     </div>
-                    <div className="flex items-center gap-1.5 text-xs mt-0.5 truncate">
+                    <div className="flex items-center gap-1.5 text-xs mt-0.5 min-w-0">
                       {selectedChat.type === 'direct' ? (
                         typingUsers[selectedChat.id] ? (
-                          <span className="text-emerald-500 font-semibold animate-pulse">typing...</span>
+                          <span className="text-emerald-500 font-semibold animate-pulse truncate">typing...</span>
                         ) : onlineUserIds.some(id => id.toString() === selectedChat.id?.toString()) ? (
-                          <span className="flex items-center gap-1 text-emerald-500 font-medium">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Online
+                          <span className="flex items-center gap-1 text-emerald-500 font-medium truncate">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span> Online
                           </span>
                         ) : (
-                          <span className="text-gray-400 font-medium">Offline</span>
+                          <span className="text-gray-400 font-medium truncate">Offline</span>
                         )
                       ) : (
-                        <span className="text-gray-400 font-medium truncate">
+                        <span className="text-gray-400 font-medium truncate block min-w-0 flex-1">
                           {selectedChat.memberCount ? `${selectedChat.memberCount} members` : ''}
                           {selectedChat.description ? (selectedChat.memberCount ? ` • ${selectedChat.description}` : selectedChat.description) : (!selectedChat.memberCount ? 'Tap for group info' : '')}
                         </span>
@@ -1984,7 +1984,7 @@ export default function ChatsTab({ currentUserId, selectedContact, onClearSelect
                 </div>
 
                 {/* Header Right Actions */}
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1 shrink-0">
                   {selectedChat.type === 'group' && (
                     <>
                       {selectedChat.entryKey && (
@@ -2279,14 +2279,14 @@ export default function ChatsTab({ currentUserId, selectedContact, onClearSelect
                 )}
 
                 {!loadingChatHistory && messages.length === 0 && (
-                  <div className="h-full flex flex-col items-center justify-center text-center p-8 bg-transparent">
-                    <div className="w-14 h-14 bg-white dark:bg-gray-800 border border-orange-100 dark:border-gray-700 rounded-2xl flex items-center justify-center text-[#FF5722] mb-3 shadow-sm">
+                  <div className="h-full flex flex-col items-center justify-center text-center px-6 py-8 bg-transparent w-full max-w-full overflow-hidden">
+                    <div className="w-14 h-14 bg-white dark:bg-gray-800 border border-orange-100 dark:border-gray-700 rounded-2xl flex items-center justify-center text-[#FF5722] mb-3 shadow-sm shrink-0">
                       <MessageCircle size={24} />
                     </div>
-                    <h4 className="font-bold text-gray-800 dark:text-gray-200 text-sm mb-1">
+                    <h4 className="font-bold text-gray-800 dark:text-gray-200 text-sm mb-1 max-w-xs w-full break-words">
                       Start your conversation with {selectedChat.name || 'this contact'}
                     </h4>
-                    <p className="text-xs text-gray-400 dark:text-gray-500 max-w-xs leading-relaxed font-medium">
+                    <p className="text-xs text-gray-400 dark:text-gray-500 max-w-xs w-full break-words leading-relaxed font-medium">
                       Say hello to start discussing topics, study materials, and shared notes!
                     </p>
                   </div>
@@ -2354,9 +2354,9 @@ export default function ChatsTab({ currentUserId, selectedContact, onClearSelect
                   {/* Input Form */}
                   <form 
                     onSubmit={handleSendMessage} 
-                    className="flex items-center gap-2.5"
+                    className="flex items-center gap-2.5 min-w-0 max-w-full"
                   >
-                    <div className="flex-1 flex items-center bg-gray-50/80 dark:bg-gray-800/80 border border-gray-200/80 dark:border-gray-700/80 rounded-full px-4 py-1.5 focus-within:ring-2 focus-within:ring-orange-500/20 focus-within:border-orange-300 transition-all shadow-xs">
+                    <div className="flex-1 min-w-0 flex items-center bg-gray-50/80 dark:bg-gray-800/80 border border-gray-200/80 dark:border-gray-700/80 rounded-full px-4 py-1.5 focus-within:ring-2 focus-within:ring-orange-500/20 focus-within:border-orange-300 transition-all shadow-xs">
                       <input
                         ref={inputRef}
                         type="text"
