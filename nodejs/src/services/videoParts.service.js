@@ -393,6 +393,7 @@ const formatPartsSummary = (parts) => {
     if (!Array.isArray(parts) || parts.length === 0) return null;
     const totalParts = parts.length;
     const completedParts = parts.filter((p) => p.isCompleted).length;
+    const remainingParts = Math.max(0, totalParts - completedParts);
 
     let totalSpan = 0;
     let watchedSpan = 0;
@@ -403,6 +404,8 @@ const formatPartsSummary = (parts) => {
         watchedSpan += span * (pct / 100);
     }
 
+    const watchedSeconds = Math.min(totalSpan, Math.round(watchedSpan));
+    const remainingSeconds = Math.max(0, totalSpan - watchedSeconds);
     const overallProgress = totalSpan > 0
         ? Math.min(100, Math.round((watchedSpan / totalSpan) * 1000) / 10)
         : 0;
@@ -415,6 +418,10 @@ const formatPartsSummary = (parts) => {
     return {
         totalParts,
         completedParts,
+        remainingParts,
+        totalSeconds: totalSpan,
+        watchedSeconds,
+        remainingSeconds,
         overallProgress,
         activePartId: activePart?.id || null,
         activePartIndex: activePart?.partIndex || 1,

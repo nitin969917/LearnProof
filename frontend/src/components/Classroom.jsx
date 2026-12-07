@@ -4709,6 +4709,7 @@ const Classroom = () => {
                         onOpenSplitModal={() => setShowPartsModal(true)}
                         onQuickSplitHere={handleQuickSplitHere}
                         onQuickSplitPreset={handleQuickSplitPreset}
+                        onOpenOverview={() => navigate(`/dashboard/video-progress/${video?.vid || videoId}`)}
                       />
                     )}
 

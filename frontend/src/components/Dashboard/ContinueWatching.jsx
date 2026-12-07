@@ -100,9 +100,17 @@ const ContinueWatching = ({ videos: propVideos, loading: propLoading }) => {
                                     className="w-full h-full object-cover animate-none"
                                 />
                                 {video.partsSummary ? (
-                                    <div className="absolute bottom-1 left-1 bg-orange-600/90 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md">
-                                        Part {video.partsSummary.activePartIndex}/{video.partsSummary.totalParts}
-                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            navigate(`/dashboard/video-progress/${video.vid}`);
+                                        }}
+                                        title="View Parts Progress Overview"
+                                        className="absolute bottom-1 left-1 bg-orange-600/95 hover:bg-orange-700 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md cursor-pointer"
+                                    >
+                                        Part {video.partsSummary.activePartIndex}/{video.partsSummary.totalParts} • Overview
+                                    </button>
                                 ) : null}
                                 <div className="absolute bottom-1 right-1 bg-black/75 text-white text-[8px] font-black px-1.5 py-0.5 rounded-md">
                                     Continue
@@ -116,7 +124,7 @@ const ContinueWatching = ({ videos: propVideos, loading: propLoading }) => {
                                     <div className="flex items-center justify-between text-[10px] text-gray-400 dark:text-slate-400 font-bold mb-0.5 gap-1">
                                         <span className="truncate">
                                             {video.partsSummary
-                                                ? `${video.partsSummary.completedParts}/${video.partsSummary.totalParts} Parts`
+                                                ? `${video.partsSummary.completedParts}/${video.partsSummary.totalParts} Done • ${video.partsSummary.remainingParts} left`
                                                 : 'Progress'}
                                         </span>
                                         <span className="shrink-0">{Math.round(video.watch_progress || 0)}%</span>

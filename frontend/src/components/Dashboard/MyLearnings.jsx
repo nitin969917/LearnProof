@@ -471,7 +471,11 @@ const MyLearnings = () => {
 
                                             <div 
                                                 className="cursor-pointer flex flex-col h-full"
-                                                onClick={() => navigate(`/classroom/${video.vid}`, video.partsSummary?.activePartId ? { state: { partId: video.partsSummary.activePartId } } : undefined)}
+                                                onClick={() =>
+                                                    video.partsSummary
+                                                        ? navigate(`/dashboard/video-progress/${video.vid}`)
+                                                        : navigate(`/classroom/${video.vid}`)
+                                                }
                                             >
                                                 <div className="aspect-video bg-gray-105 dark:bg-gray-700/50 relative flex items-center justify-center overflow-hidden border-b border-gray-100 dark:border-gray-700/50 transition-transform duration-500 group-hover/card:scale-[1.05]">
                                                     <img
@@ -479,7 +483,15 @@ const MyLearnings = () => {
                                                         alt={video.name}
                                                         className="w-full h-full object-cover"
                                                     />
-                                                    <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 flex items-center justify-center">
+                                                    <div
+                                                        onClick={(e) => {
+                                                            if (video.partsSummary?.activePartId) {
+                                                                e.stopPropagation();
+                                                                navigate(`/classroom/${video.vid}`, { state: { partId: video.partsSummary.activePartId } });
+                                                            }
+                                                        }}
+                                                        className="absolute inset-0 bg-black/40 opacity-0 group-hover/card:opacity-100 transition-opacity duration-300 flex items-center justify-center"
+                                                    >
                                                         <div className="w-12 h-12 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center ring-2 ring-white/50 transform scale-75 group-hover/card:scale-100 transition-transform duration-300">
                                                             <Play size={24} className="text-white fill-white ml-1" />
                                                         </div>
@@ -489,22 +501,36 @@ const MyLearnings = () => {
                                                             Achieved
                                                         </div>
                                                     )}
+                                                    {video.partsSummary && (
+                                                        <div className="absolute bottom-3 right-3 bg-black/75 backdrop-blur-sm text-white text-[9px] font-black px-2 py-1 rounded-lg uppercase tracking-wider border border-white/10">
+                                                            {video.partsSummary.completedParts}/{video.partsSummary.totalParts} Parts
+                                                        </div>
+                                                    )}
                                                 </div>
 
                                                 <div className="p-4 pt-3 flex flex-col flex-1">
                                                     <div className="flex items-center justify-between gap-1.5 mb-2">
                                                         <div className="flex items-center gap-1.5 min-w-0">
                                                             <div className="w-1.5 h-1.5 rounded-full bg-orange-500 shadow-[0_0_8px_rgba(249,115,22,0.5)] shrink-0"></div>
-                                                            <span className="text-[9px] font-black text-orange-600 dark:text-orange-400 uppercase tracking-widest truncate">Video Lesson</span>
+                                                            <span className="text-[9px] font-black text-orange-600 dark:text-orange-400 uppercase tracking-widest truncate">
+                                                                {video.partsSummary ? 'One-Shot Parts' : 'Video Lesson'}
+                                                            </span>
                                                         </div>
                                                         {video.partsSummary ? (
                                                             <span className="px-1.5 py-0.5 rounded-md bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 text-[9px] font-black shrink-0 border border-orange-200/70 dark:border-orange-900/50">
-                                                                {video.partsSummary.completedParts}/{video.partsSummary.totalParts} Parts
+                                                                {video.partsSummary.remainingParts} left
                                                             </span>
                                                         ) : video.duration_seconds >= 3600 ? (
-                                                            <span className="px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[9px] font-bold shrink-0">
-                                                                {Math.floor(video.duration_seconds / 3600)}h+ One-Shot
-                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    navigate(`/dashboard/video-progress/${video.vid}`);
+                                                                }}
+                                                                className="px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[9px] font-bold shrink-0 hover:bg-amber-100 cursor-pointer"
+                                                            >
+                                                                {Math.floor(video.duration_seconds / 3600)}h+ • Split Parts
+                                                            </button>
                                                         ) : null}
                                                     </div>
                                                     
@@ -515,7 +541,11 @@ const MyLearnings = () => {
                                                     <div className="mt-auto space-y-4">
                                                         <div className="pt-3 border-t border-gray-50 dark:border-slate-800/80">
                                                             <div className="flex items-center justify-between text-[10px] mb-1 font-black uppercase tracking-widest text-gray-405 dark:text-slate-500">
-                                                                <span>Progress</span>
+                                                                <span>
+                                                                    {video.partsSummary
+                                                                        ? `${video.partsSummary.completedParts} done • ${video.partsSummary.remainingParts} remaining`
+                                                                        : 'Progress'}
+                                                                </span>
                                                                 <span className="text-orange-600 dark:text-orange-400 group-hover/card:text-orange-500 transition-colors">{Math.round(video.watch_progress || 0)}%</span>
                                                             </div>
                                                             <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-1 overflow-hidden">

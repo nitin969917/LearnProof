@@ -681,6 +681,18 @@ const PlaylistProgress = () => {
                                                             <Trophy size={9} /> Quiz Passed
                                                         </span>
                                                     )}
+                                                    {video.partsSummary && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                navigate(`/dashboard/video-progress/${video.vid}`);
+                                                            }}
+                                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 bg-orange-100 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 text-[9px] font-black uppercase tracking-wider rounded-md hover:bg-orange-200 cursor-pointer"
+                                                        >
+                                                            {video.partsSummary.completedParts}/{video.partsSummary.totalParts} Parts Overview →
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </div>
                                         </div>

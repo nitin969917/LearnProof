@@ -62,6 +62,7 @@ const Inbox = lazyWithRetry(() => import('./components/Dashboard/Inbox'));
 const Quiz = lazyWithRetry(() => import('./components/Dashboard/Quiz'));
 const Classroom = lazyWithRetry(() => import('./components/Classroom'));
 const PlaylistProgress = lazyWithRetry(() => import('./components/Dashboard/PlaylistProgress'));
+const VideoPartsProgress = lazyWithRetry(() => import('./components/Dashboard/VideoPartsProgress'));
 const AIBenchmark = lazyWithRetry(() => import('./components/Dashboard/AIBenchmark'));
 const AskMyNotes = lazyWithRetry(() => import('./components/Dashboard/AskMyNotesComingSoon'));
 const AskMyNotesOriginal = lazyWithRetry(() => import('./components/Dashboard/AskMyNotes'));
@@ -757,6 +758,7 @@ const App = () => {
                                     <Route path="youtube" element={<YouTubeExplorer />} />
                                     <Route path="certificates" element={<MyCertificates />} />
                                     <Route path="playlist/:id" element={<PlaylistProgress />} />
+                                    <Route path="video-progress/:vid" element={<VideoPartsProgress />} />
                                     <Route path="roadmap/:pid" element={<RoadmapDetail />} />
                                     <Route path='inbox' element={<Inbox />} />
                                     <Route path='quiz' element={<Quiz />} />

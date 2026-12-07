@@ -31,6 +31,16 @@ const getVideoParts = async (req, res) => {
         );
 
         res.status(200).json({
+            video: {
+                id: video.id,
+                vid: video.vid,
+                name: video.name,
+                url: video.url,
+                duration_seconds: meta.durationSeconds,
+                watch_progress: video.watch_progress,
+                is_completed: video.is_completed,
+                playlistPid: video.playlist?.pid || null
+            },
             parts,
             summary: videoPartsService.formatPartsSummary(parts),
             duration_seconds: meta.durationSeconds,

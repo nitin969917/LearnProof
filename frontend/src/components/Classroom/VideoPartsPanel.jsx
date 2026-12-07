@@ -1,4 +1,4 @@
-import { Check, Play, Scissors, Clock, Sparkles, SlidersHorizontal } from "lucide-react";
+import { Check, Play, Scissors, Clock, Sparkles, SlidersHorizontal, BarChart2 } from "lucide-react";
 import { formatPartTime, formatHumanDuration } from "./VideoPartsModal";
 
 const VideoPartsPanel = ({
@@ -12,9 +12,22 @@ const VideoPartsPanel = ({
   onTogglePartCompleted,
   onOpenSplitModal,
   onQuickSplitHere,
-  onQuickSplitPreset
+  onQuickSplitPreset,
+  onOpenOverview
 }) => {
   const completedCount = parts.filter((p) => p.isCompleted).length;
+  const remainingCount = Math.max(0, parts.length - completedCount);
+
+  let totalSec = 0;
+  let watchedSec = 0;
+  for (const p of parts) {
+    const span = Math.max(1, (p.endSeconds || 0) - (p.startSeconds || 0));
+    totalSec += span;
+    const pct = p.isCompleted ? 100 : Math.max(0, Math.min(100, Number(p.watchProgress) || 0));
+    watchedSec += span * (pct / 100);
+  }
+  const remainingSec = Math.max(0, totalSec - Math.round(watchedSec));
+  const overallPct = totalSec > 0 ? Math.min(100, Math.round((watchedSec / totalSec) * 100)) : 0;
 
   if (!parts || parts.length === 0) {
     const isLongVideo = videoDuration >= 2700; // 45+ min
@@ -92,35 +105,64 @@ const VideoPartsPanel = ({
   return (
     <div className="space-y-3">
       {/* Summary & Action Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-gray-50 dark:bg-slate-800/60 border border-gray-200/70 dark:border-slate-700/70 rounded-2xl p-3.5">
-        <div>
-          <h3 className="text-xs sm:text-sm font-extrabold text-gray-900 dark:text-white">
-            Video Parts ({completedCount}/{parts.length} Completed)
-          </h3>
-          <p className="text-[11px] text-gray-500 dark:text-slate-400">
-            Click any part to jump straight to it with part-scoped controls.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {playbackSeconds > 5 && (
+      <div className="bg-gray-50 dark:bg-slate-800/60 border border-gray-200/70 dark:border-slate-700/70 rounded-2xl p-3.5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-xs sm:text-sm font-extrabold text-gray-900 dark:text-white">
+              Parts Progress ({completedCount}/{parts.length} Completed • {overallPct}%)
+            </h3>
+            <p className="text-[11px] text-gray-500 dark:text-slate-400">
+              {remainingCount} {remainingCount === 1 ? "part" : "parts"} remaining
+              {remainingSec > 0 ? ` • ${formatHumanDuration(remainingSec)} left` : " • All completed!"}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onOpenOverview && (
+              <button
+                type="button"
+                onClick={onOpenOverview}
+                className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-gray-100 dark:hover:bg-slate-700 text-gray-700 dark:text-slate-200 border border-gray-200 dark:border-slate-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+                title="Open full Parts Progress Overview"
+              >
+                <BarChart2 size={12} className="text-orange-500" />
+                <span>Overview</span>
+              </button>
+            )}
+            {playbackSeconds > 5 && (
+              <button
+                type="button"
+                onClick={onQuickSplitHere}
+                className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-orange-50 dark:hover:bg-slate-700 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800/50 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
+                title="Insert a part split at current playback timestamp"
+              >
+                <Scissors size={12} />
+                <span>Split @ {formatPartTime(playbackSeconds)}</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={onQuickSplitHere}
-              className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-orange-50 dark:hover:bg-slate-700 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800/50 text-[11px] font-bold flex items-center gap-1 cursor-pointer transition"
-              title="Insert a part split at current playback timestamp"
+              onClick={onOpenSplitModal}
+              className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs cursor-pointer transition"
             >
-              <Scissors size={12} />
-              <span>Split @ {formatPartTime(playbackSeconds)}</span>
+              <SlidersHorizontal size={12} />
+              <span>Edit Parts</span>
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onOpenSplitModal}
-            className="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold flex items-center gap-1 shadow-xs cursor-pointer transition"
-          >
-            <SlidersHorizontal size={12} />
-            <span>Edit Parts</span>
-          </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="bg-white dark:bg-slate-900/70 rounded-xl px-2 py-1.5 border border-emerald-200/60 dark:border-emerald-900/40">
+            <div className="text-xs font-black text-emerald-600 dark:text-emerald-400">{completedCount}</div>
+            <div className="text-[9px] font-bold uppercase tracking-wider text-gray-400">Completed</div>
+          </div>
+          <div className="bg-white dark:bg-slate-900/70 rounded-xl px-2 py-1.5 border border-amber-200/60 dark:border-amber-900/40">
+            <div className="text-xs font-black text-amber-600 dark:text-amber-400">{remainingCount}</div>
+            <div className="text-[9px] font-bold uppercase tracking-wider text-gray-400">Remaining</div>
+          </div>
+          <div className="bg-white dark:bg-slate-900/70 rounded-xl px-2 py-1.5 border border-orange-200/60 dark:border-orange-900/40">
+            <div className="text-xs font-black text-orange-600 dark:text-orange-400">{formatHumanDuration(remainingSec)}</div>
+            <div className="text-[9px] font-bold uppercase tracking-wider text-gray-400">Time Left</div>
+          </div>
         </div>
       </div>
 
