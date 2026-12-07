@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Capacitor } from '@capacitor/core';
 import {
@@ -92,6 +92,9 @@ export default function ExamPaywallModal({
     const [paying, setPaying] = useState(false);
     const [pendingLinkOrder, setPendingLinkOrder] = useState(null);
     const [syncingLink, setSyncingLink] = useState(false);
+    const syncingRef = useRef(false);
+    const unlockedRef = useRef(false);
+    const syncPendingRef = useRef(null);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -100,7 +103,9 @@ export default function ExamPaywallModal({
         setCouponError('');
         setPendingLinkOrder(null);
         setShowCouponBox(Boolean(appliedCoupon));
-    }, [isOpen, defaultPlanKey, defaultDurationKey, appliedCoupon]);
+        syncingRef.current = false;
+        unlockedRef.current = false;
+    }, [isOpen, defaultPlanKey, defaultDurationKey]);
 
     useEffect(() => {
         if (!isOpen || !selectedPlanKey) return;
@@ -127,6 +132,31 @@ export default function ExamPaywallModal({
         return () => { cancelled = true; };
     }, [isOpen, selectedPlanKey, durationKey, appliedCoupon]);
 
+    const handleSyncPendingOrder = async (orderId, silent = false) => {
+        if (!orderId || syncingRef.current || unlockedRef.current) return;
+        syncingRef.current = true;
+        setSyncingLink(true);
+        try {
+            const res = await examApi.syncPaymentOrder(orderId);
+            if (res?.paid) {
+                if (unlockedRef.current) return;
+                unlockedRef.current = true;
+                toast.success('Pass unlocked! Happy studying!', { id: 'exam-pass-unlocked' });
+                setPendingLinkOrder(null);
+                onUnlocked?.(res.status);
+                onClose?.();
+            } else if (!silent) {
+                toast('Waiting for payment confirmation. If you just paid, tap Verify again in a moment.', { id: 'exam-paywall-sync-wait' });
+            }
+        } catch (err) {
+            if (!silent) toast.error(examError(err), { id: 'exam-paywall-error' });
+        } finally {
+            syncingRef.current = false;
+            setSyncingLink(false);
+        }
+    };
+    syncPendingRef.current = handleSyncPendingOrder;
+
     useEffect(() => {
         if (!isOpen || !pendingLinkOrder?.orderId) return undefined;
         let appListener;
@@ -134,7 +164,7 @@ export default function ExamPaywallModal({
         let urlOpenListener;
         const sync = () => {
             window.dispatchEvent(new Event('learnproof:restore-ios-viewport'));
-            handleSyncPendingOrder(pendingLinkOrder.orderId, true);
+            syncPendingRef.current?.(pendingLinkOrder.orderId, true);
         };
 
         const onVis = () => {
@@ -178,29 +208,9 @@ export default function ExamPaywallModal({
             if (browserListener?.remove) browserListener.remove();
             if (urlOpenListener?.remove) urlOpenListener.remove();
         };
-    }, [isOpen, pendingLinkOrder]);
+    }, [isOpen, pendingLinkOrder?.orderId]);
 
     if (!isOpen) return null;
-
-    const handleSyncPendingOrder = async (orderId, silent = false) => {
-        if (!orderId || syncingLink) return;
-        setSyncingLink(true);
-        try {
-            const res = await examApi.syncPaymentOrder(orderId);
-            if (res?.paid) {
-                toast.success('Pass unlocked! Happy studying!');
-                setPendingLinkOrder(null);
-                onUnlocked?.(res.status);
-                onClose?.();
-            } else if (!silent) {
-                toast('Waiting for payment confirmation. If you just paid, tap Verify again in a moment.');
-            }
-        } catch (err) {
-            if (!silent) toast.error(examError(err));
-        } finally {
-            setSyncingLink(false);
-        }
-    };
 
     const handleApplyCoupon = (e) => {
         e.preventDefault();
@@ -228,13 +238,18 @@ export default function ExamPaywallModal({
             });
 
             if (res?.checkoutMode === 'free' && res?.unlocked) {
-                toast.success('Course unlocked!');
+                if (!unlockedRef.current) {
+                    unlockedRef.current = true;
+                    toast.success('Course unlocked!', { id: 'exam-pass-unlocked' });
+                }
                 onUnlocked?.(res.status);
                 onClose?.();
                 return;
             }
 
             if (res?.checkoutMode === 'payment_link' && res?.paymentUrl) {
+                unlockedRef.current = false;
+                syncingRef.current = false;
                 setPendingLinkOrder({ orderId: res.orderId, paymentUrl: res.paymentUrl });
                 if (isNative) {
                     const { Browser } = await import('@capacitor/browser');
@@ -268,11 +283,11 @@ export default function ExamPaywallModal({
                             razorpay_payment_id: rzpResponse.razorpay_payment_id,
                             razorpay_signature: rzpResponse.razorpay_signature,
                         });
-                        toast.success('Payment verified! Course unlocked!');
+                        toast.success('Payment verified! Course unlocked!', { id: 'exam-pass-unlocked' });
                         onUnlocked?.(verified?.status);
                         onClose?.();
                     } catch (err) {
-                        toast.error(examError(err));
+                        toast.error(examError(err), { id: 'exam-paywall-error' });
                     }
                 },
                 modal: {
@@ -282,11 +297,16 @@ export default function ExamPaywallModal({
 
             const rzp = new window.Razorpay(options);
             rzp.on('payment.failed', (resp) => {
-                toast.error(resp?.error?.description || 'Payment failed. Please try again.');
+                toast.error(resp?.error?.description || 'Payment failed. Please try again.', { id: 'exam-paywall-error' });
             });
             rzp.open();
         } catch (err) {
-            toast.error(examError(err));
+            const msg = examError(err);
+            if (appliedCoupon && /coupon|referral|usage limit|expired|invalid|applies only/i.test(msg)) {
+                setCouponError(msg);
+                setAppliedCoupon('');
+            }
+            toast.error(msg, { id: 'exam-paywall-error' });
         } finally {
             setPaying(false);
         }

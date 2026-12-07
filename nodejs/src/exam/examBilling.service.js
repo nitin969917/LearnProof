@@ -885,6 +885,10 @@ async function renderHostedCheckoutPage({ orderId, exp, sig, apiBaseUrl, platfor
         order_id: order.razorpayOrderId,
         callback_url: callbackUrl,
         redirect: true,
+        retry: {
+            enabled: true,
+            max_count: 4,
+        },
         prefill: {
             name: order.user?.name || '',
             email: order.user?.email || '',
@@ -911,10 +915,14 @@ async function renderHostedCheckoutPage({ orderId, exp, sig, apiBaseUrl, platfor
         try {
           config.modal = {
             ondismiss: function () {
-              if (statusText) statusText.textContent = 'Checkout closed. Tap Pay Now to retry or Return to go back.';
+              if (statusText) statusText.textContent = 'If a UPI app was not installed or stayed on Processing, tap Pay Now and use UPI ID / QR, Card, or Netbanking.';
             }
           };
           var rzp = new window.Razorpay(config);
+          rzp.on('payment.failed', function (resp) {
+            var reason = (resp && resp.error && resp.error.description) ? resp.error.description : 'Payment app unavailable or cancelled.';
+            if (statusText) statusText.textContent = reason + ' Tap Pay Now and try UPI ID / QR, Card, or Netbanking.';
+          });
           rzp.open();
         } catch (err) {
           if (statusText) statusText.textContent = 'Tap Pay Now below to continue to payment.';
@@ -940,7 +948,7 @@ async function renderHostedCheckoutPage({ orderId, exp, sig, apiBaseUrl, platfor
         badge: 'INSTANT PASS UNLOCK',
         badgeTone: 'orange',
         heading: 'Opening Razorpay Checkout…',
-        message: 'If checkout does not open automatically, tap Pay Now below.',
+        message: 'If a UPI app is unavailable or stays on Processing, tap Cancel and pay with UPI ID / QR, Card, or Netbanking.',
         planName: order.planName,
         amountLabel,
         primaryButtonText: `Pay ${amountLabel} Now`,
@@ -949,8 +957,8 @@ async function renderHostedCheckoutPage({ orderId, exp, sig, apiBaseUrl, platfor
         secondaryHref: cancelReturnHref,
         extraScript,
     }).replace(
-        '<p>If checkout does not open automatically, tap Pay Now below.</p>',
-        '<p id="checkoutStatusMsg">If checkout does not open automatically, tap Pay Now below.</p>'
+        '<p>If a UPI app is unavailable or stays on Processing, tap Cancel and pay with UPI ID / QR, Card, or Netbanking.</p>',
+        '<p id="checkoutStatusMsg">If a UPI app is unavailable or stays on Processing, tap Cancel and pay with UPI ID / QR, Card, or Netbanking.</p>'
     );
 
     return { status: 200, html };

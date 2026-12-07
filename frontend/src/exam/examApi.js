@@ -215,5 +215,13 @@ export function clearAttemptSessionCache(attemptIds) {
 }
 
 export function examError(error) {
-    return error?.response?.data?.error || error?.message || 'Something went wrong.';
+    let data = error?.response?.data;
+    if (typeof data === 'string') {
+        try {
+            data = JSON.parse(data);
+        } catch {
+            if (data.trim() && data.trim().length < 200) return data.trim();
+        }
+    }
+    return data?.error || data?.message || error?.message || 'Something went wrong.';
 }

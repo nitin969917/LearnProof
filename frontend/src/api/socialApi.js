@@ -47,8 +47,17 @@ const capacitorAdapter = async (config) => {
 
   try {
     const res = await CapacitorHttp.request(options);
+    let parsedData = res.data;
+    if (typeof parsedData === 'string') {
+      try {
+        parsedData = JSON.parse(parsedData);
+      } catch {
+        // Keep raw string if response body is non-JSON text
+      }
+    }
+
     const axiosResponse = {
-      data: res.data,
+      data: parsedData,
       status: res.status,
       statusText: res.status === 200 ? 'OK' : String(res.status),
       headers: res.headers || {},
@@ -60,7 +69,10 @@ const capacitorAdapter = async (config) => {
       return axiosResponse;
     }
 
-    const message = `Request failed with status code ${res.status}`;
+    const serverMsg =
+      (parsedData && typeof parsedData === 'object' && (parsedData.error || parsedData.message)) ||
+      (typeof parsedData === 'string' && parsedData.trim().length > 0 && parsedData.trim().length < 200 ? parsedData.trim() : '');
+    const message = serverMsg || `Request failed with status code ${res.status}`;
     const error = new AxiosError(message, AxiosError.ERR_BAD_RESPONSE, config, {}, axiosResponse);
     return Promise.reject(error);
   } catch (err) {
@@ -76,6 +88,15 @@ const socialApi = axios.create({
 });
 
 socialApi.interceptors.request.use((config) => {
+  // When running locally, route FlowPilot endpoints to local Node server (http://localhost:8000/api)
+  if (
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') &&
+    config.url && config.url.includes('flowpilot')
+  ) {
+    config.baseURL = 'http://localhost:8000/api';
+  }
+
   const token = localStorage.getItem('google_token');
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
