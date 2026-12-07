@@ -103,7 +103,7 @@ const YouTubeExplorer = () => {
     const handleCardClick = (item) => {
         if (!item) return;
         if (item.type === 'video') {
-            navigate(`/classroom/${item.id}`);
+            navigate(`/classroom/${item.id}`, { state: { videoMeta: item } });
         } else {
             handleImportClick(item.url);
         }

@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import axios from "axios";
 import socialApi from "../api/socialApi";
@@ -46,7 +46,8 @@ import {
   Minimize,
   Maximize2,
   Minimize2,
-  Pause
+  Pause,
+  Eye
 } from "lucide-react";
 import ClassroomCodeEditor from "./Classroom/ClassroomCodeEditor";
 import HandwrittenNotebookView from "./Dashboard/HandwrittenNotebookView";
@@ -736,6 +737,7 @@ const Classroom = () => {
   const { confirm } = useModal();
   const { videoId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [video, setVideo] = useState(null);
   const [playlist, setPlaylist] = useState(null);
@@ -3040,6 +3042,7 @@ const Classroom = () => {
           {
             idToken: token,
             videoId: videoId,
+            ...(location.state?.videoMeta ? { videoMeta: location.state.videoMeta } : {}),
           }
         );
 

@@ -1,4 +1,6 @@
+const axios = require('axios');
 const prisma = require('../lib/prisma');
+const youtube = require('../lib/youtube');
 const cacheService = require('../services/cache.service');
 const goalService = require('../services/goal.service');
 const pushNotifier = require('../utils/pushNotifier');
@@ -22,10 +24,65 @@ const getClassroomVideo = async (req, res) => {
             return res.status(200).json(cached);
         }
 
-        const video = await prisma.video.findUnique({
+        let video = await prisma.video.findUnique({
             where: { userId_vid: { userId: user.id, vid: videoId } },
             include: { playlist: true }
         });
+
+        // Allow direct playback of searched or shared YouTube videos not yet added to library
+        if (!video && /^[A-Za-z0-9_-]{11}$/.test(String(videoId || '').trim())) {
+            const cleanVid = String(videoId).trim();
+            const clientMeta = req.body?.videoMeta && typeof req.body.videoMeta === 'object' ? req.body.videoMeta : null;
+            let resolvedTitle = '';
+            let resolvedDescription = '';
+            let resolvedDurationSeconds = 0;
+
+            const details = await youtube.getVideosDetails([cleanVid]);
+            const ytItem = Array.isArray(details) ? details[0] : null;
+            if (ytItem?.snippet?.title) {
+                resolvedTitle = String(ytItem.snippet.title);
+                resolvedDescription = String(ytItem.snippet.description || '');
+                resolvedDurationSeconds = ytItem.contentDetails?.duration
+                    ? youtube.parseDuration(ytItem.contentDetails.duration)
+                    : 0;
+            } else {
+                try {
+                    const oembedRes = await axios.get('https://www.youtube.com/oembed', {
+                        params: { url: `https://www.youtube.com/watch?v=${cleanVid}`, format: 'json' },
+                        timeout: 5000,
+                    });
+                    if (oembedRes.data?.title) {
+                        resolvedTitle = String(oembedRes.data.title);
+                    }
+                } catch (_) {
+                    // Fallback to metadata forwarded from search card if YouTube API/oEmbed is unreachable
+                }
+                if (!resolvedTitle && clientMeta?.title) {
+                    resolvedTitle = String(clientMeta.title);
+                    resolvedDescription = String(clientMeta.description || '');
+                }
+            }
+
+            if (resolvedTitle) {
+                const canonicalUrl = clientMeta?.url || `https://www.youtube.com/watch?v=${cleanVid}`;
+                video = await prisma.video.upsert({
+                    where: { userId_vid: { userId: user.id, vid: cleanVid } },
+                    update: {},
+                    create: {
+                        userId: user.id,
+                        vid: cleanVid,
+                        name: resolvedTitle,
+                        url: canonicalUrl,
+                        description: resolvedDescription,
+                        duration_seconds: resolvedDurationSeconds,
+                        imported_at: new Date(),
+                    },
+                    include: { playlist: true },
+                });
+                await cacheService.delByPattern(`user:learnings:${user.id}:*`).catch(() => {});
+                await cacheService.del(`user:quiz-list:${user.id}`).catch(() => {});
+            }
+        }
 
         if (!video) return res.status(404).json({ error: 'Video Not found' });
 
