@@ -436,9 +436,24 @@ const NotificationDeepLinkHandler = () => {
                     }
                     const url = new URL(rawUrl);
                     // OAuth callbacks (e.g. learnproofai://auth/linkedin) are handled directly by login listeners.
-                    // Do not route notification deep-link navigation into them to prevent duplicate handling or extra toasts.
+                    // Payment return callbacks close the in-app browser sheet & sync the paywall in place.
                     if (url.pathname.includes('/auth/')) {
                         return;
+                    }
+                    if (url.pathname.includes('/payment-return')) {
+                        CapBrowser.close().catch(() => {});
+                        window.dispatchEvent(new Event('learnproof:restore-ios-viewport'));
+                        window.dispatchEvent(new CustomEvent('learnproof:payment-return', {
+                            detail: {
+                                orderId: url.searchParams.get('orderId') || '',
+                                status: url.searchParams.get('status') || '',
+                            },
+                        }));
+                        return;
+                    }
+                    if (url.searchParams.get('payment_sync') === '1') {
+                        CapBrowser.close().catch(() => {});
+                        window.dispatchEvent(new Event('learnproof:restore-ios-viewport'));
                     }
                     const pathWithSearch = url.pathname + url.search;
                     console.log('[Notification Deep-Link] appUrlOpen event:', pathWithSearch);

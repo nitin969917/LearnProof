@@ -46,6 +46,7 @@ router.get('/hosted-checkout', async (req, res) => {
             orderId: req.query.orderId,
             exp: req.query.exp,
             sig: req.query.sig,
+            platform: req.query.platform,
             apiBaseUrl: resolvePublicApiBase(req),
         });
         res.set('Cache-Control', 'no-store');

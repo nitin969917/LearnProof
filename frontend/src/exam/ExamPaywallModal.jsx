@@ -131,6 +131,7 @@ export default function ExamPaywallModal({
         if (!isOpen || !pendingLinkOrder?.orderId) return undefined;
         let appListener;
         let browserListener;
+        let urlOpenListener;
         const sync = () => {
             window.dispatchEvent(new Event('learnproof:restore-ios-viewport'));
             handleSyncPendingOrder(pendingLinkOrder.orderId, true);
@@ -139,7 +140,11 @@ export default function ExamPaywallModal({
         const onVis = () => {
             if (document.visibilityState === 'visible') sync();
         };
+        const onPaymentReturn = () => {
+            sync();
+        };
         document.addEventListener('visibilitychange', onVis);
+        window.addEventListener('learnproof:payment-return', onPaymentReturn);
 
         (async () => {
             if (Capacitor.isNativePlatform()) {
@@ -154,6 +159,12 @@ export default function ExamPaywallModal({
                     browserListener = await Browser.addListener('browserFinished', () => {
                         sync();
                     });
+                    urlOpenListener = await App.addListener('appUrlOpen', (event) => {
+                        if (String(event?.url || '').includes('payment-return')) {
+                            Browser.close().catch(() => {});
+                            sync();
+                        }
+                    });
                 } catch {
                     // ignore if plugin unavailable
                 }
@@ -162,8 +173,10 @@ export default function ExamPaywallModal({
 
         return () => {
             document.removeEventListener('visibilitychange', onVis);
+            window.removeEventListener('learnproof:payment-return', onPaymentReturn);
             if (appListener?.remove) appListener.remove();
             if (browserListener?.remove) browserListener.remove();
+            if (urlOpenListener?.remove) urlOpenListener.remove();
         };
     }, [isOpen, pendingLinkOrder]);
 

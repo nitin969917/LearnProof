@@ -14,7 +14,57 @@ const RAZORPAY_API = 'https://api.razorpay.com/v1';
 const BRAND_LOGO_URL = 'https://learnproofai.com/razorpay-logo.png';
 const BRAND_THEME_COLOR = '#f97316';
 const APP_EXAM_RETURN_URL = 'https://learnproofai.com/exam?payment_sync=1';
+const NATIVE_DEEP_LINK_RETURN_BASE = 'learnproofai://payment-return';
 const HOSTED_CHECKOUT_TTL_MS = 2 * 60 * 60 * 1000;
+
+function isNativeOrderPlatform(orderOrPlatform) {
+    const p = typeof orderOrPlatform === 'string'
+        ? orderOrPlatform
+        : orderOrPlatform?.platform;
+    return p === 'ios' || p === 'android';
+}
+
+function getReturnUrlForOrder(orderOrPlatform, status = 'sync', orderIdFallback = null) {
+    if (isNativeOrderPlatform(orderOrPlatform)) {
+        const orderId = typeof orderOrPlatform === 'object' && orderOrPlatform?.id
+            ? orderOrPlatform.id
+            : orderIdFallback;
+        const params = new URLSearchParams();
+        if (orderId) params.set('orderId', String(orderId));
+        if (status) params.set('status', String(status));
+        const qs = params.toString();
+        return qs ? `${NATIVE_DEEP_LINK_RETURN_BASE}?${qs}` : NATIVE_DEEP_LINK_RETURN_BASE;
+    }
+    return APP_EXAM_RETURN_URL;
+}
+
+function renderHostedSuccessResponse(order) {
+    const isNative = isNativeOrderPlatform(order);
+    const returnUrl = getReturnUrlForOrder(order, 'paid');
+    const buttonText = isNative ? 'Back to LearnProof App' : 'Return to LearnProof AI';
+    const message = isNative
+        ? 'Returning to the app… If it does not switch automatically, tap Back to LearnProof App below.'
+        : 'Tap Close (X) in the top corner or Return below to jump straight back into your unlocked exams.';
+    const extraScript = isNative
+        ? `<script>setTimeout(function () { window.location.href = ${safeJsonForHtml(returnUrl)}; }, 450);</script>`
+        : `<script>setTimeout(function () { try { window.close(); } catch (e) {} }, 1200);</script>`;
+
+    return {
+        status: 200,
+        html: renderBrandedBillingHtml({
+            title: 'Payment Successful · LearnProof AI',
+            badge: 'PAYMENT SUCCESSFUL',
+            badgeTone: 'green',
+            heading: 'Your Pass Is Unlocked!',
+            message,
+            planName: order.planName,
+            amountLabel: formatInrFromPaise(order.finalAmountPaise),
+            primaryButtonText: buttonText,
+            primaryHref: returnUrl,
+            extraScript,
+        }),
+    };
+}
 
 class BillingError extends Error {
     constructor(status, message, code) {
@@ -736,7 +786,7 @@ async function createCheckoutOrder(user, body = {}, apiBaseUrl = null) {
         const publicApiBase = normalizePublicApiBase(apiBaseUrl);
         const expMs = Date.now() + HOSTED_CHECKOUT_TTL_MS;
         const sig = signHostedCheckoutToken(order.id, expMs);
-        const paymentUrl = `${publicApiBase}/api/exam/billing/hosted-checkout?orderId=${order.id}&exp=${expMs}&sig=${sig}`;
+        const paymentUrl = `${publicApiBase}/api/exam/billing/hosted-checkout?orderId=${order.id}&exp=${expMs}&sig=${sig}&platform=${encodeURIComponent(platform)}`;
 
         return {
             checkoutMode: 'payment_link',
@@ -764,9 +814,10 @@ async function createCheckoutOrder(user, body = {}, apiBaseUrl = null) {
     };
 }
 
-async function renderHostedCheckoutPage({ orderId, exp, sig, apiBaseUrl } = {}) {
+async function renderHostedCheckoutPage({ orderId, exp, sig, apiBaseUrl, platform } = {}) {
     const tokenCheck = verifyHostedCheckoutToken(orderId, exp, sig);
     if (!tokenCheck.valid) {
+        const fallbackHref = getReturnUrlForOrder(platform, 'error', orderId);
         return {
             status: tokenCheck.status,
             html: renderBrandedBillingHtml({
@@ -775,8 +826,8 @@ async function renderHostedCheckoutPage({ orderId, exp, sig, apiBaseUrl } = {}) 
                 badgeTone: 'red',
                 heading: 'Session Invalid or Expired',
                 message: tokenCheck.message,
-                primaryButtonText: 'Return to LearnProof AI',
-                primaryHref: APP_EXAM_RETURN_URL,
+                primaryButtonText: isNativeOrderPlatform(platform) ? 'Back to LearnProof App' : 'Return to LearnProof AI',
+                primaryHref: fallbackHref,
             }),
         };
     }
@@ -787,6 +838,7 @@ async function renderHostedCheckoutPage({ orderId, exp, sig, apiBaseUrl } = {}) 
     });
 
     if (!order || !order.razorpayOrderId) {
+        const fallbackHref = getReturnUrlForOrder(order || platform, 'error', orderId);
         return {
             status: 404,
             html: renderBrandedBillingHtml({
@@ -795,27 +847,14 @@ async function renderHostedCheckoutPage({ orderId, exp, sig, apiBaseUrl } = {}) 
                 badgeTone: 'red',
                 heading: 'Order Not Found',
                 message: 'Please return to LearnProof AI and start checkout again.',
-                primaryButtonText: 'Return to LearnProof AI',
-                primaryHref: APP_EXAM_RETURN_URL,
+                primaryButtonText: isNativeOrderPlatform(order || platform) ? 'Back to LearnProof App' : 'Return to LearnProof AI',
+                primaryHref: fallbackHref,
             }),
         };
     }
 
     if (order.status === 'PAID' || order.status === 'ADMIN_GRANT') {
-        return {
-            status: 200,
-            html: renderBrandedBillingHtml({
-                title: 'Payment Successful · LearnProof AI',
-                badge: 'PAYMENT CONFIRMED',
-                badgeTone: 'green',
-                heading: 'Your Pass Is Active!',
-                message: 'Tap Close (X) in the top corner or Return below to continue in LearnProof AI.',
-                planName: order.planName,
-                amountLabel: formatInrFromPaise(order.finalAmountPaise),
-                primaryButtonText: 'Return to LearnProof AI',
-                primaryHref: APP_EXAM_RETURN_URL,
-            }),
-        };
+        return renderHostedSuccessResponse(order);
     }
 
     const { keyId, configured } = getRazorpayCreds();
@@ -828,14 +867,14 @@ async function renderHostedCheckoutPage({ orderId, exp, sig, apiBaseUrl } = {}) 
                 badgeTone: 'red',
                 heading: 'Payment Gateway Unavailable',
                 message: 'Razorpay is not configured right now. Please try again shortly.',
-                primaryButtonText: 'Return to LearnProof AI',
-                primaryHref: APP_EXAM_RETURN_URL,
+                primaryButtonText: isNativeOrderPlatform(order) ? 'Back to LearnProof App' : 'Return to LearnProof AI',
+                primaryHref: getReturnUrlForOrder(order, 'error'),
             }),
         };
     }
 
     const publicApiBase = normalizePublicApiBase(apiBaseUrl);
-    const callbackUrl = `${publicApiBase}/api/exam/billing/hosted-callback?orderId=${order.id}&exp=${tokenCheck.expMs}&sig=${encodeURIComponent(String(sig))}`;
+    const callbackUrl = `${publicApiBase}/api/exam/billing/hosted-callback?orderId=${order.id}&exp=${tokenCheck.expMs}&sig=${encodeURIComponent(String(sig))}&platform=${encodeURIComponent(order.platform || platform || '')}`;
     const checkoutConfig = {
         key: keyId,
         amount: order.finalAmountPaise,
@@ -893,6 +932,9 @@ async function renderHostedCheckoutPage({ orderId, exp, sig, apiBaseUrl } = {}) 
     })();
   </script>`;
 
+    const cancelReturnHref = isNativeOrderPlatform(order)
+        ? getReturnUrlForOrder(order, 'cancel')
+        : 'https://learnproofai.com/exam';
     const html = renderBrandedBillingHtml({
         title: `Pay ${amountLabel} · LearnProof AI`,
         badge: 'INSTANT PASS UNLOCK',
@@ -904,7 +946,7 @@ async function renderHostedCheckoutPage({ orderId, exp, sig, apiBaseUrl } = {}) 
         primaryButtonText: `Pay ${amountLabel} Now`,
         primaryButtonId: 'payNowBtn',
         secondaryButtonText: 'Cancel & Return to App',
-        secondaryHref: 'https://learnproofai.com/exam',
+        secondaryHref: cancelReturnHref,
         extraScript,
     }).replace(
         '<p>If checkout does not open automatically, tap Pay Now below.</p>',
@@ -918,6 +960,7 @@ async function handleHostedCheckoutCallback({ query = {}, body = {}, apiBaseUrl 
     const orderId = query.orderId || body.orderId;
     const exp = query.exp || body.exp;
     const sig = query.sig || body.sig;
+    const platformHint = query.platform || body.platform;
     const tokenCheck = verifyHostedCheckoutToken(orderId, exp, sig);
     if (!tokenCheck.valid) {
         return {
@@ -928,8 +971,8 @@ async function handleHostedCheckoutCallback({ query = {}, body = {}, apiBaseUrl 
                 badgeTone: 'red',
                 heading: 'Could Not Verify Session',
                 message: tokenCheck.message,
-                primaryButtonText: 'Return to LearnProof AI',
-                primaryHref: APP_EXAM_RETURN_URL,
+                primaryButtonText: isNativeOrderPlatform(platformHint) ? 'Back to LearnProof App' : 'Return to LearnProof AI',
+                primaryHref: getReturnUrlForOrder(platformHint, 'error', orderId),
             }),
         };
     }
@@ -944,8 +987,8 @@ async function handleHostedCheckoutCallback({ query = {}, body = {}, apiBaseUrl 
                 badgeTone: 'red',
                 heading: 'Order Not Found',
                 message: 'Please return to LearnProof AI to check your pass status.',
-                primaryButtonText: 'Return to LearnProof AI',
-                primaryHref: APP_EXAM_RETURN_URL,
+                primaryButtonText: isNativeOrderPlatform(platformHint) ? 'Back to LearnProof App' : 'Return to LearnProof AI',
+                primaryHref: getReturnUrlForOrder(platformHint, 'error', orderId),
             }),
         };
     }
@@ -965,8 +1008,8 @@ async function handleHostedCheckoutCallback({ query = {}, body = {}, apiBaseUrl 
                     badgeTone: 'red',
                     heading: 'Order Verification Mismatch',
                     message: 'The payment order did not match. If money was debited, return to the app to sync automatically.',
-                    primaryButtonText: 'Return to LearnProof AI',
-                    primaryHref: APP_EXAM_RETURN_URL,
+                    primaryButtonText: isNativeOrderPlatform(order) ? 'Back to LearnProof App' : 'Return to LearnProof AI',
+                    primaryHref: getReturnUrlForOrder(order, 'error'),
                 }),
             };
         }
@@ -985,8 +1028,8 @@ async function handleHostedCheckoutCallback({ query = {}, body = {}, apiBaseUrl 
                     badgeTone: 'red',
                     heading: 'Payment Verification Failed',
                     message: 'We could not confirm this payment signature. Return to LearnProof AI to check status or retry.',
-                    primaryButtonText: 'Return to LearnProof AI',
-                    primaryHref: APP_EXAM_RETURN_URL,
+                    primaryButtonText: isNativeOrderPlatform(order) ? 'Back to LearnProof App' : 'Return to LearnProof AI',
+                    primaryHref: getReturnUrlForOrder(order, 'error'),
                 }),
             };
         }
@@ -997,21 +1040,7 @@ async function handleHostedCheckoutCallback({ query = {}, body = {}, apiBaseUrl 
             source: 'RAZORPAY',
         });
 
-        return {
-            status: 200,
-            html: renderBrandedBillingHtml({
-                title: 'Payment Successful · LearnProof AI',
-                badge: 'PAYMENT SUCCESSFUL',
-                badgeTone: 'green',
-                heading: 'Your Pass Is Unlocked!',
-                message: 'Tap Close (X) in the top corner or Return below to jump straight back into your unlocked exams.',
-                planName: order.planName,
-                amountLabel: formatInrFromPaise(order.finalAmountPaise),
-                primaryButtonText: 'Return to LearnProof AI',
-                primaryHref: APP_EXAM_RETURN_URL,
-                extraScript: `<script>setTimeout(function () { try { window.close(); } catch (e) {} }, 1200);</script>`,
-            }),
-        };
+        return renderHostedSuccessResponse(order);
     }
 
     // Fallback check against Razorpay Orders API in case UPI/bank redirect returned without POST params
@@ -1022,20 +1051,7 @@ async function handleHostedCheckoutCallback({ query = {}, body = {}, apiBaseUrl 
             const captured = (paymentsRes.data?.items || []).find((p) => p.status === 'captured');
             if (captured) {
                 await fulfillPaidOrder(order.id, { razorpayPaymentId: captured.id, source: 'RAZORPAY' });
-                return {
-                    status: 200,
-                    html: renderBrandedBillingHtml({
-                        title: 'Payment Successful · LearnProof AI',
-                        badge: 'PAYMENT SUCCESSFUL',
-                        badgeTone: 'green',
-                        heading: 'Your Pass Is Unlocked!',
-                        message: 'Tap Close (X) in the top corner or Return below to jump back into your unlocked exams.',
-                        planName: order.planName,
-                        amountLabel: formatInrFromPaise(order.finalAmountPaise),
-                        primaryButtonText: 'Return to LearnProof AI',
-                        primaryHref: APP_EXAM_RETURN_URL,
-                    }),
-                };
+                return renderHostedSuccessResponse(order);
             }
         } catch (err) {
             console.error('[exam-billing] hosted-callback order check error:', err.message);
@@ -1043,24 +1059,11 @@ async function handleHostedCheckoutCallback({ query = {}, body = {}, apiBaseUrl 
     }
 
     if (order.status === 'PAID' || order.status === 'ADMIN_GRANT') {
-        return {
-            status: 200,
-            html: renderBrandedBillingHtml({
-                title: 'Payment Successful · LearnProof AI',
-                badge: 'PAYMENT CONFIRMED',
-                badgeTone: 'green',
-                heading: 'Your Pass Is Unlocked!',
-                message: 'Tap Close (X) in the top corner or Return below to continue in LearnProof AI.',
-                planName: order.planName,
-                amountLabel: formatInrFromPaise(order.finalAmountPaise),
-                primaryButtonText: 'Return to LearnProof AI',
-                primaryHref: APP_EXAM_RETURN_URL,
-            }),
-        };
+        return renderHostedSuccessResponse(order);
     }
 
     const publicApiBase = normalizePublicApiBase(apiBaseUrl);
-    const retryUrl = `${publicApiBase}/api/exam/billing/hosted-checkout?orderId=${order.id}&exp=${tokenCheck.expMs}&sig=${encodeURIComponent(String(sig))}`;
+    const retryUrl = `${publicApiBase}/api/exam/billing/hosted-checkout?orderId=${order.id}&exp=${tokenCheck.expMs}&sig=${encodeURIComponent(String(sig))}&platform=${encodeURIComponent(order.platform || platformHint || '')}`;
     const errDesc = params['error[description]'] || params.error_description || 'Your payment was cancelled or could not be completed.';
     return {
         status: 200,
@@ -1074,8 +1077,8 @@ async function handleHostedCheckoutCallback({ query = {}, body = {}, apiBaseUrl 
             amountLabel: formatInrFromPaise(order.finalAmountPaise),
             primaryButtonText: 'Try Payment Again',
             primaryHref: retryUrl,
-            secondaryButtonText: 'Return to LearnProof AI',
-            secondaryHref: APP_EXAM_RETURN_URL,
+            secondaryButtonText: isNativeOrderPlatform(order) ? 'Back to LearnProof App' : 'Return to LearnProof AI',
+            secondaryHref: getReturnUrlForOrder(order, 'failed'),
         }),
     };
 }
