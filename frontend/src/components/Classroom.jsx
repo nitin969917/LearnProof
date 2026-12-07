@@ -1522,6 +1522,7 @@ const Classroom = () => {
   const [aiChatLoading, setAiChatLoading] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState(null);
   const aiChatBottomRef = useRef(null);
+  const aiChatCardRef = useRef(null);
 
   // AI Chat Paper Style View Mode ('clean' | 'ruled' | 'grid' | 'chalkboard')
   const [chatViewMode, setChatViewMode] = useState(() => {
@@ -1595,8 +1596,58 @@ const Classroom = () => {
       return;
     }
 
-    // Mobile / Window: scroll so tabs bar is at top of viewport
-    el.scrollIntoView({ behavior, block: 'start' });
+    // Mobile / Window: scroll so tabs bar sits cleanly below top safe-area inset
+    const satPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0;
+    const targetTop = Math.max(0, window.scrollY + el.getBoundingClientRect().top - satPx);
+    window.scrollTo({ top: targetTop, behavior });
+  };
+
+  const scrollToAiChat = () => {
+    const chatEl = aiChatCardRef.current;
+    const tabsEl = tabsContainerRef.current || document.getElementById('classroom-tabs-bar');
+    if (!chatEl && !tabsEl) return;
+
+    const scrollableParent = (chatEl || tabsEl)?.closest('.lg\\:overflow-y-auto');
+    if (scrollableParent && window.innerWidth >= 1024) {
+      const parentRect = scrollableParent.getBoundingClientRect();
+      if (chatEl) {
+        const chatRect = chatEl.getBoundingClientRect();
+        if (chatRect.bottom > parentRect.bottom - 8) {
+          scrollableParent.scrollBy({ top: chatRect.bottom - parentRect.bottom + 12, behavior: 'smooth' });
+        } else if (tabsEl && tabsEl.getBoundingClientRect().top > parentRect.top + 8) {
+          scrollableParent.scrollBy({ top: tabsEl.getBoundingClientRect().top - parentRect.top, behavior: 'smooth' });
+        }
+      } else {
+        scrollToTabs(true);
+      }
+      return;
+    }
+
+    const satPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0;
+    const tabsTop = tabsEl ? tabsEl.getBoundingClientRect().top : 0;
+
+    if (tabsEl && tabsTop > satPx + 12) {
+      const targetTop = Math.max(0, window.scrollY + tabsTop - satPx);
+      window.scrollTo({ top: targetTop, behavior: 'smooth' });
+      setTimeout(() => {
+        const updated = aiChatCardRef.current;
+        if (!updated) return;
+        const bottom = updated.getBoundingClientRect().bottom;
+        const maxBottom = window.innerHeight - 10;
+        if (bottom > maxBottom) {
+          window.scrollBy({ top: bottom - maxBottom, behavior: 'smooth' });
+        }
+      }, 280);
+      return;
+    }
+
+    if (chatEl) {
+      const rect = chatEl.getBoundingClientRect();
+      const maxBottom = window.innerHeight - 10;
+      if (rect.bottom > maxBottom) {
+        window.scrollBy({ top: rect.bottom - maxBottom, behavior: 'smooth' });
+      }
+    }
   };
 
   const scrollToVideo = () => {
@@ -2419,10 +2470,12 @@ const Classroom = () => {
       el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     }
     if (activeTab === 'ai-chat') {
-      const timer = setTimeout(() => {
-        scrollToTabs(true);
-      }, 70);
-      return () => clearTimeout(timer);
+      const t1 = setTimeout(() => scrollToAiChat(), 220);
+      const t2 = setTimeout(() => scrollToAiChat(), 420);
+      return () => {
+        clearTimeout(t1);
+        clearTimeout(t2);
+      };
     }
   }, [activeTab]);
 
@@ -4750,11 +4803,14 @@ const Classroom = () => {
                 </div>
               </div>
 
+              {/* Safe-Area Top Backdrop for Mobile Sticky Bar */}
+              <div className="fixed top-0 inset-x-0 h-[var(--sat,0px)] bg-white/95 dark:bg-gray-900/95 backdrop-blur-md z-40 pointer-events-none lg:hidden" />
+
               {/* Premium Tabs Switcher - Sticky at top when scrolling */}
               <div
                 ref={tabsContainerRef}
                 id="classroom-tabs-bar"
-                className="sticky top-0 z-30 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md py-2 -mx-3 px-2 sm:-mx-6 sm:px-6 transition-all duration-200 border-b border-gray-100 dark:border-slate-800/80 mb-4"
+                className="sticky top-[var(--sat,0px)] lg:top-0 z-30 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md py-2 -mx-3 px-2 sm:-mx-6 sm:px-6 transition-all duration-200 border-b border-gray-100 dark:border-slate-800/80 mb-4"
               >
                 {/* Unified Segmented Pill Track: perfectly proportioned on desktop, 100% responsive on mobile */}
                 <div className="w-full flex items-center p-1 sm:p-1.5 bg-slate-100/90 dark:bg-slate-800/80 rounded-2xl border border-slate-200/70 dark:border-slate-700/70 shadow-xs gap-0.5 sm:gap-1.5">
@@ -5316,13 +5372,13 @@ const Classroom = () => {
                   {/* Ask AI Chatbot Tab */}
                   {activeTab === 'ai-chat' && (
                     <div
-                      onClick={() => {
-                        const el = tabsContainerRef.current || document.getElementById('classroom-tabs-bar');
-                        if (el && window.scrollY < (el.offsetTop || 150) - 15) {
-                          scrollToTabs(true);
-                        }
-                      }}
-                      className="bg-white dark:bg-slate-900 rounded-2xl border border-indigo-100 dark:border-slate-800 shadow-sm flex flex-col h-[calc(100dvh-68px)] sm:h-[calc(100dvh-78px)] min-h-[500px] overflow-hidden"
+                      ref={aiChatCardRef}
+                      onClick={scrollToAiChat}
+                      className={`bg-white dark:bg-slate-900 rounded-2xl border border-indigo-100 dark:border-slate-800 shadow-sm flex flex-col overflow-hidden ${
+                        videoParts.length > 0
+                          ? 'h-[calc(100dvh-188px-var(--sat,0px))] sm:h-[calc(100dvh-168px)] min-h-[360px] max-h-[640px]'
+                          : 'h-[calc(100dvh-118px-var(--sat,0px))] sm:h-[calc(100dvh-120px)] min-h-[380px] max-h-[680px]'
+                      }`}
                     >
                       {/* Chat Header */}
                       <div className="flex items-center justify-between gap-2.5 sm:gap-3 p-3 sm:p-4 border-b border-gray-100 dark:border-slate-800 shrink-0 bg-white dark:bg-slate-900">
@@ -6002,7 +6058,7 @@ const Classroom = () => {
                               value={aiChatInput}
                               onChange={(e) => setAiChatInput(e.target.value)}
                               onFocus={() => {
-                                setTimeout(() => scrollToTabs(true), 120);
+                                setTimeout(() => scrollToAiChat(), 140);
                               }}
                               disabled={aiChatLoading}
                               className={`flex-1 pl-10 pr-4 py-2.5 sm:py-3 rounded-xl transition shadow-inner focus:outline-none ${
