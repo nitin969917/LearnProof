@@ -26,6 +26,8 @@ import YouTubeExplorer from './components/Dashboard/YouTubeExplorer';
 import MyLearnings from './components/Dashboard/MyLearnings';
 import SocialDashboard from './components/Dashboard/Social/SocialDashboard';
 import LanguageLearning from './components/Dashboard/LanguagePractice/LanguageLearning';
+import LanguageRoom from './components/Dashboard/LanguagePractice/LanguageRoom';
+import LiveKitActiveRoomWrapper from './components/Dashboard/LanguagePractice/LiveKitActiveRoomWrapper';
 
 // Resilient lazy load helper: retries chunk loading up to 2 times on transient network drops
 // Never triggers full-page reloads or empty black-screen dummy components
@@ -65,7 +67,6 @@ const AskMyNotes = lazyWithRetry(() => import('./components/Dashboard/AskMyNotes
 const AskMyNotesOriginal = lazyWithRetry(() => import('./components/Dashboard/AskMyNotes'));
 const WorkspaceQuizPage = lazyWithRetry(() => import('./components/Dashboard/WorkspaceQuizPage'));
 const RoadmapDetail = lazyWithRetry(() => import('./components/Dashboard/RoadmapDetail'));
-const LanguageRoom = lazyWithRetry(() => import('./components/Dashboard/LanguagePractice/LanguageRoom'));
 const DailyGoalsPage = lazyWithRetry(() => import('./components/Dashboard/DailyGoalsPage'));
 const LoginPage = lazyWithRetry(() => import('./components/Common/LoginPage'));
 const ExamHome = lazyWithRetry(() => import('./exam/ExamHome'));
@@ -103,7 +104,6 @@ const FounderContactPage = lazyWithRetry(() => import('./components/Common/Found
 const AmbassadorLanding = lazyWithRetry(() => import('./components/Common/AmbassadorLanding'));
 const AmbassadorDashboard = lazyWithRetry(() => import('./components/Dashboard/AmbassadorDashboard'));
 const LinkedInCallback = lazyWithRetry(() => import('./components/Common/LinkedInCallback'));
-const LiveKitActiveRoomWrapper = lazyWithRetry(() => import('./components/Dashboard/LanguagePractice/LiveKitActiveRoomWrapper'));
 
 const PageLoader = () => (
     <div className="flex items-center justify-center min-h-screen bg-slate-900 text-white">
@@ -326,16 +326,14 @@ const GlobalLiveRoomManager = ({ children }) => {
 
     if (activeRoom) {
         return (
-            <Suspense fallback={<>{children}{modalElement}</>}>
-                <LiveKitActiveRoomWrapper
-                    activeRoom={activeRoom}
-                    showPip={showPip}
-                    isExplicitlyLeft={isExplicitlyLeft}
-                    modalElement={modalElement}
-                >
-                    {children}
-                </LiveKitActiveRoomWrapper>
-            </Suspense>
+            <LiveKitActiveRoomWrapper
+                activeRoom={activeRoom}
+                showPip={showPip}
+                isExplicitlyLeft={isExplicitlyLeft}
+                modalElement={modalElement}
+            >
+                {children}
+            </LiveKitActiveRoomWrapper>
         );
     }
 

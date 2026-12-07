@@ -17,31 +17,42 @@ import UserAvatar from "../Common/UserAvatar.jsx";
 import toast from "react-hot-toast";
 import SwipeableNotificationToast from "../Common/SwipeableNotificationToast.jsx";
 
+const isChunkLoadError = (error) => {
+    const msg = String(error?.message || error || '');
+    return (
+        msg.includes('Failed to fetch dynamically imported module') ||
+        msg.includes('Importing a module script failed') ||
+        msg.includes('error loading dynamically imported module') ||
+        msg.includes('Failed to load module script') ||
+        msg.includes("Strict MIME type checking") ||
+        msg.includes("Unexpected token '<'")
+    );
+};
+
 class ErrorBoundary extends React.Component {
     constructor(props) {
         super(props);
-        this.state = { hasError: false, error: null };
+        this.state = { hasError: false, error: null, isReloading: false };
     }
 
     static getDerivedStateFromError(error) {
         return { hasError: true, error };
     }
 
+    componentDidUpdate(prevProps) {
+        if (this.state.hasError && this.props.resetKey !== prevProps.resetKey) {
+            this.setState({ hasError: false, error: null, isReloading: false });
+        }
+    }
+
     componentDidCatch(error, errorInfo) {
         console.error("Dashboard caught an error:", error, errorInfo);
-        const msg = String(error?.message || error || '');
-        if (
-            msg.includes('Failed to fetch dynamically imported module') ||
-            msg.includes('Importing a module script failed') ||
-            msg.includes('error loading dynamically imported module') ||
-            msg.includes('Failed to load module script') ||
-            msg.includes("Strict MIME type checking") ||
-            msg.includes("Unexpected token '<'")
-        ) {
+        if (isChunkLoadError(error)) {
             const lastReload = sessionStorage.getItem('chunk_reload_timestamp');
             const now = Date.now();
             if (!lastReload || now - parseInt(lastReload, 10) > 10000) {
                 sessionStorage.setItem('chunk_reload_timestamp', String(now));
+                this.setState({ isReloading: true });
                 window.location.reload();
             }
         }
@@ -49,14 +60,27 @@ class ErrorBoundary extends React.Component {
 
     render() {
         if (this.state.hasError) {
+            if (this.state.isReloading) {
+                return (
+                    <div className="flex flex-col items-center justify-center min-h-[45vh] w-full py-16">
+                        <div className="w-8 h-8 border-3 border-orange-500 border-t-transparent rounded-full animate-spin"></div>
+                    </div>
+                );
+            }
+
+            const chunkErr = isChunkLoadError(this.state.error);
             return (
                 <div className="flex flex-col items-center justify-center min-h-[60vh] p-8 text-center">
                     <div className="w-16 h-16 rounded-2xl bg-orange-100 dark:bg-orange-950/40 text-orange-600 flex items-center justify-center mb-4 shadow-md">
                         <RefreshCw className="w-8 h-8 animate-spin" />
                     </div>
-                    <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">Updating Dashboard...</h2>
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2">
+                        {chunkErr ? 'Updating Dashboard...' : 'Something went wrong'}
+                    </h2>
                     <p className="text-gray-500 dark:text-gray-400 text-sm max-w-md mb-6">
-                        A new update was deployed. We're refreshing your session to load the latest features.
+                        {chunkErr
+                            ? "A new update was deployed. We're refreshing your session to load the latest features."
+                            : "An unexpected glitch interrupted this view. Tap below to reload."}
                     </p>
                     <button
                         onClick={() => window.location.reload()}
@@ -710,7 +734,7 @@ const DashboardLayout = () => {
                                     : 'p-4 sm:p-4 pb-24 lg:pb-6 overflow-y-auto hide-scrollbar'
                     }`}
                 >
-                    <ErrorBoundary>
+                    <ErrorBoundary resetKey={location.pathname}>
                         <Suspense fallback={
                             <div className="flex flex-col items-center justify-center min-h-[45vh] w-full py-16">
                                 <div className="w-8 h-8 border-3 border-orange-500 border-t-transparent rounded-full animate-spin"></div>

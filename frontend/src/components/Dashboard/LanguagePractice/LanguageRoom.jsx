@@ -15,6 +15,7 @@ import {
   useParticipants,
   useLocalParticipant,
   useRoomContext,
+  useMaybeRoomContext,
   useChat,
 } from '@livekit/components-react';
 import { Track, RoomEvent } from 'livekit-client';
@@ -3555,6 +3556,7 @@ export default function LanguageRoom() {
   const { roomName } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const maybeRoom = useMaybeRoomContext();
   const hasExplicitlyLeft = useRef(false);
 
   const { activeRoom, setActiveRoom, clearActiveRoom } = useLiveRoomPipStore();
@@ -3796,7 +3798,7 @@ export default function LanguageRoom() {
   }
 
   if (!user) return null;
-  if (loading && !activeRoom) return <RoomLoadingSpinner />;
+  if (loading || !activeRoom || activeRoom.roomName !== roomName || !token || !maybeRoom) return <RoomLoadingSpinner />;
   if (error) {
     const navSrc = sessionStorage.getItem('nav_source');
     const backPath = navSrc === 'social' ? '/dashboard/social' : '/dashboard/live-rooms';
