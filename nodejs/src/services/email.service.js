@@ -57,43 +57,68 @@ class EmailService {
 
         const html = `
             <!DOCTYPE html>
-            <html>
+            <html lang="en">
             <head>
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <meta name="color-scheme" content="light dark">
+                <meta name="supported-color-schemes" content="light dark">
                 <title>Your LearnProof AI Verification Code</title>
+                <style>
+                    :root {
+                        color-scheme: light dark;
+                        supported-color-schemes: light dark;
+                    }
+                    @media (prefers-color-scheme: dark) {
+                        .lp-email-bg { background-color: #0f172a !important; }
+                        .lp-email-card { background-color: #1e293b !important; border-color: #334155 !important; }
+                        .lp-email-inner { background-color: #111827 !important; border-color: #334155 !important; }
+                        .lp-email-title { color: #f8fafc !important; }
+                        .lp-email-text { color: #cbd5e1 !important; }
+                        .lp-email-muted { color: #94a3b8 !important; }
+                        .lp-email-otp { background-color: #271a12 !important; border-color: #f97316 !important; color: #fb923c !important; }
+                        .lp-email-footer { border-top-color: #334155 !important; color: #94a3b8 !important; }
+                    }
+                    [data-ogsc] .lp-email-bg { background-color: #0f172a !important; }
+                    [data-ogsc] .lp-email-card { background-color: #1e293b !important; border-color: #334155 !important; }
+                    [data-ogsc] .lp-email-inner { background-color: #111827 !important; border-color: #334155 !important; }
+                    [data-ogsc] .lp-email-title { color: #f8fafc !important; }
+                    [data-ogsc] .lp-email-text { color: #cbd5e1 !important; }
+                    [data-ogsc] .lp-email-muted { color: #94a3b8 !important; }
+                    [data-ogsc] .lp-email-otp { background-color: #271a12 !important; border-color: #f97316 !important; color: #fb923c !important; }
+                </style>
             </head>
-            <body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
-                <table width="100%" border="0" cellspacing="0" cellpadding="0" style="background-color: #f8fafc; padding: 40px 15px;">
+            <body class="lp-email-bg" bgcolor="#f8fafc" style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+                <table class="lp-email-bg" width="100%" bgcolor="#f8fafc" border="0" cellspacing="0" cellpadding="0" style="background-color: #f8fafc; padding: 40px 15px;">
                     <tr>
                         <td align="center">
-                            <table width="100%" border="0" cellspacing="0" cellpadding="0" style="max-width: 460px; background-color: #ffffff; border-radius: 24px; border: 1px solid #fed7aa; box-shadow: 0 16px 36px rgba(249, 115, 22, 0.08); overflow: hidden;">
+                            <table class="lp-email-card" width="100%" bgcolor="#ffffff" border="0" cellspacing="0" cellpadding="0" style="max-width: 460px; background-color: #ffffff; border-radius: 24px; border: 1px solid #fed7aa; box-shadow: 0 16px 36px rgba(249, 115, 22, 0.08); overflow: hidden;">
                                 <tr>
                                     <td align="center" style="padding: 32px 24px 20px 24px;">
                                         <h1 style="color: #ea580c; font-size: 24px; font-weight: 800; margin: 0; letter-spacing: -0.5px;">LearnProof AI</h1>
-                                        <p style="font-size: 13px; color: #64748b; margin: 4px 0 0 0;">AI-Powered Learning Platform</p>
+                                        <p class="lp-email-muted" style="font-size: 13px; color: #64748b; margin: 4px 0 0 0;">AI-Powered Learning Platform</p>
                                     </td>
                                 </tr>
                                 <tr>
                                     <td style="padding: 0 28px 28px 28px; text-align: center;">
-                                        <div style="background: linear-gradient(180deg, #fff7ed 0%, #ffffff 100%); border: 1px solid #ffedd5; border-radius: 20px; padding: 24px 16px;">
-                                            <h2 style="font-size: 17px; font-weight: 700; color: #0f172a; margin: 0 0 8px 0;">Sign-In Verification Code</h2>
-                                            <p style="font-size: 13px; color: #475569; margin: 0 0 20px 0; line-height: 1.5;">
+                                        <div class="lp-email-inner" style="background-color: #fff7ed; border: 1px solid #fed7aa; border-radius: 20px; padding: 24px 16px;">
+                                            <h2 class="lp-email-title" style="font-size: 17px; font-weight: 700; color: #0f172a; margin: 0 0 8px 0;">Sign-In Verification Code</h2>
+                                            <p class="lp-email-text" style="font-size: 13px; color: #475569; margin: 0 0 20px 0; line-height: 1.5;">
                                                 Enter this 6-digit code in the app to securely sign in to your LearnProof account.
                                             </p>
                                             
-                                            <div style="background-color: #f97316; color: #ffffff; font-size: 30px; font-weight: 800; letter-spacing: 7px; padding: 12px 24px; border-radius: 12px; display: inline-block; margin-bottom: 16px; box-shadow: 0 8px 18px rgba(249, 115, 22, 0.22);">
+                                            <div class="lp-email-otp" style="background-color: #ffffff; border: 2px solid #f97316; color: #ea580c; font-size: 30px; font-weight: 800; letter-spacing: 7px; padding: 12px 24px; border-radius: 12px; display: inline-block; margin-bottom: 16px;">
                                                 ${otpCode}
                                             </div>
                                             
-                                            <p style="font-size: 12px; color: #94a3b8; margin: 0;">
-                                                ⏱️ Valid for <strong>5 minutes</strong>. If you did not request this, please ignore this email.
+                                            <p class="lp-email-muted" style="font-size: 12px; color: #64748b; margin: 0;">
+                                                Valid for <strong>5 minutes</strong>. If you did not request this, please ignore this email.
                                             </p>
                                         </div>
                                     </td>
                                 </tr>
                                 <tr>
-                                    <td align="center" style="padding: 0 24px 24px 24px; font-size: 11px; color: #94a3b8; border-top: 1px solid #f1f5f9;">
+                                    <td class="lp-email-footer" align="center" style="padding: 16px 24px 24px 24px; font-size: 11px; color: #64748b; border-top: 1px solid #f1f5f9;">
                                         &copy; ${new Date().getFullYear()} LearnProof AI. All rights reserved.
                                     </td>
                                 </tr>

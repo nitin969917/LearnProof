@@ -88,7 +88,7 @@ createRoot(document.getElementById('root')).render(
         gutter={10}
         containerStyle={{
           zIndex: 99999999,
-          top: 24
+          top: 'max(24px, calc(var(--sat, env(safe-area-inset-top, 0px)) + 12px))'
         }}
         toastOptions={{
           duration: 3500,

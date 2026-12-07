@@ -241,13 +241,13 @@ const FAQSection = () => {
             Reach out directly to our team or explore all supported exams inside the portal.
           </p>
           <div className="mt-3.5 grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
-            <a
-              href="mailto:founder@learnproofai.com"
+            <Link
+              to="/support"
               className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-bold border border-orange-200/80 transition whitespace-nowrap"
             >
               <span>Contact Support</span>
               <ArrowRight size={13} />
-            </a>
+            </Link>
             <a
               href="#exams"
               className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 text-xs font-bold border border-gray-200/80 transition whitespace-nowrap"
