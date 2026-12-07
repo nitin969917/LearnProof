@@ -1523,6 +1523,8 @@ const Classroom = () => {
   const [copiedIndex, setCopiedIndex] = useState(null);
   const aiChatBottomRef = useRef(null);
   const aiChatCardRef = useRef(null);
+  const aiChatMessagesRef = useRef(null);
+  const [rightSidebarMode, setRightSidebarMode] = useState('parts');
 
   // AI Chat Paper Style View Mode ('clean' | 'ruled' | 'grid' | 'chalkboard')
   const [chatViewMode, setChatViewMode] = useState(() => {
@@ -1546,11 +1548,17 @@ const Classroom = () => {
   };
 
   useEffect(() => {
-    // Auto-scroll to bottom of AI chat when new messages arrive or loading
-    if (activeTab === 'ai-chat') {
-      aiChatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    // Smoothly scroll ONLY inside the AI chat message container when messages/loading change
+    if (activeTab === 'ai-chat' && aiChatMessagesRef.current) {
+      const container = aiChatMessagesRef.current;
+      requestAnimationFrame(() => {
+        container.scrollTo({
+          top: container.scrollHeight,
+          behavior: 'smooth'
+        });
+      });
     }
-  }, [aiChatMessages, aiChatLoading, activeTab]);
+  }, [aiChatMessages.length, aiChatLoading]);
 
   useEffect(() => {
     // Load persisted AI chat when changing videos or part scope
@@ -1612,41 +1620,39 @@ const Classroom = () => {
       const parentRect = scrollableParent.getBoundingClientRect();
       if (chatEl) {
         const chatRect = chatEl.getBoundingClientRect();
-        if (chatRect.bottom > parentRect.bottom - 8) {
-          scrollableParent.scrollBy({ top: chatRect.bottom - parentRect.bottom + 12, behavior: 'smooth' });
-        } else if (tabsEl && tabsEl.getBoundingClientRect().top > parentRect.top + 8) {
-          scrollableParent.scrollBy({ top: tabsEl.getBoundingClientRect().top - parentRect.top, behavior: 'smooth' });
+        const neededForBottom = chatRect.bottom > parentRect.bottom - 10
+          ? chatRect.bottom - parentRect.bottom + 14
+          : 0;
+        const neededForTabs = tabsEl && tabsEl.getBoundingClientRect().top > parentRect.top + 8
+          ? tabsEl.getBoundingClientRect().top - parentRect.top
+          : 0;
+        const delta = Math.max(neededForBottom, neededForTabs);
+        if (delta > 6) {
+          scrollableParent.scrollTo({
+            top: scrollableParent.scrollTop + delta,
+            behavior: 'smooth'
+          });
         }
-      } else {
-        scrollToTabs(true);
+      } else if (tabsEl) {
+        scrollToAiChat();
       }
       return;
     }
 
     const satPx = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0;
-    const tabsTop = tabsEl ? tabsEl.getBoundingClientRect().top : 0;
+    const tabsDelta = tabsEl ? (tabsEl.getBoundingClientRect().top - satPx) : 0;
+    const bottomDelta = chatEl ? (chatEl.getBoundingClientRect().bottom - (window.innerHeight - 10)) : 0;
+    const maxAllowedDelta = tabsEl ? Math.max(0, tabsDelta) : bottomDelta;
+    const targetDelta = tabsEl
+      ? (tabsDelta > 8 ? tabsDelta : Math.max(0, bottomDelta))
+      : Math.max(0, bottomDelta);
 
-    if (tabsEl && tabsTop > satPx + 12) {
-      const targetTop = Math.max(0, window.scrollY + tabsTop - satPx);
-      window.scrollTo({ top: targetTop, behavior: 'smooth' });
-      setTimeout(() => {
-        const updated = aiChatCardRef.current;
-        if (!updated) return;
-        const bottom = updated.getBoundingClientRect().bottom;
-        const maxBottom = window.innerHeight - 10;
-        if (bottom > maxBottom) {
-          window.scrollBy({ top: bottom - maxBottom, behavior: 'smooth' });
-        }
-      }, 280);
-      return;
-    }
-
-    if (chatEl) {
-      const rect = chatEl.getBoundingClientRect();
-      const maxBottom = window.innerHeight - 10;
-      if (rect.bottom > maxBottom) {
-        window.scrollBy({ top: rect.bottom - maxBottom, behavior: 'smooth' });
-      }
+    const finalDelta = Math.min(Math.max(0, targetDelta), Math.max(maxAllowedDelta, bottomDelta));
+    if (finalDelta > 6) {
+      window.scrollTo({
+        top: Math.max(0, window.scrollY + finalDelta),
+        behavior: 'smooth'
+      });
     }
   };
 
@@ -1662,7 +1668,7 @@ const Classroom = () => {
     setActiveTab(tabId);
     if (forceScroll) {
       setTimeout(() => {
-        scrollToTabs(true);
+        scrollToAiChat();
       }, 60);
     }
   };
@@ -1676,7 +1682,7 @@ const Classroom = () => {
     const question = (customQuestion || aiChatInput).trim();
     if (!question || aiChatLoading || !video?.vid) return;
 
-    scrollToTabs(true);
+    scrollToAiChat();
     const userMsg = { role: 'user', content: question, timestamp: new Date() };
     const updatedWithUser = [...aiChatMessages, userMsg];
     updateAiMessages(updatedWithUser);
@@ -2351,7 +2357,7 @@ const Classroom = () => {
       toast.success("Code Editor enabled for this course", { id: 'code-editor-toggle' });
       setActiveTab('code-editor');
       setTimeout(() => {
-        scrollToTabs(true);
+        scrollToAiChat();
       }, 60);
     } else {
       toast.success("Code Editor hidden for this course", { id: 'code-editor-toggle' });
@@ -2376,7 +2382,7 @@ const Classroom = () => {
     }
     setActiveTab('code-editor');
     setTimeout(() => {
-      scrollToTabs(true);
+      scrollToAiChat();
     }, 60);
   };
 
@@ -2466,16 +2472,14 @@ const Classroom = () => {
 
   useEffect(() => {
     const el = document.getElementById(`classroom-tab-${activeTab}`);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    if (el && el.parentElement && el.parentElement.scrollWidth > el.parentElement.clientWidth) {
+      const parent = el.parentElement;
+      const targetLeft = el.offsetLeft - parent.clientWidth / 2 + el.clientWidth / 2;
+      parent.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
     }
     if (activeTab === 'ai-chat') {
-      const t1 = setTimeout(() => scrollToAiChat(), 220);
-      const t2 = setTimeout(() => scrollToAiChat(), 420);
-      return () => {
-        clearTimeout(t1);
-        clearTimeout(t2);
-      };
+      const timer = setTimeout(() => scrollToAiChat(), 210);
+      return () => clearTimeout(timer);
     }
   }, [activeTab]);
 
@@ -4189,7 +4193,7 @@ const Classroom = () => {
           </div>
         </div>
 
-        <div className="flex flex-col flex-1 lg:overflow-y-auto w-full max-w-full bg-white dark:bg-gray-900 transition-colors duration-200">
+        <div className="flex flex-col flex-1 lg:overflow-y-auto scroll-smooth w-full max-w-full bg-white dark:bg-gray-900 transition-colors duration-200">
           {/* Enhanced Video Player. Phones use an in-page fullscreen stage so iOS cannot open the system video view. */}
           <div 
             ref={playerContainerRef} 
@@ -5579,7 +5583,9 @@ const Classroom = () => {
 
                       {/* Message Stream Directly Connected to Input */}
                       {aiChatMessages.length > 0 && (
-                        <div className={`space-y-4 overflow-y-auto p-3.5 sm:p-4 custom-scrollbar flex-1 min-h-0 transition-colors ${
+                        <div
+                          ref={aiChatMessagesRef}
+                          className={`space-y-4 overflow-y-auto scroll-smooth overscroll-contain p-3.5 sm:p-4 custom-scrollbar flex-1 min-h-0 transition-colors ${
                           chatViewMode === 'chalkboard'
                             ? 'bg-slate-950'
                             : (chatViewMode !== 'clean'
@@ -6817,10 +6823,28 @@ const Classroom = () => {
         </div>
 
       {/* Premium Playlist Sidebar */}
-      {playlist && (
+      {playlist && (videoParts.length === 0 || rightSidebarMode === 'playlist') && (
         <div className="hidden lg:flex w-full lg:w-80 bg-white dark:bg-slate-900 border-t lg:border-t-0 lg:border-l border-gray-100 dark:border-slate-800 lg:h-screen lg:overflow-hidden flex-col">
           {/* Sidebar Header */}
           <div className="px-4 py-4 border-b border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-10">
+            {videoParts.length > 0 && (
+              <div className="grid grid-cols-2 gap-1 p-1 mb-3 rounded-xl bg-gray-100 dark:bg-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setRightSidebarMode('parts')}
+                  className="py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-slate-400 hover:text-gray-800 dark:hover:text-white transition cursor-pointer"
+                >
+                  Parts ({videoParts.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRightSidebarMode('playlist')}
+                  className="py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-white dark:bg-slate-900 text-orange-600 shadow-xs cursor-pointer"
+                >
+                  Playlist
+                </button>
+              </div>
+            )}
             <div className="flex items-center gap-3 mb-2">
               <div className="p-1.5 bg-orange-500 text-white rounded-lg">
                 <PlayCircle size={16} />
@@ -6939,8 +6963,8 @@ const Classroom = () => {
         </div>
       )}
 
-      {/* Desktop Left Sidebar for Divided Video Parts */}
-      {videoParts.length > 0 && (() => {
+      {/* Desktop Right Sidebar for Divided Video Parts (matches Playlist placement) */}
+      {videoParts.length > 0 && (!playlist || rightSidebarMode === 'parts') && (() => {
         const completedCount = videoParts.filter((p) => p.isCompleted).length;
         let totalPartsSec = 0;
         let watchedPartsSec = 0;
@@ -6957,9 +6981,27 @@ const Classroom = () => {
         const paginatedParts = videoParts.slice((safePartsPage - 1) * ITEMS_PER_PAGE, safePartsPage * ITEMS_PER_PAGE);
 
         return (
-          <div className="hidden lg:flex w-full lg:w-80 shrink-0 lg:order-first bg-white dark:bg-slate-900 border-t lg:border-t-0 lg:border-r border-gray-100 dark:border-slate-800 lg:h-screen lg:overflow-hidden flex-col">
+          <div className="hidden lg:flex w-full lg:w-80 shrink-0 bg-white dark:bg-slate-900 border-t lg:border-t-0 lg:border-l border-gray-100 dark:border-slate-800 lg:h-screen lg:overflow-hidden flex-col">
             {/* Sidebar Header */}
             <div className="px-4 py-4 border-b border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-10">
+              {playlist && (
+                <div className="grid grid-cols-2 gap-1 p-1 mb-3 rounded-xl bg-gray-100 dark:bg-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => setRightSidebarMode('parts')}
+                    className="py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-white dark:bg-slate-900 text-orange-600 shadow-xs cursor-pointer"
+                  >
+                    Parts ({videoParts.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRightSidebarMode('playlist')}
+                    className="py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-slate-400 hover:text-gray-800 dark:hover:text-white transition cursor-pointer"
+                  >
+                    Playlist
+                  </button>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2 mb-2">
                 <div className="flex items-center gap-2.5">
                   <div className="p-1.5 bg-orange-500 text-white rounded-lg">
@@ -7031,7 +7073,7 @@ const Classroom = () => {
                     onClick={() => handleSelectPart(part)}
                     className={`group flex gap-3 p-3 cursor-pointer transition-all duration-200 ${
                       isActive
-                        ? 'bg-orange-50 dark:bg-orange-900/10 border-l-2 border-orange-500'
+                        ? 'bg-orange-50 dark:bg-orange-900/10 border-r-2 border-orange-500'
                         : 'hover:bg-gray-50 dark:hover:bg-slate-800/60'
                     }`}
                   >
