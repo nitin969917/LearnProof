@@ -3,14 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import { useSocialMessageStore } from "../../store/socialMessageStore";
 import axios from "axios";
-import toast from "react-hot-toast";
 import { 
     Search,
     BookOpen, 
     GraduationCap, 
     Video,
     Library, 
-    Share2, 
     ArrowRight, 
     ChevronLeft, 
     ChevronRight,
@@ -23,6 +21,8 @@ import { motion } from "framer-motion";
 import { useRef } from "react";
 import apiCache from "../../utils/apiCache";
 import { examApi } from "../../exam/examApi";
+import ExamAffiliateModal from "../../exam/ExamAffiliateModal";
+import ReferEarnCard from "../../exam/ReferEarnCard";
 import CalendarCard from "./CalendarCard";
 import CompletedSection from "./CompletedSection";
 import ContinueWatching from "./ContinueWatching";
@@ -64,7 +64,7 @@ const DashboardHome = () => {
         }
     };
 
-    const [referralCode, setReferralCode] = useState(user?.referralCode || "");
+    const [affiliateOpen, setAffiliateOpen] = useState(false);
 
     useEffect(() => {
         if (!token) return;
@@ -73,81 +73,6 @@ const DashboardHome = () => {
         }, 1200);
         return () => clearTimeout(timer);
     }, [token]);
-
-    useEffect(() => {
-        if (!token) return;
-        apiCache.fetchSWR({
-            key: `user:referral:${userKey}`,
-            fetcher: async () => {
-                let data;
-                if (typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.()) {
-                    const { CapacitorHttp } = await import('@capacitor/core');
-                    const res = await CapacitorHttp.get({
-                        url: `${import.meta.env.VITE_BACKEND_URL || 'https://api.learnproofai.com'}/api/referrals/my-code`,
-                        headers: { Authorization: `Bearer ${token}` },
-                        params: { idToken: token, token }
-                    });
-                    data = res.data;
-                } else {
-                    const res = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/referrals/my-code`, {
-                        headers: { Authorization: `Bearer ${token}` },
-                        params: { idToken: token, token }
-                    });
-                    data = res.data;
-                }
-                return data;
-            },
-            onSuccess: (data) => {
-                if (data?.success && data?.referralCode) {
-                    setReferralCode(data.referralCode);
-                }
-            },
-            onError: (err) => {
-                console.debug('Failed to fetch referral code:', err);
-            }
-        });
-    }, [token, userKey]);
-
-    const handleShare = async () => {
-        const origin = window.location.origin;
-        const shareUrl = referralCode ? `${origin}/?ref=${referralCode}` : origin;
-        const shareText = referralCode
-            ? `Hey! Join me on LearnProof AI to learn from any YouTube playlist with AI notes, quizzes, and live study rooms! Use my invite link: ${shareUrl}`
-            : `Join me on LearnProof AI — the smartest way to learn from YouTube videos and study notes! ${shareUrl}`;
-
-        const shareData = {
-            title: 'LearnProof AI - Master Any Subject',
-            text: shareText,
-            url: shareUrl,
-        };
-
-        if (navigator.share && navigator.canShare && navigator.canShare(shareData)) {
-            try {
-                await navigator.share(shareData);
-                return;
-            } catch (err) {
-                if (err.name !== 'AbortError') {
-                    navigator.clipboard.writeText(shareUrl);
-                    toast.success('Referral link copied to clipboard!');
-                }
-                return;
-            }
-        } else if (navigator.share) {
-            try {
-                await navigator.share(shareData);
-                return;
-            } catch (err) {
-                if (err.name !== 'AbortError') {
-                    navigator.clipboard.writeText(shareUrl);
-                    toast.success('Referral link copied to clipboard!');
-                }
-                return;
-            }
-        } else {
-            navigator.clipboard.writeText(shareUrl);
-            toast.success('Referral link copied to clipboard!');
-        }
-    };
 
     useEffect(() => {
         let active = true;
@@ -631,27 +556,9 @@ const DashboardHome = () => {
                     <CalendarCard />
                     {/* Completed Videos List (Mobile only) */}
                     <CompletedSection />
-                    {/* Mobile Share Card - with tight spacing to calendar */}
-                    <div className="bg-[#FFFBF7] dark:bg-gray-800/40 rounded-2xl border border-orange-200 dark:border-gray-700/50 p-3.5 flex flex-row items-center justify-between gap-3 shadow-sm hover:shadow-md transition-all">
-                        <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-9 h-9 rounded-xl bg-orange-100/70 dark:bg-orange-950/40 text-orange-500 flex items-center justify-center shrink-0">
-                                <Share2 size={18} />
-                            </div>
-                            <div className="min-w-0">
-                                <h3 className="font-bold text-gray-900 dark:text-white text-xs leading-tight">
-                                    Share LearnProof AI
-                                </h3>
-                                <p className="text-[10px] text-gray-500/80 dark:text-slate-400 font-medium mt-0.5 line-clamp-1">
-                                    {referralCode ? `Code: ${referralCode} • Invite friends & learn together` : 'Invite your friends and learn together.'}
-                                </p>
-                            </div>
-                        </div>
-                        <button
-                            onClick={handleShare}
-                            className="shrink-0 px-3.5 py-1.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs transition-all cursor-pointer shadow-sm shadow-orange-500/20 active:scale-95 flex items-center gap-1.5"
-                        >
-                            <Share2 size={12} /> Share
-                        </button>
+                    {/* Mobile Refer & Earn Card */}
+                    <div className="pt-3 border-t border-gray-200/70 dark:border-gray-800">
+                        <ReferEarnCard onOpen={() => setAffiliateOpen(true)} />
                     </div>
                 </div>
 
@@ -660,27 +567,9 @@ const DashboardHome = () => {
                     <CompletedSection />
                 </div>
 
-                {/* 8. SHARE CARD SECTION (Desktop - at the very end of all main sections) */}
-                <div className="hidden lg:flex bg-[#FFFBF7] dark:bg-gray-800/40 rounded-2xl border border-orange-200 dark:border-gray-700/50 p-3.5 flex flex-row items-center justify-between gap-3 shadow-sm hover:shadow-md transition-all mt-4">
-                    <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-orange-100/70 dark:bg-orange-950/40 text-orange-500 flex items-center justify-center shrink-0">
-                            <Share2 size={18} />
-                        </div>
-                        <div className="min-w-0">
-                            <h3 className="font-bold text-gray-900 dark:text-white text-sm leading-tight">
-                                Share LearnProof AI
-                            </h3>
-                            <p className="text-xs text-gray-500/80 dark:text-slate-400 font-medium mt-0.5 line-clamp-1">
-                                {referralCode ? `Code: ${referralCode} • Invite friends & learn together` : 'Invite your friends and learn together.'}
-                            </p>
-                        </div>
-                    </div>
-                    <button
-                        onClick={handleShare}
-                        className="shrink-0 px-4 py-2 rounded-full bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs transition-all cursor-pointer shadow-sm shadow-orange-500/20 active:scale-95 flex items-center gap-1.5"
-                    >
-                        <Share2 size={12} /> Share
-                    </button>
+                {/* 8. REFER & EARN CARD SECTION (Desktop - at the very end of all main sections) */}
+                <div className="hidden lg:block pt-4 border-t border-gray-200/70 dark:border-gray-800 mt-4">
+                    <ReferEarnCard onOpen={() => setAffiliateOpen(true)} />
                 </div>
             </div>
 
@@ -690,6 +579,15 @@ const DashboardHome = () => {
                 <DailyTasksCard />
                 <CalendarCard />
             </div>
+
+            <ExamAffiliateModal
+                isOpen={affiliateOpen}
+                onCourseUnlocked={() => {
+                    examApi.prefetch({ force: true });
+                    navigate('/exam');
+                }}
+                onClose={() => setAffiliateOpen(false)}
+            />
         </div> );
 };
 
