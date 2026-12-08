@@ -21,14 +21,14 @@ const DURATION_LIST = [
 ];
 
 const SHORT_DESCRIPTIONS = {
-    MHT_CET_PCM: 'All Physics, Chemistry & Maths PYQs + mocks',
-    MHT_CET_PCB: 'All Physics, Chemistry & Biology PYQs + mocks',
-    CET_COMBO: 'Both MHT-CET PCM & PCB PYQs + shift mocks',
-    NEET: 'All NEET Physics, Chemistry & Biology PYQs + mocks',
-    JEE: 'JEE Main & Advanced PYQs + shift mocks',
-    PCM_COMBO: 'MHT-CET PCM + JEE Main & Advanced together',
-    PCB_COMBO: 'MHT-CET PCB + NEET (UG) together',
-    ALL_EXAMS: 'MHT-CET (PCM & PCB), JEE & NEET all unlocked',
+    MHT_CET_PCM: '98+ CET PCM CBT mocks, Mistake Vault & unlimited AI',
+    MHT_CET_PCB: 'All CET PCB shift mocks, Mistake Vault & unlimited AI',
+    CET_COMBO: 'Both CET PCM & PCB CBT mocks, Mistake Vault & AI',
+    NEET: 'Complete NEET CBT shift mocks, Mistake Vault & AI Tutor',
+    JEE: 'JEE Main & Adv CBT mocks, Mistake Vault & AI Tutor',
+    PCM_COMBO: 'CET PCM + JEE Main & Adv CBT mocks + Mistake Vault',
+    PCB_COMBO: 'CET PCB + NEET CBT mocks + Mistake Vault',
+    ALL_EXAMS: 'All 5 streams · CBT Mocks, Mistake Vault & Unlimited AI',
 };
 
 function loadRazorpayScript() {
@@ -347,7 +347,7 @@ export default function ExamPaywallModal({
                                 Unlock Full Access
                             </h3>
                             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-snug">
-                                {reasonMessage || 'All chapter PYQs, shift mocks & AI Mistake Vault'}
+                                {reasonMessage || 'Beyond free static PYQs: CBT timers, Auto Mistake Vault & AI Weak-Topic Radar'}
                             </p>
                         </div>
                     </div>
@@ -362,6 +362,36 @@ export default function ExamPaywallModal({
 
                 {/* Body */}
                 <div className="flex-1 overflow-y-auto px-5 pb-5 space-y-4">
+                    {/* Compact Value Comparison: Why Paid Pass > Free Static PYQ Sites */}
+                    <div className="p-3 rounded-2xl bg-gradient-to-br from-orange-50/80 via-amber-50/40 to-white dark:from-slate-800/80 dark:via-slate-800/50 dark:to-slate-900 border border-orange-200/60 dark:border-slate-700/70 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-black uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                                Why LearnProof vs Free PYQ Sites
+                            </span>
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                                Set 1 &amp; 2 Papers Free + Unlimited AI
+                            </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-1.5 text-[11px] text-gray-700 dark:text-slate-200 font-semibold">
+                            <div className="flex items-center gap-1.5">
+                                <Check size={12} className="text-emerald-500 shrink-0" />
+                                <span className="truncate">Official CBT Shift Timers</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <Check size={12} className="text-emerald-500 shrink-0" />
+                                <span className="truncate">Auto Mistake Vault Re-Tests</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <Check size={12} className="text-emerald-500 shrink-0" />
+                                <span className="truncate">AI Weak-Chapter Radar</span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                                <Check size={12} className="text-emerald-500 shrink-0" />
+                                <span className="truncate">Ad-Free &amp; Step AI Tutor</span>
+                            </div>
+                        </div>
+                    </div>
+
                     {/* Compact Segmented Duration Switcher */}
                     <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-gray-100 dark:bg-gray-800">
                         {DURATION_LIST.map((d) => {

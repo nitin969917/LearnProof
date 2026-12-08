@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, Target, ArrowRight, AlertTriangle } from 'lucide-react';
+import { Sparkles, Target, ArrowRight, AlertTriangle, PlayCircle } from 'lucide-react';
 import QuizMathText from '../components/Common/QuizMathText';
 import { examApi, examError } from './examApi';
 import ExamPaywallModal from './ExamPaywallModal';
@@ -114,6 +114,15 @@ export default function ExamWeakTopicsCard({ boardCode, boardName }) {
                             <span>{aiLoading ? 'Building Plan...' : 'AI Study Plan'}</span>
                         </button>
                     ) : null}
+                    <button
+                        type="button"
+                        onClick={() => navigate('/dashboard/library')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-gray-100 hover:bg-orange-50 text-gray-700 hover:text-orange-600 dark:bg-gray-700/70 dark:text-gray-200 dark:hover:text-orange-300 border border-gray-200/80 dark:border-gray-600 transition-colors cursor-pointer"
+                        title="Revise weak topics with YouTube One-Shot Lectures & AI Notes"
+                    >
+                        <PlayCircle size={12} className="text-orange-500" />
+                        <span>Revise in Hub</span>
+                    </button>
                 </div>
             </div>
 

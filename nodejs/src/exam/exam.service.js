@@ -1246,9 +1246,34 @@ async function askQuestionDoubt(user, attemptId, questionId, body = {}) {
     const history = Array.isArray(body.history) ? body.history : [];
     const imageFilenames = extractExamImageFilenames(loc.stem, options);
 
-    // Fair-use daily guard on free tier (Set 1 & free papers get generous GCP-backed AI access)
+    // Unlimited AI Tutor inside free Set 1 chapter practice and the 2 free shift papers per exam.
+    // Outside those free attempts, keep a high daily fair-use guard (FREE_DAILY_AI_DOUBTS).
     const entitled = await hasBoardAccess(user, attempt.board?.code);
+    let unlimitedForFreeAttempt = false;
     if (!entitled) {
+        if (attempt.mode === 'CHAPTER') {
+            const setMatch = String(attempt.title || '').match(/·\s*Set\s+(\d+)/i);
+            const setNum = setMatch ? Number(setMatch[1]) : 1;
+            if (setNum <= FREE_LIMITS.FREE_CHAPTER_SETS) {
+                unlimitedForFreeAttempt = true;
+            }
+        } else if (attempt.mode === 'PAPER' && attempt.paperId && attempt.boardId) {
+            const boardPapers = await prisma.examPaper.findMany({
+                where: { boardId: attempt.boardId },
+                orderBy: { id: 'asc' },
+                select: { id: true, title: true },
+            });
+            const freePaperIds = boardPapers
+                .filter((p) => !/sample/i.test(p.title))
+                .slice(0, FREE_LIMITS.FREE_PAPERS_PER_BOARD)
+                .map((p) => p.id);
+            if (freePaperIds.includes(attempt.paperId)) {
+                unlimitedForFreeAttempt = true;
+            }
+        }
+    }
+
+    if (!entitled && !unlimitedForFreeAttempt) {
         try {
             const today = new Date().toISOString().slice(0, 10);
             const rateKey = `exam:ai_daily:${userId}:${today}`;

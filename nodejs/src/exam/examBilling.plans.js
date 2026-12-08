@@ -96,7 +96,7 @@ const DURATION_OPTIONS = {
 const FREE_LIMITS = {
     FREE_CHAPTER_SETS: 1,      // Set 1 (Questions 1-30) free in every chapter
     FREE_PAPERS_PER_BOARD: 2,  // First 2 official shift papers free per stream
-    FREE_DAILY_AI_DOUBTS: 45,  // Generous GCP-credit backed daily fair-use on free accounts
+    FREE_DAILY_AI_DOUBTS: 150, // Higher daily fair-use on other attempts; Set 1 & 2 free papers have unlimited AI
 };
 
 function resolvePlanKeyForBoard(boardCode) {

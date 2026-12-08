@@ -646,7 +646,7 @@ export default function ExamHome() {
                                     </span>
                                 </div>
                                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium">
-                                    Select an examination below for chapter-wise PYQs &amp; official shift mock papers
+                                    Timed CBT shift mocks, Auto Mistake Vault, Weak-Topic Radar &amp; Unlimited AI Doubt Tutor — Set 1 &amp; 2 Full Papers free
                                 </p>
                             </div>
                         </div>
