@@ -1262,21 +1262,21 @@ const LandingContent = ({
               className="w-full pt-2 flex flex-col items-center lg:items-start"
             >
               {/* Primary + Minimal Secondary CTA Group */}
-              <div className="w-full sm:w-auto flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4 sm:gap-6">
+              <div className="w-full sm:w-auto flex flex-wrap items-center justify-center lg:justify-start gap-2.5 sm:gap-5">
                 <button
                   type="button"
                   onClick={() => handleExamAction()}
-                  className="group w-full max-w-[340px] sm:max-w-none sm:w-auto inline-flex items-center justify-center gap-2 h-[42px] sm:h-[44px] px-7 sm:px-8 bg-gradient-to-r from-orange-600 to-red-500 hover:from-orange-700 hover:to-red-600 text-white rounded-2xl text-[15px] font-bold tracking-tight shadow-[0_8px_22px_rgba(249,115,22,0.28)] hover:shadow-[0_12px_28px_rgba(249,115,22,0.38)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
+                  className="group w-auto inline-flex items-center justify-center gap-1.5 h-9 sm:h-[42px] px-4 sm:px-6 bg-gradient-to-r from-orange-600 to-red-500 hover:from-orange-700 hover:to-red-600 text-white rounded-xl sm:rounded-2xl text-[13px] sm:text-[15px] font-bold tracking-tight shadow-[0_6px_18px_rgba(249,115,22,0.25)] hover:shadow-[0_10px_24px_rgba(249,115,22,0.35)] transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer whitespace-nowrap"
                 >
-                  <span>Start Practising Free</span>
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 shrink-0" />
+                  <span>Start Practising</span>
+                  <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 transition-transform group-hover:translate-x-0.5 shrink-0" />
                 </button>
                 <button
                   type="button"
                   onClick={() => document.getElementById('product-demo')?.scrollIntoView({ behavior: 'smooth' })}
-                  className="group inline-flex items-center justify-center gap-2 text-[15px] font-bold text-slate-900 hover:text-orange-600 transition-colors duration-200 cursor-pointer whitespace-nowrap py-1"
+                  className="group inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-[13px] sm:text-[15px] font-bold text-slate-900 hover:text-orange-600 transition-colors duration-200 cursor-pointer whitespace-nowrap rounded-xl hover:bg-orange-50/70"
                 >
-                  <PlayCircle className="w-[18px] h-[18px] text-slate-700 group-hover:text-orange-600 transition-colors shrink-0" />
+                  <PlayCircle className="w-4 h-4 sm:w-[18px] sm:h-[18px] text-slate-700 group-hover:text-orange-600 transition-colors shrink-0" />
                   <span>See How It Works</span>
                 </button>
               </div>
@@ -1293,10 +1293,10 @@ const LandingContent = ({
                 </div>
                 <div
                   className="flex items-center gap-1 sm:gap-1.5 shrink-0 whitespace-nowrap"
-                  title="Free practice sets and selected examination papers after signing in"
+                  title="Detailed step-by-step solutions and instant score analysis"
                 >
                   <CheckCircle className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-500 shrink-0" />
-                  <span>Free to Start</span>
+                  <span>Instant Solutions</span>
                 </div>
               </div>
 

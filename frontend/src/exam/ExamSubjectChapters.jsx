@@ -471,10 +471,6 @@ export default function ExamSubjectChapters() {
                                                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[9px] font-black uppercase shrink-0">
                                                         <Lock size={9} /> PRO
                                                     </span>
-                                                ) : s.setNumber <= allowedFreeSets && !hasPass ? (
-                                                    <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[9px] font-black uppercase shrink-0">
-                                                        FREE
-                                                    </span>
                                                 ) : isLive ? (
                                                     <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" title="In progress" />
                                                 ) : isDone ? (

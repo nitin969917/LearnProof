@@ -459,15 +459,6 @@ export default function ExamHome() {
                             <h3 className="text-[15px] sm:text-base font-black text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors leading-tight truncate">
                                 {item.name}
                             </h3>
-                            {billingStatus?.unlockedBoards?.includes(item.code) ? (
-                                <span
-                                    title="Full access unlocked"
-                                    className="inline-flex items-center gap-1 text-[10px] font-semibold leading-none px-1.5 py-0.5 rounded-full bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400 shrink-0"
-                                >
-                                    <CheckCircle2 size={10} strokeWidth={2.4} />
-                                    <span>Unlocked</span>
-                                </span>
-                            ) : null}
                         </div>
                         <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium mt-0.5 truncate">
                             {meta.subtitle}
@@ -743,12 +734,7 @@ export default function ExamHome() {
                                 <Gift size={13} />
                                 <span>Earn 20%</span>
                             </button>
-                            {billingStatus?.unlockedBoards?.includes(board?.code) ? (
-                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold shrink-0">
-                                    <CheckCircle2 size={12} strokeWidth={2.4} />
-                                    <span>Pro Unlocked</span>
-                                </span>
-                            ) : (
+                            {!billingStatus?.unlockedBoards?.includes(board?.code) ? (
                                 <button
                                     type="button"
                                     onClick={() => setPaywallState({ open: true, boardCode: board?.code || boardCode || 'MHT_CET_PCM', reason: `Unlock all ${board?.name || examBadge} practice sets, shift mocks & Mistake Vault.` })}
@@ -757,7 +743,7 @@ export default function ExamHome() {
                                     <Crown size={13} />
                                     <span>Unlock All</span>
                                 </button>
-                            )}
+                            ) : null}
                         </div>
                     </div>
                     {renderExpiringPassBanner(board?.code)}
@@ -1071,11 +1057,6 @@ export default function ExamHome() {
                                                             <span className="text-[10px] font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/50 px-2 py-0.5 rounded-md border border-orange-200/60 dark:border-orange-900/40">
                                                                 Official Paper
                                                             </span>
-                                                            {isFreePaper && !hasBoardPass ? (
-                                                                <span className="text-[10px] font-black uppercase text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-md border border-emerald-200/60">
-                                                                    FREE
-                                                                </span>
-                                                            ) : null}
                                                             {isLocked ? (
                                                                 <span className="inline-flex items-center gap-1 text-[10px] font-black uppercase text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded-md border border-amber-200/60">
                                                                     <Lock size={10} /> PRO

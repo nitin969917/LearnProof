@@ -4,9 +4,7 @@ import {
     AlertTriangle,
     ArrowRight,
     Atom,
-    CheckCircle2,
     ChevronDown,
-    Crown,
     Dna,
     FileCheck2,
     Flame,
@@ -15,7 +13,6 @@ import {
     TrendingUp,
 } from 'lucide-react';
 import { examApi } from '../../exam/examApi';
-import ExamPaywallModal from '../../exam/ExamPaywallModal';
 
 const STREAM_CARDS = [
     {
@@ -28,7 +25,7 @@ const STREAM_CARDS = [
         icon: Atom,
         cardBg: 'from-orange-50/95 via-amber-50/50 to-white dark:from-orange-950/35 dark:via-gray-800 dark:to-gray-800',
         border: 'border-orange-200/80 dark:border-orange-800/50 hover:border-orange-400',
-        activeRing: 'ring-2 ring-orange-500/80 border-orange-400',
+        activeRing: 'ring-2 ring-orange-500 border-orange-500 shadow-md shadow-orange-500/15',
         iconBg: 'bg-orange-500 text-white',
         pillBg: 'bg-orange-100 text-orange-700 dark:bg-orange-950/70 dark:text-orange-300',
         ctaText: 'text-orange-600 dark:text-orange-400',
@@ -44,7 +41,7 @@ const STREAM_CARDS = [
         icon: Dna,
         cardBg: 'from-purple-50/90 via-fuchsia-50/40 to-white dark:from-purple-950/35 dark:via-gray-800 dark:to-gray-800',
         border: 'border-purple-200/80 dark:border-purple-800/50 hover:border-purple-400',
-        activeRing: 'ring-2 ring-purple-500/80 border-purple-400',
+        activeRing: 'ring-2 ring-purple-500 border-purple-500 shadow-md shadow-purple-500/15',
         iconBg: 'bg-purple-600 text-white',
         pillBg: 'bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300',
         ctaText: 'text-purple-600 dark:text-purple-400',
@@ -60,7 +57,7 @@ const STREAM_CARDS = [
         icon: Atom,
         cardBg: 'from-blue-50/90 via-sky-50/40 to-white dark:from-blue-950/35 dark:via-gray-800 dark:to-gray-800',
         border: 'border-blue-200/80 dark:border-blue-800/50 hover:border-blue-400',
-        activeRing: 'ring-2 ring-blue-500/80 border-blue-400',
+        activeRing: 'ring-2 ring-blue-500 border-blue-500 shadow-md shadow-blue-500/15',
         iconBg: 'bg-blue-600 text-white',
         pillBg: 'bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300',
         ctaText: 'text-blue-600 dark:text-blue-400',
@@ -76,7 +73,7 @@ const STREAM_CARDS = [
         icon: Layers,
         cardBg: 'from-indigo-50/90 via-slate-50/40 to-white dark:from-indigo-950/35 dark:via-gray-800 dark:to-gray-800',
         border: 'border-indigo-200/80 dark:border-indigo-800/50 hover:border-indigo-400',
-        activeRing: 'ring-2 ring-indigo-500/80 border-indigo-400',
+        activeRing: 'ring-2 ring-indigo-500 border-indigo-500 shadow-md shadow-indigo-500/15',
         iconBg: 'bg-indigo-600 text-white',
         pillBg: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300',
         ctaText: 'text-indigo-600 dark:text-indigo-400',
@@ -92,7 +89,7 @@ const STREAM_CARDS = [
         icon: Dna,
         cardBg: 'from-emerald-50/95 via-teal-50/40 to-white dark:from-emerald-950/35 dark:via-gray-800 dark:to-gray-800',
         border: 'border-emerald-200/80 dark:border-emerald-800/50 hover:border-emerald-400',
-        activeRing: 'ring-2 ring-emerald-500/80 border-emerald-400',
+        activeRing: 'ring-2 ring-emerald-500 border-emerald-500 shadow-md shadow-emerald-500/15',
         iconBg: 'bg-emerald-600 text-white',
         pillBg: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300',
         ctaText: 'text-emerald-600 dark:text-emerald-400',
@@ -114,8 +111,6 @@ export default function DashboardCompetitiveSection({ user, token }) {
     const navigate = useNavigate();
     const [catalog, setCatalog] = useState(() => examApi.getCachedCatalog());
     const [progress, setProgress] = useState(() => examApi.getCachedProgress());
-    const [billingStatus, setBillingStatus] = useState(() => examApi.getCachedBillingStatus());
-    const [paywallOpen, setPaywallOpen] = useState(false);
 
     useEffect(() => {
         if (!token) return;
@@ -132,13 +127,6 @@ export default function DashboardCompetitiveSection({ user, token }) {
             examApi.progress()
                 .then((data) => {
                     if (!cancelled && data) setProgress(data);
-                })
-                .catch(() => {});
-        }
-        if (!examApi.getCachedBillingStatus()) {
-            examApi.billingStatus()
-                .then((data) => {
-                    if (!cancelled && data) setBillingStatus(data);
                 })
                 .catch(() => {});
         }
@@ -195,9 +183,6 @@ export default function DashboardCompetitiveSection({ user, token }) {
         return attempted > 0 ? Math.round((correct / attempted) * 100) : null;
     }, [activeBoardAttempts]);
 
-    const unlockedBoards = billingStatus?.unlockedBoards || [];
-    const hasPaidAccess = unlockedBoards.includes(activeCode);
-
     const openGoalPicker = () => {
         window.dispatchEvent(new CustomEvent('learnproof:open-onboarding-stream'));
     };
@@ -205,44 +190,33 @@ export default function DashboardCompetitiveSection({ user, token }) {
     return (
         <section className="space-y-3">
             {/* Section Header */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                     <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                         <FileCheck2 size={17} strokeWidth={2.3} />
                     </div>
-                    <div className="flex items-center gap-2 flex-wrap min-w-0">
-                        <h2 className="text-base sm:text-lg font-extrabold text-gray-900 dark:text-white tracking-tight">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <h2 className="text-[15px] sm:text-lg font-extrabold text-gray-900 dark:text-white tracking-tight truncate">
                             Competitive Exam Prep
                         </h2>
-                        <span className="hidden sm:inline-flex items-center gap-1 text-[10.5px] font-extrabold text-emerald-700 dark:text-emerald-300 bg-emerald-100/90 dark:bg-emerald-950/70 px-2.5 py-0.5 rounded-full border border-emerald-200/70 dark:border-emerald-800/50">
+                        <span className="hidden sm:inline-flex items-center gap-1 text-[10.5px] font-extrabold text-emerald-700 dark:text-emerald-300 bg-emerald-100/90 dark:bg-emerald-950/70 px-2.5 py-0.5 rounded-full border border-emerald-200/70 dark:border-emerald-800/50 shrink-0">
                             <Sparkles size={10} />
                             {totalAllPyqs > 0 ? `${totalAllPyqs.toLocaleString('en-IN')}+ Verified PYQs` : '56,800+ Verified PYQs'}
                         </span>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
-                    <button
-                        type="button"
-                        onClick={openGoalPicker}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-gray-800 border border-orange-200 dark:border-gray-700 text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 hover:border-orange-400 transition-colors cursor-pointer shadow-2xs"
-                    >
-                        <span className="text-gray-400 dark:text-gray-400 font-semibold hidden sm:inline">Goal:</span>
-                        <span className="text-orange-600 dark:text-orange-400 font-extrabold">
-                            {hasExamGoal ? activeMeta.shortName : 'Set Exam Goal'}
-                        </span>
-                        <ChevronDown size={13} className="text-gray-400" />
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => navigate(hasExamGoal ? `/exam?board=${activeCode}` : '/exam')}
-                        className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-700 font-bold text-xs sm:text-sm flex items-center gap-0.5 transition-colors cursor-pointer"
-                    >
-                        <span>Exam Portal</span>
-                        <ArrowRight size={14} strokeWidth={2.5} />
-                    </button>
-                </div>
+                <button
+                    type="button"
+                    onClick={openGoalPicker}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-gray-800 border border-orange-200 dark:border-gray-700 text-[11px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 hover:border-orange-400 transition-colors cursor-pointer shadow-2xs shrink-0"
+                >
+                    <span className="text-gray-400 dark:text-gray-400 font-semibold hidden sm:inline">Goal:</span>
+                    <span className="text-orange-600 dark:text-orange-400 font-extrabold whitespace-nowrap">
+                        {hasExamGoal ? activeMeta.shortName : 'Set Exam Goal'}
+                    </span>
+                    <ChevronDown size={13} className="text-gray-400" />
+                </button>
             </div>
 
             {/* Active Exam Spotlight Card */}
@@ -258,16 +232,6 @@ export default function DashboardCompetitiveSection({ user, token }) {
                                     <Flame size={10} />
                                     {hasExamGoal ? 'Your Target Track' : 'Featured Exam Track'}
                                 </span>
-                                {hasPaidAccess ? (
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300">
-                                        <CheckCircle2 size={10} />
-                                        Pass Active
-                                    </span>
-                                ) : (
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-amber-100/90 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-                                        3–4 Free Shift Mocks
-                                    </span>
-                                )}
                             </div>
 
                             <h3 className="text-base sm:text-xl font-black text-gray-900 dark:text-white tracking-tight mt-1 leading-snug">
@@ -290,14 +254,14 @@ export default function DashboardCompetitiveSection({ user, token }) {
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0 w-full md:w-auto">
                         <button
                             type="button"
                             onMouseEnter={() => examApi.prefetch()}
                             onClick={() => navigate(`/exam?board=${activeCode}&tab=papers`)}
-                            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#FF5100] to-[#FF7730] hover:from-[#E64900] hover:to-[#FF6315] text-white text-xs sm:text-sm font-extrabold shadow-md shadow-orange-500/20 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-gradient-to-r from-[#FF5100] to-[#FF7730] hover:from-[#E64900] hover:to-[#FF6315] text-white text-xs sm:text-sm font-extrabold shadow-sm shadow-orange-500/20 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                         >
-                            <span>Start Free Mock</span>
+                            <span>Start Mock Test</span>
                             <ArrowRight size={14} strokeWidth={2.5} />
                         </button>
 
@@ -305,7 +269,7 @@ export default function DashboardCompetitiveSection({ user, token }) {
                             type="button"
                             onMouseEnter={() => examApi.prefetch()}
                             onClick={() => navigate(`/exam?board=${activeCode}`)}
-                            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-gray-900/90 border border-gray-200 dark:border-gray-700 hover:border-orange-300 text-gray-800 dark:text-gray-100 text-xs sm:text-sm font-bold transition-all cursor-pointer whitespace-nowrap"
+                            className="inline-flex items-center justify-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-xl bg-white dark:bg-gray-900/90 border border-gray-200 dark:border-gray-700 hover:border-orange-300 text-gray-800 dark:text-gray-100 text-xs sm:text-sm font-bold shadow-2xs active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                         >
                             <span>Chapter PYQs</span>
                         </button>
@@ -314,14 +278,13 @@ export default function DashboardCompetitiveSection({ user, token }) {
             </div>
 
             {/* All 5 Competitive Exam Streams (Mobile: Horizontal Snap Cards, Desktop: Clean 5-col Grid) */}
-            <div className="flex lg:grid lg:grid-cols-5 gap-2.5 sm:gap-3 overflow-x-auto pb-1 lg:pb-0 snap-x snap-mandatory hide-scrollbar">
+            <div className="flex lg:grid lg:grid-cols-5 gap-2.5 sm:gap-3 overflow-x-auto px-1 py-1 -mx-1 lg:mx-0 lg:px-0.5 lg:py-0.5 snap-x snap-mandatory hide-scrollbar">
                 {orderedStreams.map((stream) => {
                     const IconComp = stream.icon;
                     const liveBoard = boardLookup.get(stream.code);
                     const liveQCount = boardQuestionCount(liveBoard);
                     const livePaperCount = (liveBoard?.papers || []).filter((p) => !/sample/i.test(p.title)).length;
-                    const isActive = hasExamGoal && stream.code === activeCode;
-                    const isUnlocked = unlockedBoards.includes(stream.code);
+                    const isActive = stream.code === activeCode;
 
                     return (
                         <div
@@ -345,8 +308,10 @@ export default function DashboardCompetitiveSection({ user, token }) {
                                     <div className={`w-8 h-8 rounded-xl ${stream.iconBg} flex items-center justify-center shrink-0 shadow-2xs`}>
                                         <IconComp size={16} strokeWidth={2.3} />
                                     </div>
-                                    <span className={`text-[9.5px] font-extrabold px-2 py-0.5 rounded-full truncate ${stream.pillBg}`}>
-                                        {isUnlocked ? 'Unlocked' : isActive ? 'Active' : stream.badgeText}
+                                    <span className={`text-[9.5px] font-extrabold px-2 py-0.5 rounded-full truncate ${
+                                        isActive ? `${stream.iconBg} shadow-2xs` : stream.pillBg
+                                    }`}>
+                                        {isActive ? 'Selected' : stream.badgeText}
                                     </span>
                                 </div>
 
@@ -380,59 +345,33 @@ export default function DashboardCompetitiveSection({ user, token }) {
                 })}
             </div>
 
-            {/* Slim Exam Power-Tools & Pass Strip */}
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-white/85 dark:bg-gray-800/80 border border-gray-100 dark:border-gray-700/80 rounded-2xl px-3 py-2 shadow-2xs">
-                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-                    <button
-                        type="button"
-                        onClick={() => navigate('/exam/mistakes')}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-[11px] font-bold hover:bg-rose-100 transition-colors cursor-pointer"
-                    >
-                        <AlertTriangle size={12} />
-                        <span>Mistake Vault</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => navigate('/exam/progress')}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[11px] font-bold hover:bg-blue-100 transition-colors cursor-pointer"
-                    >
-                        <TrendingUp size={12} />
-                        <span>Score &amp; Weak Topics</span>
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => navigate(`/exam?board=${activeCode}&tab=history`)}
-                        className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[11px] font-bold hover:bg-amber-100 transition-colors cursor-pointer"
-                    >
-                        <Sparkles size={12} />
-                        <span>AI Doubt Solver</span>
-                    </button>
-                </div>
-
-                {!hasPaidAccess && (
-                    <button
-                        type="button"
-                        onClick={() => setPaywallOpen(true)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white text-[11px] font-extrabold shadow-xs cursor-pointer transition-all active:scale-95 ml-auto"
-                    >
-                        <Crown size={12} />
-                        <span>Unlock All Shifts · From ₹99</span>
-                    </button>
-                )}
+            {/* Slim Exam Power-Tools Strip */}
+            <div className="flex flex-wrap items-center gap-2 bg-white/85 dark:bg-gray-800/80 border border-gray-100 dark:border-gray-700/80 rounded-2xl px-2.5 py-2 shadow-2xs">
+                <button
+                    type="button"
+                    onClick={() => navigate('/exam/mistakes')}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-[11px] sm:text-xs font-bold hover:bg-rose-100 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                    <AlertTriangle size={12} />
+                    <span>Mistake Vault</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => navigate('/exam/progress')}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[11px] sm:text-xs font-bold hover:bg-blue-100 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                    <TrendingUp size={12} />
+                    <span>Score &amp; Weak Topics</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => navigate(`/exam?board=${activeCode}&tab=history`)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[11px] sm:text-xs font-bold hover:bg-amber-100 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                    <Sparkles size={12} />
+                    <span>AI Doubt Solver</span>
+                </button>
             </div>
-
-            <ExamPaywallModal
-                isOpen={paywallOpen}
-                boardCode={activeCode}
-                billingStatus={billingStatus}
-                reasonMessage="Unlock all official shift mocks, chapter PYQ sets, Mistake Vault & unlimited AI Doubt Solver."
-                onUnlocked={(nextStatus) => {
-                    if (nextStatus) setBillingStatus(nextStatus);
-                    examApi.billingStatus(true).then(setBillingStatus).catch(() => {});
-                    navigate(`/exam?board=${activeCode}`);
-                }}
-                onClose={() => setPaywallOpen(false)}
-            />
         </section>
     );
 }

@@ -57,6 +57,14 @@ html.dark .lp-exam-top {
     align-items: center;
 }
 
+.lp-exam-brand img {
+    width: 44px;
+    height: 44px;
+    object-fit: cover;
+    border-radius: 12px;
+    flex-shrink: 0;
+}
+
 .lp-exam-logo-box {
     width: 54px;
     height: 54px;
