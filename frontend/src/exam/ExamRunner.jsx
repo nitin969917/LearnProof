@@ -500,7 +500,7 @@ export default function ExamRunner() {
 
                             {/* Question Stem Text */}
                             <div className="text-[15px] sm:text-base font-medium text-slate-900 dark:text-slate-100 leading-relaxed">
-                                <QuizMathText text={content?.stem || ''} />
+                                <QuizMathText text={content?.stem || ''} structured />
                             </div>
 
                             {/* Stem Image (if any) */}

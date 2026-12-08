@@ -437,7 +437,7 @@ export default function ExamAiDoubtModal({
                                     className="mt-2.5 pt-2.5 border-t border-gray-200/70 dark:border-white/10 max-h-44 overflow-y-auto space-y-2 text-[13px] text-gray-800 dark:text-gray-200"
                                 >
                                     <div className="leading-relaxed">
-                                        <QuizMathText text={content?.stem || ''} className="!block overflow-y-hidden" />
+                                        <QuizMathText text={content?.stem || ''} structured className="overflow-y-hidden" />
                                     </div>
                                     {content?.image ? (
                                         <img

@@ -192,7 +192,7 @@ export default function ExamMistakes() {
                             </div>
 
                             <div className="text-sm sm:text-[15px] text-gray-800 dark:text-gray-100 leading-relaxed break-words">
-                                <QuizMathText text={row.stem} />
+                                <QuizMathText text={row.stem} structured />
                             </div>
                         </article>
                     ))}

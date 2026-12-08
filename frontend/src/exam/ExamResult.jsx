@@ -551,7 +551,7 @@ export default function ExamResult() {
                                     </div>
 
                                     <div className="text-sm sm:text-[15px] font-medium text-gray-900 dark:text-gray-100 leading-relaxed">
-                                        <QuizMathText text={content?.stem || ''} className="!block leading-relaxed" />
+                                        <QuizMathText text={content?.stem || ''} structured className="leading-relaxed" />
                                     </div>
 
                                     {content?.image ? (
