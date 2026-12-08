@@ -1464,13 +1464,16 @@ const Classroom = () => {
     if (isDesktopViewport && activeTab === 'playlist') {
       setActiveTab('intuition');
     }
+    if (playlist && activeTab === 'parts') {
+      setActiveTab(isDesktopViewport ? 'intuition' : 'playlist');
+    }
     if (isDesktopViewport && videoParts.length > 0 && activeTab === 'parts') {
       setActiveTab('intuition');
     }
     if (['overview', 'code-editor', 'discussion'].includes(activeTab)) {
       setActiveTab('intuition');
     }
-  }, [activeTab, isDesktopViewport, videoParts.length]);
+  }, [activeTab, isDesktopViewport, playlist, videoParts.length]);
 
   useEffect(() => {
     if (!activePartId || videoParts.length === 0) return;
@@ -2397,7 +2400,7 @@ const Classroom = () => {
 
   const classroomTabs = useMemo(() => [
     ...(playlist ? [{ id: 'playlist', label: 'Playlist', shortLabel: 'Videos', icon: PlayCircle, hideOnDesktop: true }] : []),
-    { id: 'parts', label: 'Parts', shortLabel: 'Parts', badge: videoParts.length > 0 ? videoParts.length : 0, icon: Scissors, hideOnDesktop: videoParts.length > 0 },
+    ...(!playlist ? [{ id: 'parts', label: 'Parts', shortLabel: 'Parts', badge: videoParts.length > 0 ? videoParts.length : 0, icon: Scissors, hideOnDesktop: videoParts.length > 0 }] : []),
     // Hidden per user request to simplify the interface
     // { id: 'overview', label: 'Overview', shortLabel: 'Overview', icon: BookOpen },
     { id: 'intuition', label: 'AI Notes', shortLabel: 'AI Notes', icon: Sparkles },
@@ -3343,7 +3346,7 @@ const Classroom = () => {
         setHasSeeked(false);
         setPlaylist(res.data.playlist);
 
-        const loadedParts = Array.isArray(res.data.parts) ? res.data.parts : [];
+        const loadedParts = !res.data.playlist && Array.isArray(res.data.parts) ? res.data.parts : [];
         setVideoParts(loadedParts);
         setHasDescriptionChapters(Boolean(res.data.hasDescriptionChapters));
         setDetectedChapterCount(res.data.detectedChapterCount || 0);
@@ -3366,8 +3369,10 @@ const Classroom = () => {
           setActiveTab('parts');
         } else {
           const savedTab = localStorage.getItem(`learnproof_active_tab_${videoId}`);
-          if (savedTab) {
+          if (savedTab && !(res.data.playlist && savedTab === 'parts')) {
             setActiveTab(savedTab);
+          } else if (res.data.playlist && activeTab === 'parts') {
+            setActiveTab('intuition');
           }
         }
       } catch (err) {
@@ -4759,6 +4764,7 @@ const Classroom = () => {
                     {Math.round(liveProgress)}%
                   </span>
 
+                  {!playlist && (
                   <button
                     type="button"
                     onClick={() => setShowPartsModal(true)}
@@ -4776,6 +4782,7 @@ const Classroom = () => {
                         : 'Split Parts'}
                     </span>
                   </button>
+                  )}
 
                   {/* Quizzes ON / OFF Toggle Button */}
                   {!PAUSE_DUOLINGO_FEATURE && (
@@ -4869,7 +4876,7 @@ const Classroom = () => {
                     transition={{ duration: 0.18, ease: "easeOut" }}
                     className="w-full"
                   >
-                    {videoParts.length > 0 && activePart && ['intuition', 'ai-chat', 'quiz', 'flashcards', 'notes'].includes(activeTab) && (
+                    {!playlist && videoParts.length > 0 && activePart && ['intuition', 'ai-chat', 'quiz', 'flashcards', 'notes'].includes(activeTab) && (
                       <div className="mb-3 px-3 py-2 rounded-2xl bg-orange-50/70 dark:bg-slate-800/70 border border-orange-200/70 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <Scissors size={13} className="text-orange-500 shrink-0" />
@@ -4906,7 +4913,7 @@ const Classroom = () => {
                       </div>
                     )}
 
-                    {activeTab === 'parts' && (
+                    {!playlist && activeTab === 'parts' && (
                       <VideoPartsPanel
                         parts={videoParts}
                         activePartId={activePartId}
@@ -6823,28 +6830,10 @@ const Classroom = () => {
         </div>
 
       {/* Premium Playlist Sidebar */}
-      {playlist && (videoParts.length === 0 || rightSidebarMode === 'playlist') && (
+      {playlist && (
         <div className="hidden lg:flex w-full lg:w-80 bg-white dark:bg-slate-900 border-t lg:border-t-0 lg:border-l border-gray-100 dark:border-slate-800 lg:h-screen lg:overflow-hidden flex-col">
           {/* Sidebar Header */}
           <div className="px-4 py-4 border-b border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900 sticky top-0 z-10">
-            {videoParts.length > 0 && (
-              <div className="grid grid-cols-2 gap-1 p-1 mb-3 rounded-xl bg-gray-100 dark:bg-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setRightSidebarMode('parts')}
-                  className="py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider text-gray-500 dark:text-slate-400 hover:text-gray-800 dark:hover:text-white transition cursor-pointer"
-                >
-                  Parts ({videoParts.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRightSidebarMode('playlist')}
-                  className="py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider bg-white dark:bg-slate-900 text-orange-600 shadow-xs cursor-pointer"
-                >
-                  Playlist
-                </button>
-              </div>
-            )}
             <div className="flex items-center gap-3 mb-2">
               <div className="p-1.5 bg-orange-500 text-white rounded-lg">
                 <PlayCircle size={16} />
@@ -6963,8 +6952,8 @@ const Classroom = () => {
         </div>
       )}
 
-      {/* Desktop Right Sidebar for Divided Video Parts (matches Playlist placement) */}
-      {videoParts.length > 0 && (!playlist || rightSidebarMode === 'parts') && (() => {
+      {/* Desktop Right Sidebar for Divided Video Parts (standalone videos only) */}
+      {!playlist && videoParts.length > 0 && (() => {
         const completedCount = videoParts.filter((p) => p.isCompleted).length;
         let totalPartsSec = 0;
         let watchedPartsSec = 0;
@@ -7608,19 +7597,21 @@ const Classroom = () => {
         </div>
       )}
 
-      <VideoPartsModal
-        isOpen={showPartsModal}
-        onClose={() => setShowPartsModal(false)}
-        videoId={video?.vid}
-        videoTitle={video?.name}
-        durationSeconds={videoDuration || video?.duration_seconds || 0}
-        playbackSeconds={playbackSeconds}
-        token={token}
-        existingParts={videoParts}
-        hasDescriptionChapters={hasDescriptionChapters}
-        detectedChapterCount={detectedChapterCount}
-        onPartsUpdated={applyPartsPayload}
-      />
+      {!playlist && (
+        <VideoPartsModal
+          isOpen={showPartsModal}
+          onClose={() => setShowPartsModal(false)}
+          videoId={video?.vid}
+          videoTitle={video?.name}
+          durationSeconds={videoDuration || video?.duration_seconds || 0}
+          playbackSeconds={playbackSeconds}
+          token={token}
+          existingParts={videoParts}
+          hasDescriptionChapters={hasDescriptionChapters}
+          detectedChapterCount={detectedChapterCount}
+          onPartsUpdated={applyPartsPayload}
+        />
+      )}
     </div>
   );
 };
