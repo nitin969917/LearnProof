@@ -1,10 +1,18 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, ArrowRight, X, Loader2 } from 'lucide-react';
+import { Search, ArrowRight, X, Loader2, Target } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
 import axios from 'axios';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
+
+const STREAM_LABELS = {
+    MHT_CET_PCM: 'MHT-CET PCM',
+    MHT_CET_PCB: 'MHT-CET PCB',
+    JEE_MAIN: 'JEE Main',
+    JEE_ADV: 'JEE Advanced',
+    NEET: 'NEET UG',
+};
 
 const autocompleteCache = new Map();
 
@@ -227,8 +235,25 @@ const DashboardHeroBanner = ({ user }) => {
                     </h1>
 
                     <p className="text-[11px] sm:text-xs md:text-sm text-gray-500 dark:text-gray-400 font-medium leading-snug max-w-xs sm:max-w-sm mt-1">
-                        Search any topic, subject or course and start your learning journey.
+                        Practice CET, JEE &amp; NEET PYQs or search any topic with AI notes.
                     </p>
+
+                    <button
+                        type="button"
+                        onClick={() => window.dispatchEvent(new CustomEvent('learnproof:open-onboarding-stream'))}
+                        className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/85 dark:bg-gray-800/90 border border-orange-200/80 dark:border-gray-700 hover:border-orange-400 text-[10.5px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 shadow-2xs transition-all cursor-pointer"
+                    >
+                        <Target size={12} className="text-[#FF5100] shrink-0" />
+                        {STREAM_LABELS[user?.target_stream] ? (
+                            <span>
+                                Goal: <strong className="text-[#FF5100]">{STREAM_LABELS[user.target_stream]}</strong> · Change
+                            </span>
+                        ) : (
+                            <span>
+                                Preparing for <strong className="text-[#FF5100]">CET / JEE / NEET</strong>? Pick Goal →
+                            </span>
+                        )}
+                    </button>
                 </div>
 
                 {/* Right Side: Perfectly Proportioned 3D Student Character */}
@@ -261,7 +286,7 @@ const DashboardHeroBanner = ({ user }) => {
                         ref={inputRef}
                         id="dashboard-hero-search-input"
                         type="text"
-                        placeholder="Search for courses, topics, or skills..."
+                        placeholder="Search for courses, topics, or paste YouTube link..."
                         className="flex-1 min-w-0 h-full bg-transparent border-0 outline-none text-xs sm:text-sm md:text-[15px] text-gray-800 dark:text-gray-100 placeholder-gray-400 font-medium leading-normal p-0 m-0 focus:outline-none focus:ring-0"
                         value={query}
                         onChange={(e) => {

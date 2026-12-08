@@ -11,7 +11,9 @@ import { examApi } from '../../exam/examApi';
 const OPEN_ONBOARDING_STREAM_EVENT = 'learnproof:open-onboarding-stream';
 
 function focusCourseSearchSynchronously() {
-    const searchInput = document.querySelector('input[placeholder*="Search for courses"]');
+    const searchInput =
+        document.getElementById('dashboard-hero-search-input') ||
+        document.querySelector('input[placeholder*="Search for courses"]');
     if (!searchInput) return false;
     searchInput.focus({ preventScroll: true });
     requestAnimationFrame(() => {
@@ -89,6 +91,14 @@ export default function OnboardingStreamModal() {
     }, []);
 
     const isOpen = manualOpen || Boolean(user && user.onboarding_completed === false);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const stream = user?.target_stream;
+        if (stream && STREAM_OPTIONS.some((opt) => opt.id === stream)) {
+            setSelectedStream(stream);
+        }
+    }, [isOpen, user?.target_stream]);
 
     useEffect(() => {
         if (isOpen) {

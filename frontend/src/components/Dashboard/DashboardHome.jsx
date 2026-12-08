@@ -31,6 +31,7 @@ import DailyTasksCard from "./DailyTasksCard";
 import ScreenTimeCard from "./ScreenTimeCard";
 import YourProgressCard from "./YourProgressCard";
 import DashboardHeroBanner from "./DashboardHeroBanner";
+import DashboardCompetitiveSection from "./DashboardCompetitiveSection";
 import MediaCardRowSkeleton from "./MediaCardRowSkeleton";
 
 const DashboardHome = () => {
@@ -406,12 +407,15 @@ const DashboardHome = () => {
                     </div>
                 </div>
 
+                {/* 3.5 COMPETITIVE EXAM PREP SECTION (Positioned directly above Your Playlists) */}
+                <DashboardCompetitiveSection user={user} token={token} />
+
                 {/* 4. LEARNING CONTENT SECTION: PLAYLISTS & INDIVIDUAL LESSONS */}
                 {loadingLearnings ? (
                     <MediaCardRowSkeleton titleWidth="w-36" />
                 ) : (playlists.length === 0 && videos.length === 0) ? (
-                    /* EMPTY STATE: Shown ONLY when user has neither playlists nor individual lessons */
-                    <div className="space-y-3">
+                    /* COMPACT EMPTY STATE: Shown ONLY when user has neither playlists nor individual lessons */
+                    <div className="space-y-2.5">
                         <div className="flex justify-between items-center">
                             <div className="flex items-center gap-2 sm:gap-2.5">
                                 <Library className="w-5 h-5 sm:w-6 sm:h-6 text-[#F97316]" strokeWidth={2.3} />
@@ -419,34 +423,46 @@ const DashboardHome = () => {
                                     Your Playlists
                                 </h2>
                             </div>
+                            <button
+                                onClick={() => navigate('/dashboard/library')}
+                                className="text-[#F97316] hover:text-orange-600 font-bold text-xs sm:text-sm flex items-center gap-0.5 transition-colors cursor-pointer"
+                            >
+                                <span>Learning Hub</span>
+                                <ChevronRight size={16} strokeWidth={2.4} />
+                            </button>
                         </div>
 
-                        <div className="bg-white dark:bg-gray-800 rounded-3xl sm:rounded-[32px] border border-gray-100 dark:border-gray-700/80 p-6 sm:p-10 flex flex-col items-center justify-center text-center shadow-[0_10px_35px_rgba(0,0,0,0.03)] dark:shadow-none max-w-2xl mx-auto my-2">
-                            <div className="w-full max-w-[460px] sm:max-w-[520px] flex items-center justify-center -mt-2 mb-1 sm:mb-2 select-none pointer-events-none">
+                        <div className="bg-white dark:bg-gray-800 rounded-2xl sm:rounded-3xl border border-gray-100 dark:border-gray-700/80 p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
+                            <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
                                 <img
                                     src="/empty-state-banner.png"
                                     alt="No playlists or lessons yet"
-                                    className="w-full h-auto object-contain max-h-[210px] sm:max-h-[240px]"
+                                    className="w-20 sm:w-24 h-auto object-contain shrink-0 select-none pointer-events-none"
                                     loading="eager"
                                 />
+                                <div className="min-w-0 text-left">
+                                    <h3 className="text-sm sm:text-base font-extrabold text-[#0B192C] dark:text-white leading-snug">
+                                        Study any YouTube lecture with AI Notes
+                                    </h3>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5 leading-relaxed">
+                                        Paste a YouTube video or playlist link in the search bar above to auto-generate notes, roadmaps &amp; quizzes.
+                                    </p>
+                                </div>
                             </div>
-                            <h3 className="text-xl sm:text-2xl font-black text-[#0B192C] dark:text-white tracking-tight leading-snug">
-                                Ready to start your learning journey?
-                            </h3>
-                            <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium max-w-md mx-auto mt-2 mb-6 sm:mb-7 leading-relaxed">
-                                Choose a competitive exam track (CET, JEE, NEET) or explore any skill, subject, or course with AI notes and practice quizzes.
-                            </p>
                             <button
                                 onClick={() => {
-                                    window.dispatchEvent(new CustomEvent('learnproof:open-onboarding-stream'));
+                                    const searchInput = document.querySelector('input[placeholder*="Search"]');
+                                    if (searchInput) {
+                                        searchInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                        searchInput.focus();
+                                    } else {
+                                        navigate('/dashboard/library');
+                                    }
                                 }}
-                                className="inline-flex items-center justify-center gap-2.5 sm:gap-3 px-6 sm:px-7 py-3 sm:py-3.5 rounded-full bg-gradient-to-r from-[#FF5100] via-[#FF6315] to-[#FF7730] hover:from-[#E64900] hover:via-[#F55900] hover:to-[#FF6B1A] active:scale-95 text-white font-extrabold text-[14px] sm:text-[15px] shadow-[0_10px_25px_-5px_rgba(255,81,0,0.38)] hover:shadow-[0_14px_32px_-4px_rgba(255,81,0,0.48)] border border-white/20 transition-all duration-200 cursor-pointer group select-none"
+                                className="w-full sm:w-auto shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-50 hover:bg-orange-100 dark:bg-orange-950/50 dark:hover:bg-orange-950/80 text-orange-600 dark:text-orange-300 border border-orange-200/80 dark:border-orange-800/60 font-bold text-xs sm:text-sm transition-all cursor-pointer"
                             >
-                                <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center shrink-0 shadow-inner">
-                                    <Search className="w-3.5 h-3.5 text-white" strokeWidth={2.6} />
-                                </div>
-                                <span className="tracking-wide">Start Learning</span>
-                                <ArrowRight className="w-4 h-4 text-white/90 group-hover:translate-x-1 group-hover:text-white transition-transform duration-200 shrink-0" strokeWidth={2.6} />
+                                <Search className="w-3.5 h-3.5" strokeWidth={2.5} />
+                                <span>Import Lecture</span>
                             </button>
                         </div>
                     </div>
