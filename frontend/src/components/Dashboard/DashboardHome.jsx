@@ -31,7 +31,6 @@ import DailyTasksCard from "./DailyTasksCard";
 import ScreenTimeCard from "./ScreenTimeCard";
 import YourProgressCard from "./YourProgressCard";
 import DashboardHeroBanner from "./DashboardHeroBanner";
-import DashboardCompetitiveSection from "./DashboardCompetitiveSection";
 import MediaCardRowSkeleton from "./MediaCardRowSkeleton";
 
 const DashboardHome = () => {
@@ -406,9 +405,6 @@ const DashboardHome = () => {
                         </div>
                     </div>
                 </div>
-
-                {/* 3.5 COMPETITIVE EXAM PREP SECTION (Positioned directly above Your Playlists) */}
-                <DashboardCompetitiveSection user={user} token={token} />
 
                 {/* 4. LEARNING CONTENT SECTION: PLAYLISTS & INDIVIDUAL LESSONS */}
                 {loadingLearnings ? (
