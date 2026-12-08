@@ -241,17 +241,22 @@ const DashboardHeroBanner = ({ user }) => {
                     <button
                         type="button"
                         onClick={() => window.dispatchEvent(new CustomEvent('learnproof:open-onboarding-stream'))}
-                        className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/85 dark:bg-gray-800/90 border border-orange-200/80 dark:border-gray-700 hover:border-orange-400 text-[10.5px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 shadow-2xs transition-all cursor-pointer"
+                        className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/90 dark:bg-gray-800/90 border border-orange-200/80 dark:border-gray-700 hover:border-orange-400 text-[10.5px] sm:text-xs font-bold text-gray-700 dark:text-gray-200 shadow-2xs transition-all cursor-pointer whitespace-nowrap max-w-full"
                     >
                         <Target size={12} className="text-[#FF5100] shrink-0" />
                         {STREAM_LABELS[user?.target_stream] ? (
-                            <span>
+                            <span className="truncate">
                                 Goal: <strong className="text-[#FF5100]">{STREAM_LABELS[user.target_stream]}</strong> · Change
                             </span>
                         ) : (
-                            <span>
-                                Preparing for <strong className="text-[#FF5100]">CET / JEE / NEET</strong>? Pick Goal →
-                            </span>
+                            <>
+                                <span className="sm:hidden">
+                                    Pick Goal: <strong className="text-[#FF5100]">CET · JEE · NEET</strong> →
+                                </span>
+                                <span className="hidden sm:inline">
+                                    Preparing for <strong className="text-[#FF5100]">CET / JEE / NEET</strong>? Pick Goal →
+                                </span>
+                            </>
                         )}
                     </button>
                 </div>
@@ -261,7 +266,7 @@ const DashboardHeroBanner = ({ user }) => {
                     <img
                         src="/learning_student_mascot.png"
                         alt="LearnProof Student"
-                        className="w-[125px] sm:w-[165px] md:w-[205px] lg:w-[235px] xl:w-[255px] h-auto object-contain filter drop-shadow-sm transition-transform duration-300 hover:scale-105"
+                        className="w-[106px] min-[390px]:w-[118px] sm:w-[165px] md:w-[205px] lg:w-[235px] xl:w-[255px] h-auto object-contain filter drop-shadow-sm transition-transform duration-300 hover:scale-105"
                     />
                 </div>
             </div>
@@ -286,7 +291,7 @@ const DashboardHeroBanner = ({ user }) => {
                         ref={inputRef}
                         id="dashboard-hero-search-input"
                         type="text"
-                        placeholder="Search for courses, topics, or paste YouTube link..."
+                        placeholder="Search courses, topics or YouTube link"
                         className="flex-1 min-w-0 h-full bg-transparent border-0 outline-none text-xs sm:text-sm md:text-[15px] text-gray-800 dark:text-gray-100 placeholder-gray-400 font-medium leading-normal p-0 m-0 focus:outline-none focus:ring-0"
                         value={query}
                         onChange={(e) => {

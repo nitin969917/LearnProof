@@ -24,8 +24,9 @@ const STREAM_CARDS = [
         badgeText: 'Top Pick',
         icon: Atom,
         cardBg: 'from-orange-50/95 via-amber-50/50 to-white dark:from-orange-950/35 dark:via-gray-800 dark:to-gray-800',
+        activeBg: 'from-orange-100/80 via-amber-50/75 to-white dark:from-orange-950/55 dark:via-gray-800 dark:to-gray-800',
         border: 'border-orange-200/80 dark:border-orange-800/50 hover:border-orange-400',
-        activeRing: 'ring-2 ring-orange-500 border-orange-500 shadow-md shadow-orange-500/15',
+        activeRing: 'border-orange-400 ring-1 ring-orange-400/50 shadow-sm shadow-orange-500/10',
         iconBg: 'bg-orange-500 text-white',
         pillBg: 'bg-orange-100 text-orange-700 dark:bg-orange-950/70 dark:text-orange-300',
         ctaText: 'text-orange-600 dark:text-orange-400',
@@ -40,8 +41,9 @@ const STREAM_CARDS = [
         badgeText: 'Medical / Pharm',
         icon: Dna,
         cardBg: 'from-purple-50/90 via-fuchsia-50/40 to-white dark:from-purple-950/35 dark:via-gray-800 dark:to-gray-800',
+        activeBg: 'from-purple-100/80 via-fuchsia-50/70 to-white dark:from-purple-950/55 dark:via-gray-800 dark:to-gray-800',
         border: 'border-purple-200/80 dark:border-purple-800/50 hover:border-purple-400',
-        activeRing: 'ring-2 ring-purple-500 border-purple-500 shadow-md shadow-purple-500/15',
+        activeRing: 'border-purple-400 ring-1 ring-purple-400/50 shadow-sm shadow-purple-500/10',
         iconBg: 'bg-purple-600 text-white',
         pillBg: 'bg-purple-100 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300',
         ctaText: 'text-purple-600 dark:text-purple-400',
@@ -56,8 +58,9 @@ const STREAM_CARDS = [
         badgeText: 'NTA Shifts',
         icon: Atom,
         cardBg: 'from-blue-50/90 via-sky-50/40 to-white dark:from-blue-950/35 dark:via-gray-800 dark:to-gray-800',
+        activeBg: 'from-blue-100/80 via-sky-50/70 to-white dark:from-blue-950/55 dark:via-gray-800 dark:to-gray-800',
         border: 'border-blue-200/80 dark:border-blue-800/50 hover:border-blue-400',
-        activeRing: 'ring-2 ring-blue-500 border-blue-500 shadow-md shadow-blue-500/15',
+        activeRing: 'border-blue-400 ring-1 ring-blue-400/50 shadow-sm shadow-blue-500/10',
         iconBg: 'bg-blue-600 text-white',
         pillBg: 'bg-blue-100 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300',
         ctaText: 'text-blue-600 dark:text-blue-400',
@@ -72,8 +75,9 @@ const STREAM_CARDS = [
         badgeText: 'IIT Prep',
         icon: Layers,
         cardBg: 'from-indigo-50/90 via-slate-50/40 to-white dark:from-indigo-950/35 dark:via-gray-800 dark:to-gray-800',
+        activeBg: 'from-indigo-100/80 via-slate-50/70 to-white dark:from-indigo-950/55 dark:via-gray-800 dark:to-gray-800',
         border: 'border-indigo-200/80 dark:border-indigo-800/50 hover:border-indigo-400',
-        activeRing: 'ring-2 ring-indigo-500 border-indigo-500 shadow-md shadow-indigo-500/15',
+        activeRing: 'border-indigo-400 ring-1 ring-indigo-400/50 shadow-sm shadow-indigo-500/10',
         iconBg: 'bg-indigo-600 text-white',
         pillBg: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300',
         ctaText: 'text-indigo-600 dark:text-indigo-400',
@@ -88,8 +92,9 @@ const STREAM_CARDS = [
         badgeText: 'NTA Medical',
         icon: Dna,
         cardBg: 'from-emerald-50/95 via-teal-50/40 to-white dark:from-emerald-950/35 dark:via-gray-800 dark:to-gray-800',
+        activeBg: 'from-emerald-100/80 via-teal-50/70 to-white dark:from-emerald-950/55 dark:via-gray-800 dark:to-gray-800',
         border: 'border-emerald-200/80 dark:border-emerald-800/50 hover:border-emerald-400',
-        activeRing: 'ring-2 ring-emerald-500 border-emerald-500 shadow-md shadow-emerald-500/15',
+        activeRing: 'border-emerald-400 ring-1 ring-emerald-400/50 shadow-sm shadow-emerald-500/10',
         iconBg: 'bg-emerald-600 text-white',
         pillBg: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300',
         ctaText: 'text-emerald-600 dark:text-emerald-400',
@@ -220,38 +225,50 @@ export default function DashboardCompetitiveSection({ user, token }) {
             </div>
 
             {/* Active Exam Spotlight Card */}
-            <div className={`relative rounded-2xl sm:rounded-3xl bg-gradient-to-br ${activeMeta.cardBg} border ${activeMeta.border} p-3.5 sm:p-5 shadow-sm overflow-hidden`}>
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3.5">
-                    <div className="flex items-start gap-3 min-w-0">
-                        <div className={`w-11 h-11 sm:w-12 sm:h-12 rounded-2xl ${activeMeta.iconBg} flex items-center justify-center shrink-0 shadow-sm`}>
-                            <activeMeta.icon size={22} strokeWidth={2.2} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2 flex-wrap">
+            <div className={`relative rounded-2xl sm:rounded-3xl bg-gradient-to-br ${activeMeta.cardBg} border ${activeMeta.border} p-3.5 sm:p-5 shadow-xs overflow-hidden`}>
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+                    <div className="min-w-0 flex-1 space-y-2 md:space-y-0 md:flex md:items-start md:gap-3.5">
+                        <div className="flex items-center gap-3 md:contents">
+                            <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-2xl ${activeMeta.iconBg} flex items-center justify-center shrink-0 shadow-sm`}>
+                                <activeMeta.icon size={20} strokeWidth={2.2} className="sm:w-[22px] sm:h-[22px]" />
+                            </div>
+                            <div className="min-w-0 flex-1">
                                 <span className={`inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full ${activeMeta.pillBg}`}>
                                     <Flame size={10} />
                                     {hasExamGoal ? 'Your Target Track' : 'Featured Exam Track'}
                                 </span>
+                                <h3 className="text-[15px] sm:text-xl font-black text-gray-900 dark:text-white tracking-tight mt-1 leading-snug">
+                                    {activeMeta.shortName} · Shift Papers &amp; Chapter PYQs
+                                </h3>
+                                <p className="hidden md:block text-[13px] text-gray-600 dark:text-gray-300 font-medium mt-0.5">
+                                    {activeQuestionCount > 0
+                                        ? `${activeQuestionCount.toLocaleString('en-IN')} PYQs`
+                                        : activeMeta.fallbackPyqs}
+                                    {' · '}
+                                    {activePapersCount > 0
+                                        ? `${activePapersCount} Shift Papers`
+                                        : activeMeta.fallbackPapers}
+                                    {' · '}
+                                    {totalBoardTests > 0
+                                        ? `${totalBoardTests} tests taken${avgAccuracy !== null ? ` (${avgAccuracy}% accuracy)` : ''}`
+                                        : 'Real CBT Timer + AI Doubt Solver'}
+                                </p>
                             </div>
-
-                            <h3 className="text-base sm:text-xl font-black text-gray-900 dark:text-white tracking-tight mt-1 leading-snug">
-                                {activeMeta.shortName} · Official Shift Papers &amp; Chapter PYQs
-                            </h3>
-
-                            <p className="text-xs sm:text-[13px] text-gray-600 dark:text-gray-300 font-medium mt-0.5">
-                                {activeQuestionCount > 0
-                                    ? `${activeQuestionCount.toLocaleString('en-IN')} PYQs`
-                                    : activeMeta.fallbackPyqs}
-                                {' · '}
-                                {activePapersCount > 0
-                                    ? `${activePapersCount} Official Shift Papers`
-                                    : activeMeta.fallbackPapers}
-                                {' · '}
-                                {totalBoardTests > 0
-                                    ? `${totalBoardTests} tests taken${avgAccuracy !== null ? ` (${avgAccuracy}% accuracy)` : ''}`
-                                    : 'Real CBT Timer + AI Doubt Solver'}
-                            </p>
                         </div>
+
+                        <p className="md:hidden text-[11.5px] text-gray-600 dark:text-gray-300 font-medium leading-snug">
+                            {activeQuestionCount > 0
+                                ? `${activeQuestionCount.toLocaleString('en-IN')} PYQs`
+                                : activeMeta.fallbackPyqs}
+                            {' · '}
+                            {activePapersCount > 0
+                                ? `${activePapersCount} Shift Papers`
+                                : activeMeta.fallbackPapers}
+                            {' · '}
+                            {totalBoardTests > 0
+                                ? `${totalBoardTests} tests${avgAccuracy !== null ? ` (${avgAccuracy}% acc.)` : ''}`
+                                : 'Real CBT Timer + AI Solver'}
+                        </p>
                     </div>
 
                     <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0 w-full md:w-auto">
@@ -278,7 +295,7 @@ export default function DashboardCompetitiveSection({ user, token }) {
             </div>
 
             {/* All 5 Competitive Exam Streams (Mobile: Horizontal Snap Cards, Desktop: Clean 5-col Grid) */}
-            <div className="flex lg:grid lg:grid-cols-5 gap-2.5 sm:gap-3 overflow-x-auto px-1 py-1 -mx-1 lg:mx-0 lg:px-0.5 lg:py-0.5 snap-x snap-mandatory hide-scrollbar">
+            <div className="flex lg:grid lg:grid-cols-5 gap-2.5 sm:gap-3 overflow-x-auto px-0.5 py-0.5 -mx-0.5 lg:mx-0 snap-x snap-mandatory hide-scrollbar">
                 {orderedStreams.map((stream) => {
                     const IconComp = stream.icon;
                     const liveBoard = boardLookup.get(stream.code);
@@ -299,7 +316,9 @@ export default function DashboardCompetitiveSection({ user, token }) {
                                     navigate(`/exam?board=${stream.code}`);
                                 }
                             }}
-                            className={`snap-start shrink-0 w-[168px] sm:w-[190px] lg:w-auto rounded-2xl bg-gradient-to-b ${stream.cardBg} border p-3 flex flex-col justify-between gap-2.5 transition-all cursor-pointer group hover:shadow-md ${
+                            className={`snap-start shrink-0 w-[166px] sm:w-[190px] lg:w-auto rounded-2xl bg-gradient-to-b ${
+                                isActive ? stream.activeBg : stream.cardBg
+                            } border p-3 flex flex-col justify-between gap-2.5 transition-all cursor-pointer group hover:shadow-md ${
                                 isActive ? stream.activeRing : stream.border
                             }`}
                         >
@@ -345,31 +364,33 @@ export default function DashboardCompetitiveSection({ user, token }) {
                 })}
             </div>
 
-            {/* Slim Exam Power-Tools Strip */}
-            <div className="flex flex-wrap items-center gap-2 bg-white/85 dark:bg-gray-800/80 border border-gray-100 dark:border-gray-700/80 rounded-2xl px-2.5 py-2 shadow-2xs">
+            {/* Slim Exam Power-Tools Strip — Always Single Row */}
+            <div className="grid grid-cols-3 sm:inline-flex items-center gap-1.5 sm:gap-2 bg-white/90 dark:bg-gray-800/80 border border-gray-100 dark:border-gray-700/80 rounded-2xl p-1.5 sm:px-2.5 sm:py-2 shadow-2xs w-full sm:w-auto">
                 <button
                     type="button"
                     onClick={() => navigate('/exam/mistakes')}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-[11px] sm:text-xs font-bold hover:bg-rose-100 transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-[10px] min-[390px]:text-[11px] sm:text-xs font-bold hover:bg-rose-100 transition-colors cursor-pointer whitespace-nowrap min-w-0"
                 >
-                    <AlertTriangle size={12} />
+                    <AlertTriangle size={11} className="shrink-0 sm:w-3 sm:h-3" />
                     <span>Mistake Vault</span>
                 </button>
                 <button
                     type="button"
                     onClick={() => navigate('/exam/progress')}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[11px] sm:text-xs font-bold hover:bg-blue-100 transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[10px] min-[390px]:text-[11px] sm:text-xs font-bold hover:bg-blue-100 transition-colors cursor-pointer whitespace-nowrap min-w-0"
                 >
-                    <TrendingUp size={12} />
-                    <span>Score &amp; Weak Topics</span>
+                    <TrendingUp size={11} className="shrink-0 sm:w-3 sm:h-3" />
+                    <span className="sm:hidden">Score &amp; Topics</span>
+                    <span className="hidden sm:inline">Score &amp; Weak Topics</span>
                 </button>
                 <button
                     type="button"
                     onClick={() => navigate(`/exam?board=${activeCode}&tab=history`)}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[11px] sm:text-xs font-bold hover:bg-amber-100 transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-[10px] min-[390px]:text-[11px] sm:text-xs font-bold hover:bg-amber-100 transition-colors cursor-pointer whitespace-nowrap min-w-0"
                 >
-                    <Sparkles size={12} />
-                    <span>AI Doubt Solver</span>
+                    <Sparkles size={11} className="shrink-0 sm:w-3 sm:h-3" />
+                    <span className="min-[410px]:hidden">AI Doubts</span>
+                    <span className="hidden min-[410px]:inline">AI Doubt Solver</span>
                 </button>
             </div>
         </section>
