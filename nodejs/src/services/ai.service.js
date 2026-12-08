@@ -1804,7 +1804,7 @@ function parseAIJsonObject(text) {
 }
 
 /**
- * Generates structured weak-topic & study-plan analysis for a completed exam attempt.
+ * Generates deep subject-by-subject and chapter-level weak-topic & recovery analysis for a completed exam attempt.
  */
 const analyzeExamAttempt = async ({
     boardName,
@@ -1819,18 +1819,33 @@ const analyzeExamAttempt = async ({
     accuracy,
     durationSeconds,
     avgSecondsPerAttempted,
+    subjectBreakdown = [],
     chapterSummary = [],
     wrongSamples = [],
     skippedSamples = [],
     correctSamples = [],
+    trend = null,
 }) => {
     const formatList = (rows, withAnswer = true) => rows.map((r) => (
         withAnswer
-            ? `- Q${r.sortOrder} [${r.chapter || r.section || 'General'}] "${String(r.stem || '').slice(0, 220)}" (Chosen: ${r.selectedKey || 'None'}, Correct: ${r.correctOptionKey})`
-            : `- Q${r.sortOrder} [${r.chapter || r.section || 'General'}] "${String(r.stem || '').slice(0, 180)}"`
+            ? `- Q${r.sortOrder} [${r.subject || 'Subject'} > ${r.chapter || r.section || 'General'}] "${String(r.stem || '').slice(0, 200)}" (Chosen: ${r.selectedKey || 'None'}, Correct: ${r.correctOptionKey})`
+            : `- Q${r.sortOrder} [${r.subject || 'Subject'} > ${r.chapter || r.section || 'General'}] "${String(r.stem || '').slice(0, 170)}"`
     )).join('\n');
 
-    const prompt = `You are a supportive JEE / NEET / MHT-CET study mentor on LearnProof talking directly to the student in 2nd person ("You", "Your").
+    const subjectLines = subjectBreakdown.map((s) => (
+        `- ${s.subjectName}: Score ${s.score}/${s.maxScore}, Accuracy ${s.accuracy}% (${s.correct} right, ${s.wrong} wrong, ${s.skipped} skipped, -${s.negativeLost} neg lost, +${s.recoverableMarks} marks recoverable)`
+    )).join('\n');
+
+    const chapterLines = chapterSummary.slice(0, 36).map((c) => (
+        `- [${c.subjectName || 'General'}] ${c.name}: ${c.correct} right, ${c.wrong} wrong, ${c.skipped} skipped (${c.accuracy}% acc, ${c.marksLost} marks upside, tag: ${c.priority})`
+    )).join('\n');
+
+    const trendText = trend
+        ? `Previous attempt "${trend.previousTitle}" score: ${trend.prevScorePct}%, current: ${trend.curScorePct}% (${trend.scorePctDelta >= 0 ? '+' : ''}${trend.scorePctDelta}% delta).`
+        : 'First analyzed attempt for this exam.';
+
+    const prompt = `You are an expert JEE / NEET / MHT-CET performance mentor on LearnProof talking directly to the student in 2nd person ("You", "Your").
+Your goal is to give genuinely valuable, specific, chapter-by-chapter & subject-by-subject study diagnosis — NEVER vague filler.
 
 === TEST TELEMETRY ===
 Exam: ${boardName || 'Competitive Exam'}
@@ -1841,42 +1856,57 @@ Correct: ${correctCount} | Incorrect: ${wrongCount} | Skipped: ${unansweredCount
 Negative Marks Lost: ${negativeLost}
 Accuracy on Attempted: ${accuracy}%
 Time Taken: ${durationSeconds}s (${avgSecondsPerAttempted}s per attempted question)
+Trend vs Prior Test: ${trendText}
 
-${chapterSummary.length ? `=== CHAPTER/SECTION BREAKDOWN ===\n${chapterSummary.map((c) => `- ${c.name}: ${c.correct} correct, ${c.wrong} wrong, ${c.skipped} skipped (${c.accuracy}% accuracy)`).join('\n')}\n` : ''}
+${subjectLines ? `=== SUBJECT SCORECARD ===\n${subjectLines}\n` : ''}
+${chapterLines ? `=== ALL CHAPTER BREAKDOWN BY MARK IMPACT ===\n${chapterLines}\n` : ''}
 ${wrongSamples.length ? `=== INCORRECT QUESTIONS SAMPLE ===\n${formatList(wrongSamples, true)}\n` : ''}
 ${skippedSamples.length ? `=== SKIPPED QUESTIONS SAMPLE ===\n${formatList(skippedSamples, false)}\n` : ''}
 ${correctSamples.length ? `=== CORRECT QUESTIONS SAMPLE ===\n${formatList(correctSamples, false)}\n` : ''}
 
 STRICT WRITING RULES:
-- ALWAYS address the user directly as "You" / "Your". NEVER write "The student" or talk in 3rd person.
-- Keep every sentence concise, clear, and practical (max ~15-18 words per line).
-- NEVER write sarcastic or discouraging phrases (e.g., never say "perfect score of 0" or "lack of engagement").
-- If Correct === 0, return "strongAreas": [] (empty array, do not invent filler like "no strength identified").
+- ALWAYS address the user directly as "You" / "Your". NEVER say "The student" or talk in 3rd person.
+- Name exact SUBJECT + exact CHAPTER from the telemetry above when giving recommendations.
+- Be concrete and high-signal: explain *which exact subtopic, trap, or calculation error* is hurting you based on the wrong/skipped questions and chapter stats.
+- NEVER write sarcastic or discouraging phrases.
+- If Correct === 0, return "strongAreas": [].
 
 Return ONLY a valid JSON object matching this exact schema:
 {
-  "verdictHeadline": "Clear, encouraging 1-sentence summary directly addressing You (no 3rd person)",
+  "verdictHeadline": "Clear, encouraging 1-2 sentence diagnosis naming your biggest subject/chapter mark leak directly.",
   "behaviorTag": "One of: Guessing Trap | Needs Revision | Speed Alert | Strong Grip | Unattempted",
-  "behaviorSummary": "1 concise sentence on your accuracy, pacing, or what to tackle first.",
-  "weakTopics": [
+  "behaviorSummary": "1-2 direct sentences on accuracy, negative-mark bleed vs skipped opportunities, and pacing.",
+  "subjectWiseAdvice": [
     {
-      "topic": "Specific subtopic/chapter to focus on (2-5 words)",
+      "subjectName": "Exact subject name from SUBJECT SCORECARD (e.g. Physics, Chemistry, Mathematics, Biology)",
+      "statusTag": "e.g. Top Priority Fix | High Skips | Watch Negatives | Strong Scoring",
+      "diagnosis": "Specific 1-2 sentence diagnosis of your performance in this subject.",
+      "topChaptersToStudy": ["Up to 4 exact weak/skipped chapter names in this subject ranked by priority"],
+      "targetGainMarks": "e.g. '+14 marks possible by fixing 2 chapters'"
+    }
+  ],
+  "chapterPriorityList": [
+    {
+      "subjectName": "Exact subject name",
+      "chapterName": "Exact chapter name from CHAPTER BREAKDOWN",
       "severity": "critical or moderate",
-      "issue": "1 short, direct sentence telling you what concept or trap to revise.",
-      "keyFormula": "Optional 1 crisp formula wrapped in $...$ with proper double-escaped JSON backslashes (e.g. \"$\\\\phi = \\\\tan^{-1}(\\\\frac{X_L - X_C}{R})$\"), or empty string if conceptual"
+      "errorType": "One of: Concept Gap | Negative Trap | Skipped Chapter | Speed Error",
+      "whatToRevise": "1-2 crisp sentences naming the exact subtopics/problem types to revise from this chapter.",
+      "keyFormula": "Optional 1 crisp formula wrapped in $...$ with proper double-escaped JSON backslashes (e.g. \"$\\\\phi = \\\\tan^{-1}(\\\\frac{X_L - X_C}{R})$\"), or empty string if none",
+      "practiceAction": "Concrete next drill, e.g. 'Review wrong Qs & solve Set 1–2'"
     }
   ],
   "strongAreas": [
-    "Optional 1-2 short positive points ONLY when Correct > 0, else []"
+    "Up to 3 specific subject/chapter strengths when Correct > 0, else []"
   ],
   "studyPlan": [
     {
-      "step": "Short step title (2-5 words)",
-      "detail": "1 direct actionable sentence telling you what to revise or practice next"
+      "step": "Session/Day title (e.g. 'Day 1–2: Fix Chemistry Negatives')",
+      "detail": "Direct actionable step naming the exact subject & chapters and what drill to finish."
     }
   ]
 }
-Keep weakTopics to at most 3 high-impact items, and studyPlan to exactly 3 concise steps.`;
+Include one entry in subjectWiseAdvice for EVERY subject present in SUBJECT SCORECARD. Include 5 to 8 chapters in chapterPriorityList (or all weak/skipped chapters if fewer than 5), and 4 to 5 concrete steps in studyPlan.`;
 
     const chain = [
         { type: 'gemini', model: MODELS.GEMINI_FLASH },
@@ -1890,7 +1920,7 @@ Keep weakTopics to at most 3 high-impact items, and studyPlan to exactly 3 conci
             let raw = '';
             if (provider.type === 'gemini') {
                 raw = await generateGeminiContent(provider.model, prompt, {
-                    maxOutputTokens: 3000,
+                    maxOutputTokens: 4200,
                     temperature: 0.2,
                     responseMimeType: 'application/json',
                     thinkingBudget: provider.model.includes('lite') ? 0 : 512,
@@ -1907,25 +1937,28 @@ Keep weakTopics to at most 3 high-impact items, and studyPlan to exactly 3 conci
         }
     }
 
-    throw new Error('Unable to generate AI performance analysis right now.');
+    return null;
 };
 
 /**
- * Generates an overall study roadmap from cumulative weak chapters across a board.
+ * Generates a subject-by-subject study roadmap from cumulative weak chapters across a board.
  */
-const analyzeBoardStudyPlan = async ({ boardName, totalAttempts, avgAccuracy, weakChapters = [] }) => {
-    const prompt = `You are a competitive exam study coach for ${boardName}.
-Based on this student's historical test data, create a concise weekly study & revision plan.
+const analyzeBoardStudyPlan = async ({ boardName, totalAttempts, avgAccuracy, weakChapters = [], subjectSummary = [] }) => {
+    const prompt = `You are a competitive exam study mentor for ${boardName} talking directly to the student ("You", "Your").
+Based on this student's cumulative test history, build a concrete subject-wise and chapter-wise weekly recovery roadmap.
 
 Stats: ${totalAttempts} completed tests, ${avgAccuracy}% overall accuracy.
-Top Weak Chapters (sorted by unresolved mistakes & error rate):
-${weakChapters.slice(0, 8).map((c) => `- ${c.chapterName} (${c.subjectName}): ${c.unresolvedMistakes} open mistakes, ${c.accuracy}% accuracy across ${c.attempted} attempted`).join('\n')}
+${subjectSummary.length ? `Subject Summary:\n${subjectSummary.map((s) => `- ${s.subjectName}: ${s.accuracy}% accuracy (${s.correct} right, ${s.wrong} wrong, ${s.unresolvedMistakes} open mistakes)`).join('\n')}\n` : ''}
+Top Weak Chapters (ranked by open mistakes & errors):
+${weakChapters.slice(0, 12).map((c) => `- [${c.subjectName}] ${c.chapterName}: ${c.unresolvedMistakes} open mistakes, ${c.accuracy}% accuracy across ${c.attempted} attempted`).join('\n')}
 
 Return ONLY a valid JSON object:
 {
-  "headline": "1 crisp motivational diagnosis sentence",
-  "priorityFocus": ["Top 3 chapter/topic action bullets in order of highest marks recovery"],
-  "dailyRoutine": "2-sentence recommended daily study & PYQ set routine for this week"
+  "headline": "Clear 1-2 sentence diagnosis naming which subject & chapters need immediate focus",
+  "priorityFocus": [
+    "4 concrete action bullets formatted like 'Subject — Chapter: what to fix & target goal'"
+  ],
+  "dailyRoutine": "Practical 2-3 sentence daily routine combining Weak Chapter PYQ sets + Mistake Vault re-tests"
 }`;
 
     const chain = [
@@ -1937,7 +1970,7 @@ Return ONLY a valid JSON object:
     for (const provider of chain) {
         try {
             const raw = provider.type === 'gemini'
-                ? await generateGeminiContent(provider.model, prompt, { maxOutputTokens: 900, temperature: 0.25, responseMimeType: 'application/json' })
+                ? await generateGeminiContent(provider.model, prompt, { maxOutputTokens: 1200, temperature: 0.25, responseMimeType: 'application/json' })
                 : await callGroq(prompt, true, provider.model, 0.25);
             const parsed = parseAIJsonObject(raw);
             if (parsed && parsed.headline) return parsed;

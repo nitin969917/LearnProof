@@ -1040,6 +1040,7 @@ model ExamAttempt {
   unansweredCount  Int               @default(0)
   negativeLost     Float             @default(0)
   tabSwitches      Int               @default(0)
+  aiAnalysis       Json?
   items            ExamAttemptItem[]
   responses        ExamResponse[]
 

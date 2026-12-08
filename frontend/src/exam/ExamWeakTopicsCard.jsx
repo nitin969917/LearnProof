@@ -69,7 +69,7 @@ export default function ExamWeakTopicsCard({ boardCode, boardName }) {
         return null;
     }
 
-    const { summary, weakChapters = [], aiPlan } = data;
+    const { summary, weakChapters = [], subjectSummary = [], aiPlan } = data;
     if (weakChapters.length === 0 && (summary?.openMistakesCount || 0) === 0) {
         return null;
     }
@@ -130,6 +130,32 @@ export default function ExamWeakTopicsCard({ boardCode, boardName }) {
                 <div className="p-2.5 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200/70 text-xs text-red-600 dark:text-red-400 font-semibold flex items-center gap-1.5">
                     <AlertTriangle size={13} />
                     <span>{error}</span>
+                </div>
+            ) : null}
+
+            {/* Subject-level Weakness Summary */}
+            {subjectSummary.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                    {subjectSummary.map((sub) => (
+                        <button
+                            key={sub.subjectId || sub.subjectName}
+                            type="button"
+                            onClick={() => sub.subjectId && navigate(`/exam/subject/${sub.subjectId}`)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs font-bold cursor-pointer transition-colors ${
+                                sub.accuracy < 50
+                                    ? 'bg-red-50/80 border-red-200/80 text-red-700 dark:bg-red-950/40 dark:border-red-900/50 dark:text-red-300'
+                                    : sub.accuracy < 75
+                                    ? 'bg-amber-50/80 border-amber-200/80 text-amber-800 dark:bg-amber-950/40 dark:border-amber-900/50 dark:text-amber-300'
+                                    : 'bg-emerald-50/80 border-emerald-200/80 text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-900/50 dark:text-emerald-300'
+                            }`}
+                            title={sub.weakestChapter ? `Weakest chapter: ${sub.weakestChapter}` : sub.subjectName}
+                        >
+                            <span>{sub.subjectName}: {sub.accuracy}% acc</span>
+                            {sub.unresolvedMistakes > 0 ? (
+                                <span className="opacity-75">({sub.unresolvedMistakes} open)</span>
+                            ) : null}
+                        </button>
+                    ))}
                 </div>
             ) : null}
 

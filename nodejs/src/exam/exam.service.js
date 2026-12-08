@@ -1328,19 +1328,250 @@ async function askQuestionDoubt(user, attemptId, questionId, body = {}) {
     return { reply };
 }
 
-async function getAttemptAnalysis(user, attemptId) {
+function classifyChapterPriority(c) {
+    const total = c.correct + c.wrong + c.skipped;
+    if (c.wrong === 0 && c.skipped === 0) return 'Solid';
+    if (c.wrong >= 2 && (c.accuracy < 55 || c.marksLost >= 4)) return 'Fix First';
+    if (c.wrong === 0 && c.skipped >= Math.max(2, Math.ceil(total * 0.5))) return 'Revise Skips';
+    if (c.accuracy >= 75 && c.skipped <= 1) return 'Solid';
+    if (c.wrong > 0 && c.accuracy < 70) return 'Watch Accuracy';
+    return c.skipped > 0 ? 'Revise Skips' : 'Watch Accuracy';
+}
+
+function classifySubjectStatus(s) {
+    if (s.attempted === 0) return 'Unattempted';
+    if (s.accuracy >= 75 && s.skipped <= Math.ceil(s.totalQuestions * 0.25)) return 'Strong Scoring';
+    if (s.negativeLost >= Math.max(4, s.maxScore * 0.08) || s.accuracy < 50) return 'Negative Bleed';
+    if (s.skipped >= Math.ceil(s.totalQuestions * 0.4)) return 'High Skips';
+    return 'Needs Revision';
+}
+
+function buildDeterministicAttemptAnalysis({
+    attempt,
+    subjectBreakdown,
+    chapterBreakdown,
+    accuracy,
+    unresolvedMistakes,
+}) {
+    const score = attempt.score ?? 0;
+    const maxScore = attempt.maxScore ?? 0;
+    const wrongCount = attempt.wrongCount || 0;
+    const correctCount = attempt.correctCount || 0;
+    const skippedCount = attempt.unansweredCount || 0;
+    const attempted = correctCount + wrongCount;
+    const weakestSubject = [...subjectBreakdown]
+        .sort((a, b) => (b.recoverableMarks - a.recoverableMarks) || (a.accuracy - b.accuracy))[0];
+    const priorityChapters = chapterBreakdown
+        .filter((c) => c.wrong > 0 || c.skipped > 0)
+        .slice(0, 8);
+    const topCh = priorityChapters[0];
+
+    let behaviorTag = 'Needs Revision';
+    if (attempted === 0) behaviorTag = 'Unattempted';
+    else if ((attempt.negativeLost || 0) > 0 && accuracy < 55) behaviorTag = 'Guessing Trap';
+    else if (skippedCount > attempted && accuracy >= 65) behaviorTag = 'Speed Alert';
+    else if (accuracy >= 78 && skippedCount <= Math.ceil((attempt.items?.length || 1) * 0.2)) behaviorTag = 'Strong Grip';
+
+    const verdictHeadline = attempted === 0
+        ? `You left all questions unattempted — start with Set 1 of your core chapters to build confidence.`
+        : topCh
+        ? `You scored ${score}/${maxScore} (${accuracy}% accuracy); your biggest mark recovery is in ${topCh.subjectName} → ${topCh.name} (${Math.round((topCh.wrongMarksLost + topCh.skippedMarksMissed) * 10) / 10} marks upside).`
+        : `You scored ${score}/${maxScore} with ${accuracy}% accuracy across this test.`;
+
+    const behaviorSummary = weakestSubject
+        ? `${weakestSubject.subjectName} needs your first attention (${weakestSubject.accuracy}% accuracy, ${weakestSubject.wrong} wrong, ${weakestSubject.skipped} skipped), while reducing negative guesses can recover ${Math.round((attempt.negativeLost || 0) * 10) / 10} marks directly.`
+        : `Focus on reviewing your incorrect answers first and clearing unresolved Mistake Vault questions.`;
+
+    const subjectWiseAdvice = subjectBreakdown.map((s) => {
+        const subWeak = chapterBreakdown
+            .filter((c) => (c.subjectName === s.subjectName || c.subjectId === s.subjectId) && (c.wrong > 0 || c.skipped > 0))
+            .slice(0, 4);
+        return {
+            subjectName: s.subjectName,
+            subjectId: s.subjectId,
+            statusTag: s.statusTag,
+            diagnosis: subWeak.length > 0
+                ? `In ${s.subjectName}, you scored ${s.score}/${s.maxScore} (${s.accuracy}% accuracy). Focus on ${subWeak.slice(0, 2).map((c) => c.name).join(' and ')} to stop wrong/skipped losses.`
+                : `Strong consistency in ${s.subjectName} (${s.accuracy}% accuracy) — keep practicing mixed PYQs to stay sharp.`,
+            topChaptersToStudy: subWeak.map((c) => c.name),
+            targetGainMarks: s.recoverableMarks > 0 ? `+${Math.round(s.recoverableMarks)} marks recoverable` : 'Maintain accuracy',
+        };
+    });
+
+    const chapterPriorityList = priorityChapters.map((c) => ({
+        subjectName: c.subjectName,
+        subjectId: c.subjectId,
+        chapterId: c.chapterId,
+        chapterName: c.name,
+        severity: c.priority === 'Fix First' ? 'critical' : 'moderate',
+        errorType: c.wrong >= c.skipped ? (accuracy < 55 ? 'Negative Trap' : 'Concept Gap') : 'Skipped Chapter',
+        whatToRevise: c.wrong > 0
+            ? `You had ${c.wrong} wrong and ${c.skipped} skipped in ${c.name}. Review the incorrect question solutions and core formulas before attempting new sets.`
+            : `You skipped ${c.skipped} question${c.skipped === 1 ? '' : 's'} from ${c.name}. Revise key concepts and solved PYQ examples so you don't leave easy marks behind.`,
+        keyFormula: '',
+        practiceAction: `Open ${c.subjectName} → ${c.name} and clear Set 1–2`,
+        correct: c.correct,
+        wrong: c.wrong,
+        skipped: c.skipped,
+        accuracy: c.accuracy,
+        marksLost: c.marksLost,
+        totalUpside: c.totalUpside,
+    }));
+
+    const strongAreas = correctCount > 0
+        ? chapterBreakdown
+            .filter((c) => c.correct > 0 && c.wrong === 0 && c.accuracy >= 80)
+            .slice(0, 3)
+            .map((c) => `${c.subjectName}: ${c.name} (${c.correct} correct, 100% accuracy)`)
+        : [];
+
+    const studyPlan = [
+        {
+            step: topCh ? `Fix ${topCh.subjectName}: ${topCh.name}` : 'Review Wrong Questions',
+            detail: topCh
+                ? `Review your ${topCh.wrong} incorrect & ${topCh.skipped} skipped questions in ${topCh.name} using AI step solutions.`
+                : 'Review every wrong question solution to eliminate recurring concept gaps.',
+        },
+        {
+            step: priorityChapters[1] ? `Revise ${priorityChapters[1].subjectName}: ${priorityChapters[1].name}` : 'Target Second Weak Chapter',
+            detail: priorityChapters[1]
+                ? `Practice Set 1–2 of ${priorityChapters[1].name} until your chapter accuracy stays above 75%.`
+                : 'Finish another 30-question chapter PYQ set in your weakest subject.',
+        },
+        {
+            step: unresolvedMistakes > 0 ? `Clear Mistake Vault (${unresolvedMistakes} Qs)` : 'Lock Down Negative Marking',
+            detail: unresolvedMistakes > 0
+                ? 'Run a Mistake Vault re-test so wrong concepts turn into reliable marks on exam day.'
+                : 'Avoid blind guesses on unsure MCQs when negative marking applies.',
+        },
+        {
+            step: 'Retake Next Timed Shift Mock',
+            detail: weakestSubject
+                ? `Re-attempt a full shift mock giving balanced time first to strong topics before tackling ${weakestSubject.subjectName} heavy questions.`
+                : 'Take your next timed shift paper and compare accuracy deltas.',
+        },
+    ];
+
+    return {
+        verdictHeadline,
+        behaviorTag,
+        behaviorSummary,
+        subjectWiseAdvice,
+        chapterPriorityList,
+        weakTopics: chapterPriorityList.slice(0, 3).map((c) => ({
+            topic: `${c.subjectName}: ${c.chapterName}`,
+            severity: c.severity,
+            issue: c.whatToRevise,
+            keyFormula: c.keyFormula,
+        })),
+        strongAreas,
+        studyPlan,
+    };
+}
+
+function enrichAiAnalysisWithBreakdown(aiRaw, fallback, subjectBreakdown, chapterBreakdown) {
+    if (!aiRaw) return fallback;
+
+    const findChapterMeta = (chapterName, subjectName) => {
+        const chNorm = String(chapterName || '').trim().toLowerCase();
+        const subNorm = String(subjectName || '').trim().toLowerCase();
+        return chapterBreakdown.find((c) => c.name.toLowerCase() === chNorm && (!subNorm || c.subjectName.toLowerCase() === subNorm))
+            || chapterBreakdown.find((c) => c.name.toLowerCase() === chNorm)
+            || chapterBreakdown.find((c) => chNorm && (c.name.toLowerCase().includes(chNorm) || chNorm.includes(c.name.toLowerCase())));
+    };
+
+    const rawSubjects = Array.isArray(aiRaw.subjectWiseAdvice) ? aiRaw.subjectWiseAdvice : [];
+    const subjectWiseAdvice = subjectBreakdown.map((sub) => {
+        const match = rawSubjects.find((item) => String(item?.subjectName || '').trim().toLowerCase() === sub.subjectName.toLowerCase());
+        const fallbackSub = fallback.subjectWiseAdvice.find((f) => f.subjectName === sub.subjectName);
+        return {
+            subjectName: sub.subjectName,
+            subjectId: sub.subjectId,
+            statusTag: match?.statusTag || sub.statusTag,
+            diagnosis: match?.diagnosis || fallbackSub?.diagnosis || '',
+            topChaptersToStudy: Array.isArray(match?.topChaptersToStudy) && match.topChaptersToStudy.length > 0
+                ? match.topChaptersToStudy.slice(0, 4)
+                : (fallbackSub?.topChaptersToStudy || []),
+            targetGainMarks: match?.targetGainMarks || fallbackSub?.targetGainMarks || '',
+        };
+    });
+
+    const rawPriority = Array.isArray(aiRaw.chapterPriorityList) ? aiRaw.chapterPriorityList : [];
+    const mappedPriority = [];
+    const seenKeys = new Set();
+
+    for (const item of rawPriority) {
+        const meta = findChapterMeta(item?.chapterName, item?.subjectName);
+        const key = meta ? `${meta.subjectName}:${meta.name}` : `${item?.subjectName || ''}:${item?.chapterName || ''}`;
+        if (!item?.chapterName || seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        mappedPriority.push({
+            subjectName: meta?.subjectName || item.subjectName || 'General',
+            subjectId: meta?.subjectId || null,
+            chapterId: meta?.chapterId || null,
+            chapterName: meta?.name || item.chapterName,
+            severity: item.severity === 'critical' ? 'critical' : 'moderate',
+            errorType: item.errorType || 'Concept Gap',
+            whatToRevise: item.whatToRevise || '',
+            keyFormula: item.keyFormula || '',
+            practiceAction: item.practiceAction || (meta ? `Practice ${meta.subjectName} → ${meta.name}` : 'Practice weak PYQs'),
+            correct: meta?.correct ?? null,
+            wrong: meta?.wrong ?? null,
+            skipped: meta?.skipped ?? null,
+            accuracy: meta?.accuracy ?? null,
+            marksLost: meta?.marksLost ?? null,
+            totalUpside: meta?.totalUpside ?? null,
+        });
+    }
+
+    // Backfill up to 6 priority chapters from deterministic breakdown if AI skipped any major ones
+    for (const fbItem of fallback.chapterPriorityList) {
+        if (mappedPriority.length >= 8) break;
+        const key = `${fbItem.subjectName}:${fbItem.chapterName}`;
+        if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            mappedPriority.push(fbItem);
+        }
+    }
+
+    const chapterPriorityList = mappedPriority.slice(0, 8);
+
+    return {
+        verdictHeadline: aiRaw.verdictHeadline || fallback.verdictHeadline,
+        behaviorTag: aiRaw.behaviorTag || fallback.behaviorTag,
+        behaviorSummary: aiRaw.behaviorSummary || fallback.behaviorSummary,
+        subjectWiseAdvice,
+        chapterPriorityList,
+        weakTopics: chapterPriorityList.slice(0, 3).map((c) => ({
+            topic: `${c.subjectName}: ${c.chapterName}`,
+            severity: c.severity,
+            issue: c.whatToRevise,
+            keyFormula: c.keyFormula,
+        })),
+        strongAreas: Array.isArray(aiRaw.strongAreas) ? aiRaw.strongAreas.filter(Boolean).slice(0, 3) : fallback.strongAreas,
+        studyPlan: Array.isArray(aiRaw.studyPlan) && aiRaw.studyPlan.length > 0
+            ? aiRaw.studyPlan.slice(0, 5)
+            : fallback.studyPlan,
+    };
+}
+
+async function getAttemptAnalysis(user, attemptId, { force = false } = {}) {
     const userId = userIdOf(user);
     const attempt = await ownedAttempt(userId, attemptId);
     if (attempt.status === 'IN_PROGRESS') {
         throw new ExamError(409, 'Submit the test first to analyze your performance.');
     }
 
+    if (!force && attempt.aiAnalysis && attempt.aiAnalysis.version === 4) {
+        return attempt.aiAnalysis;
+    }
+
     const questionIds = attempt.items.map((item) => item.questionId);
-    const [questions, unresolvedMistakes] = await Promise.all([
+    const [questions, unresolvedMistakes, previousAttempts] = await Promise.all([
         prisma.examQuestion.findMany({
             where: { id: { in: questionIds } },
             include: {
-                subject: { select: { id: true, name: true } },
+                subject: { select: { id: true, code: true, name: true } },
                 chapter: { select: { id: true, name: true } },
                 locales: { where: { lang: { in: [attempt.language || 'en', 'en'] } } },
             },
@@ -1348,11 +1579,24 @@ async function getAttemptAnalysis(user, attemptId) {
         prisma.examMistake.count({
             where: { userId, resolved: false, question: { boardId: attempt.boardId } },
         }),
+        prisma.examAttempt.findMany({
+            where: {
+                userId,
+                boardId: attempt.boardId,
+                status: { not: 'IN_PROGRESS' },
+                id: { not: attempt.id },
+                ...(attempt.submittedAt ? { submittedAt: { lt: attempt.submittedAt } } : {}),
+            },
+            orderBy: { submittedAt: 'desc' },
+            take: 3,
+            select: { id: true, title: true, score: true, maxScore: true, correctCount: true, wrongCount: true, negativeLost: true },
+        }),
     ]);
 
     const qById = new Map(questions.map((q) => [q.id, q]));
     const respMap = responseMap(attempt.responses);
     const chapterMap = new Map();
+    const subjectMap = new Map();
     const wrongSamples = [];
     const skippedSamples = [];
     const correctSamples = [];
@@ -1371,38 +1615,81 @@ async function getAttemptAnalysis(user, attemptId) {
         const isAnswered = Boolean(selKey);
         const isRight = isAnswered && q && evaluateAnswer(selKey, q.correctOptionKey, questionType);
 
+        const subName = q?.subject?.name || item.sectionName || 'General';
+        const subId = q?.subjectId || null;
+        const subCode = q?.subject?.code || '';
+        const subKey = subId ? `sub:${subId}` : `subname:${subName}`;
+
         const chName = q?.chapter?.name || item.sectionName || 'General';
-        const key = q?.chapterId ? `ch:${q.chapterId}` : `sec:${chName}`;
-        const entry = chapterMap.get(key) || {
+        const chKey = q?.chapterId ? `ch:${q.chapterId}` : `sec:${subName}:${chName}`;
+
+        const marksPerQ = item.marksPerCorrect || 1;
+        const negPerQ = item.negativePerWrong || 0;
+
+        const chEntry = chapterMap.get(chKey) || {
             name: chName,
             chapterId: q?.chapterId || null,
-            subjectId: q?.subjectId || null,
-            subjectName: q?.subject?.name || item.sectionName || '',
+            subjectId: subId,
+            subjectName: subName,
+            subjectCode: subCode,
+            totalInPaper: 0,
             correct: 0,
             wrong: 0,
             skipped: 0,
+            marksEarned: 0,
             marksLost: 0,
+            wrongMarksLost: 0,
+            skippedMarksMissed: 0,
         };
+        chEntry.totalInPaper += 1;
+
+        const subEntry = subjectMap.get(subKey) || {
+            subjectId: subId,
+            subjectCode: subCode,
+            subjectName: subName,
+            totalQuestions: 0,
+            correct: 0,
+            wrong: 0,
+            skipped: 0,
+            score: 0,
+            maxScore: 0,
+            negativeLost: 0,
+            recoverableMarks: 0,
+        };
+        subEntry.totalQuestions += 1;
+        subEntry.maxScore += marksPerQ;
 
         const cleanStem = String(loc?.stem || '').replace(/!\[[^\]]*\]\([^)]+\)/g, '[Diagram]').trim();
         if (!isAnswered) {
-            entry.skipped += 1;
-            if (skippedSamples.length < 8 && cleanStem) {
-                skippedSamples.push({ sortOrder: item.sortOrder, chapter: chName, section: item.sectionName, stem: cleanStem });
+            chEntry.skipped += 1;
+            chEntry.skippedMarksMissed += marksPerQ;
+            subEntry.skipped += 1;
+            subEntry.recoverableMarks += marksPerQ * 0.5;
+            if (skippedSamples.length < 14 && cleanStem) {
+                skippedSamples.push({ sortOrder: item.sortOrder, subject: subName, chapter: chName, section: item.sectionName, stem: cleanStem });
             }
         } else if (isRight) {
-            entry.correct += 1;
-            if (correctSamples.length < 6 && cleanStem) {
-                correctSamples.push({ sortOrder: item.sortOrder, chapter: chName, section: item.sectionName, stem: cleanStem });
+            chEntry.correct += 1;
+            chEntry.marksEarned += marksPerQ;
+            subEntry.correct += 1;
+            subEntry.score += marksPerQ;
+            if (correctSamples.length < 8 && cleanStem) {
+                correctSamples.push({ sortOrder: item.sortOrder, subject: subName, chapter: chName, section: item.sectionName, stem: cleanStem });
             }
         } else {
-            entry.wrong += 1;
-            const lostHere = (item.marksPerCorrect || 1) + (item.negativePerWrong || 0);
-            entry.marksLost += lostHere;
+            chEntry.wrong += 1;
+            const lostHere = marksPerQ + negPerQ;
+            chEntry.marksLost += lostHere;
+            chEntry.wrongMarksLost += lostHere;
+            subEntry.wrong += 1;
+            subEntry.score -= negPerQ;
+            subEntry.negativeLost += negPerQ;
+            subEntry.recoverableMarks += lostHere;
             recoverableMarks += lostHere;
-            if (wrongSamples.length < 16 && cleanStem) {
+            if (wrongSamples.length < 24 && cleanStem) {
                 wrongSamples.push({
                     sortOrder: item.sortOrder,
+                    subject: subName,
                     chapter: chName,
                     section: item.sectionName,
                     stem: cleanStem,
@@ -1411,19 +1698,50 @@ async function getAttemptAnalysis(user, attemptId) {
                 });
             }
         }
-        chapterMap.set(key, entry);
+        chapterMap.set(chKey, chEntry);
+        subjectMap.set(subKey, subEntry);
     }
 
     const chapterBreakdown = Array.from(chapterMap.values())
         .map((c) => {
             const att = c.correct + c.wrong;
-            return {
+            const accuracyCh = att > 0 ? Math.round((c.correct / att) * 100) : 0;
+            const enriched = {
                 ...c,
                 attempted: att,
-                accuracy: att > 0 ? Math.round((c.correct / att) * 100) : 0,
+                accuracy: accuracyCh,
+                marksEarned: Math.round(c.marksEarned * 10) / 10,
+                marksLost: Math.round(c.marksLost * 10) / 10,
+                wrongMarksLost: Math.round(c.wrongMarksLost * 10) / 10,
+                skippedMarksMissed: Math.round(c.skippedMarksMissed * 10) / 10,
+                totalUpside: Math.round((c.wrongMarksLost + c.skippedMarksMissed) * 10) / 10,
             };
+            enriched.priority = classifyChapterPriority(enriched);
+            return enriched;
         })
-        .sort((a, b) => (b.wrong - a.wrong) || (a.accuracy - b.accuracy));
+        .sort((a, b) => ((b.wrongMarksLost * 1.4 + b.skippedMarksMissed * 0.7) - (a.wrongMarksLost * 1.4 + a.skippedMarksMissed * 0.7)) || (a.accuracy - b.accuracy));
+
+    const subjectBreakdown = Array.from(subjectMap.values())
+        .map((s) => {
+            const att = s.correct + s.wrong;
+            const subChapters = chapterBreakdown.filter((c) => c.subjectName === s.subjectName || (s.subjectId && c.subjectId === s.subjectId));
+            const weakChapters = subChapters.filter((c) => c.wrong > 0 || c.skipped > 0);
+            const enriched = {
+                ...s,
+                attempted: att,
+                accuracy: att > 0 ? Math.round((s.correct / att) * 100) : 0,
+                score: Math.round(s.score * 10) / 10,
+                maxScore: Math.round(s.maxScore * 10) / 10,
+                negativeLost: Math.round(s.negativeLost * 10) / 10,
+                recoverableMarks: Math.round(s.recoverableMarks * 10) / 10,
+                weakChapterCount: weakChapters.length,
+                strongChapterCount: subChapters.length - weakChapters.length,
+                weakestChapter: weakChapters[0]?.name || null,
+            };
+            enriched.statusTag = classifySubjectStatus(enriched);
+            return enriched;
+        })
+        .sort((a, b) => a.accuracy - b.accuracy || b.recoverableMarks - a.recoverableMarks);
 
     const attempted = (attempt.correctCount || 0) + (attempt.wrongCount || 0);
     const accuracy = attempted > 0 ? Math.round(((attempt.correctCount || 0) / attempted) * 100) : 0;
@@ -1431,6 +1749,23 @@ async function getAttemptAnalysis(user, attemptId) {
         ? Math.max(1, Math.round((new Date(attempt.submittedAt) - new Date(attempt.startedAt)) / 1000))
         : (attempt.durationSeconds || 0);
     const avgSecondsPerAttempted = attempted > 0 ? Math.round(durationTakenSeconds / attempted) : 0;
+
+    let trend = null;
+    if (previousAttempts.length > 0 && (attempt.maxScore || 0) > 0) {
+        const prev = previousAttempts[0];
+        const prevAttempted = (prev.correctCount || 0) + (prev.wrongCount || 0);
+        const prevAcc = prevAttempted > 0 ? Math.round(((prev.correctCount || 0) / prevAttempted) * 100) : 0;
+        const prevScorePct = (prev.maxScore || 0) > 0 ? Math.round(((prev.score || 0) / prev.maxScore) * 100) : 0;
+        const curScorePct = Math.round(((attempt.score || 0) / attempt.maxScore) * 100);
+        trend = {
+            previousTitle: prev.title,
+            prevScorePct,
+            curScorePct,
+            scorePctDelta: curScorePct - prevScorePct,
+            accuracyDelta: accuracy - prevAcc,
+            comparedAgainstCount: previousAttempts.length,
+        };
+    }
 
     const diagnostics = {
         attempted,
@@ -1444,7 +1779,15 @@ async function getAttemptAnalysis(user, attemptId) {
         unresolvedMistakes,
     };
 
-    const analysis = await analyzeExamAttempt({
+    const fallbackAnalysis = buildDeterministicAttemptAnalysis({
+        attempt,
+        subjectBreakdown,
+        chapterBreakdown,
+        accuracy,
+        unresolvedMistakes,
+    });
+
+    const aiRaw = await analyzeExamAttempt({
         boardName: attempt.board?.name || 'Competitive Exam',
         title: attempt.title,
         mode: attempt.mode,
@@ -1457,17 +1800,34 @@ async function getAttemptAnalysis(user, attemptId) {
         accuracy,
         durationSeconds: durationTakenSeconds,
         avgSecondsPerAttempted,
-        chapterSummary: chapterBreakdown.slice(0, 12),
+        subjectBreakdown,
+        chapterSummary: chapterBreakdown,
         wrongSamples,
         skippedSamples,
         correctSamples,
+        trend,
     });
 
-    return {
+    const analysis = enrichAiAnalysisWithBreakdown(aiRaw, fallbackAnalysis, subjectBreakdown, chapterBreakdown);
+    const resultPayload = {
+        version: 4,
         diagnostics,
+        trend,
+        subjectBreakdown,
         chapterBreakdown,
         analysis,
     };
+
+    try {
+        await prisma.examAttempt.update({
+            where: { id: attempt.id },
+            data: { aiAnalysis: resultPayload },
+        });
+    } catch (persistErr) {
+        console.warn('[Exam Analysis] Failed to persist aiAnalysis:', persistErr.message);
+    }
+
+    return resultPayload;
 }
 
 async function getBoardWeakAnalysis(user, boardCode, withAi = false) {
@@ -1489,7 +1849,7 @@ async function getBoardWeakAnalysis(user, boardCode, withAi = false) {
                         chapterId: true,
                         subjectId: true,
                         chapter: { select: { name: true } },
-                        subject: { select: { name: true } },
+                        subject: { select: { name: true, code: true } },
                     },
                 },
             },
@@ -1510,7 +1870,7 @@ async function getBoardWeakAnalysis(user, boardCode, withAi = false) {
                         correctOptionKey: true,
                         subjectId: true,
                         chapterId: true,
-                        subject: { select: { name: true } },
+                        subject: { select: { name: true, code: true } },
                         chapter: { select: { name: true } },
                         locales: { where: { lang: 'en' }, take: 1, select: { options: true } },
                     },
@@ -1520,6 +1880,7 @@ async function getBoardWeakAnalysis(user, boardCode, withAi = false) {
     ]);
 
     const chMap = new Map();
+    const subMap = new Map();
     const getEntry = (q) => {
         if (!q?.chapterId || !q?.chapter?.name) return null;
         const entry = chMap.get(q.chapterId) || {
@@ -1527,6 +1888,7 @@ async function getBoardWeakAnalysis(user, boardCode, withAi = false) {
             subjectId: q.subjectId,
             chapterName: q.chapter.name,
             subjectName: q.subject?.name || '',
+            subjectCode: q.subject?.code || '',
             attempted: 0,
             correct: 0,
             wrong: 0,
@@ -1535,22 +1897,46 @@ async function getBoardWeakAnalysis(user, boardCode, withAi = false) {
         chMap.set(q.chapterId, entry);
         return entry;
     };
+    const getSubEntry = (q) => {
+        if (!q?.subjectId || !q?.subject?.name) return null;
+        const entry = subMap.get(q.subjectId) || {
+            subjectId: q.subjectId,
+            subjectName: q.subject.name,
+            subjectCode: q.subject.code || '',
+            attempted: 0,
+            correct: 0,
+            wrong: 0,
+            unresolvedMistakes: 0,
+        };
+        subMap.set(q.subjectId, entry);
+        return entry;
+    };
 
     for (const r of responses) {
         const sel = r.selectedKey !== undefined && r.selectedKey !== null ? String(r.selectedKey).trim() : '';
         if (!sel || !r.question) continue;
-        const entry = getEntry(r.question);
-        if (!entry) continue;
         const { questionType } = parseOptions(r.question.locales?.[0]?.options);
         const ok = evaluateAnswer(sel, r.question.correctOptionKey, questionType);
-        entry.attempted += 1;
-        if (ok) entry.correct += 1;
-        else entry.wrong += 1;
+
+        const entry = getEntry(r.question);
+        if (entry) {
+            entry.attempted += 1;
+            if (ok) entry.correct += 1;
+            else entry.wrong += 1;
+        }
+        const subEntry = getSubEntry(r.question);
+        if (subEntry) {
+            subEntry.attempted += 1;
+            if (ok) subEntry.correct += 1;
+            else subEntry.wrong += 1;
+        }
     }
 
     for (const m of mistakes) {
         const entry = getEntry(m.question);
         if (entry) entry.unresolvedMistakes += 1;
+        const subEntry = getSubEntry(m.question);
+        if (subEntry) subEntry.unresolvedMistakes += 1;
     }
 
     const totalCorrect = attempts.reduce((s, a) => s + (a.correctCount || 0), 0);
@@ -1566,7 +1952,15 @@ async function getBoardWeakAnalysis(user, boardCode, withAi = false) {
         }))
         .filter((c) => c.wrong > 0 || c.unresolvedMistakes > 0)
         .sort((a, b) => (b.unresolvedMistakes * 3 + b.wrong) - (a.unresolvedMistakes * 3 + a.wrong) || a.accuracy - b.accuracy)
-        .slice(0, 8);
+        .slice(0, 12);
+
+    const subjectSummary = Array.from(subMap.values())
+        .map((s) => ({
+            ...s,
+            accuracy: s.attempted > 0 ? Math.round((s.correct / s.attempted) * 100) : 0,
+            weakestChapter: weakChapters.find((c) => c.subjectId === s.subjectId)?.chapterName || null,
+        }))
+        .sort((a, b) => a.accuracy - b.accuracy || b.unresolvedMistakes - a.unresolvedMistakes);
 
     const summary = {
         boardCode: board?.code || null,
@@ -1584,10 +1978,11 @@ async function getBoardWeakAnalysis(user, boardCode, withAi = false) {
             totalAttempts: summary.totalAttempts,
             avgAccuracy: summary.avgAccuracy,
             weakChapters,
+            subjectSummary,
         });
     }
 
-    return { summary, weakChapters, aiPlan };
+    return { summary, weakChapters, subjectSummary, aiPlan };
 }
 
 async function deleteAttempt(user, attemptId) {
