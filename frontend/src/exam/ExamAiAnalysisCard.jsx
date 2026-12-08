@@ -15,7 +15,7 @@ import QuizMathText from '../components/Common/QuizMathText';
 import { examApi, examError } from './examApi';
 import ExamPaywallModal from './ExamPaywallModal';
 
-const CACHE_PREFIX = 'lp_exam_ai_analysis_v4:';
+const CACHE_PREFIX = 'lp_exam_ai_analysis_v5:';
 
 function readCachedAnalysis(attemptId) {
     if (typeof window === 'undefined' || !attemptId) return null;
@@ -113,7 +113,7 @@ export default function ExamAiAnalysisCard({
         if (!attemptId) return;
         if (!force) {
             const cached = readCachedAnalysis(attemptId);
-            if (cached?.version === 4) {
+            if (cached?.version === 5) {
                 setData(cached);
                 return;
             }
@@ -197,7 +197,6 @@ export default function ExamAiAnalysisCard({
                 severity: wt.severity,
                 errorType: 'Concept Gap',
                 whatToRevise: wt.issue,
-                keyFormula: wt.keyFormula,
             }));
         }
         return [];
@@ -460,12 +459,6 @@ export default function ExamAiAnalysisCard({
                                                         <p className="text-[13px] sm:text-sm text-gray-700 dark:text-gray-200 leading-relaxed">
                                                             <QuizMathText text={item.whatToRevise} className="!inline align-baseline overflow-visible" />
                                                         </p>
-                                                    ) : null}
-
-                                                    {item.keyFormula ? (
-                                                        <div className="px-3 py-1.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/30 text-[13px] text-indigo-700 dark:text-indigo-300 font-medium overflow-x-auto overflow-y-hidden">
-                                                            <QuizMathText text={item.keyFormula} className="!block overflow-y-hidden py-0.5" />
-                                                        </div>
                                                     ) : null}
 
                                                     <div className="flex flex-wrap items-center justify-between gap-2 pt-1">

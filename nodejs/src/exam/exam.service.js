@@ -1406,10 +1406,9 @@ function buildDeterministicAttemptAnalysis({
         severity: c.priority === 'Fix First' ? 'critical' : 'moderate',
         errorType: c.wrong >= c.skipped ? (accuracy < 55 ? 'Negative Trap' : 'Concept Gap') : 'Skipped Chapter',
         whatToRevise: c.wrong > 0
-            ? `You had ${c.wrong} wrong and ${c.skipped} skipped in ${c.name}. Review the incorrect question solutions and core formulas before attempting new sets.`
-            : `You skipped ${c.skipped} question${c.skipped === 1 ? '' : 's'} from ${c.name}. Revise key concepts and solved PYQ examples so you don't leave easy marks behind.`,
-        keyFormula: '',
-        practiceAction: `Open ${c.subjectName} → ${c.name} and clear Set 1–2`,
+            ? `You had ${c.wrong} wrong and ${c.skipped} skipped in ${c.name}, losing ${c.marksLost} marks. Prioritize revising core concepts from this chapter.`
+            : `You left ${c.skipped} question${c.skipped === 1 ? '' : 's'} unattempted from ${c.name}. Cover high-yield topics in this chapter to stop losing easy marks.`,
+        practiceAction: `Target ${c.subjectName} → ${c.name}`,
         correct: c.correct,
         wrong: c.wrong,
         skipped: c.skipped,
@@ -1429,8 +1428,8 @@ function buildDeterministicAttemptAnalysis({
         {
             step: topCh ? `Fix ${topCh.subjectName}: ${topCh.name}` : 'Review Wrong Questions',
             detail: topCh
-                ? `Review your ${topCh.wrong} incorrect & ${topCh.skipped} skipped questions in ${topCh.name} using AI step solutions.`
-                : 'Review every wrong question solution to eliminate recurring concept gaps.',
+                ? `Revisit ${topCh.name} first (${topCh.wrong} wrong, ${topCh.skipped} skipped) to recover up to ${topCh.totalUpside} marks.`
+                : 'Target your lowest-accuracy chapters first before moving to new topics.',
         },
         {
             step: priorityChapters[1] ? `Revise ${priorityChapters[1].subjectName}: ${priorityChapters[1].name}` : 'Target Second Weak Chapter',
@@ -1462,7 +1461,6 @@ function buildDeterministicAttemptAnalysis({
             topic: `${c.subjectName}: ${c.chapterName}`,
             severity: c.severity,
             issue: c.whatToRevise,
-            keyFormula: c.keyFormula,
         })),
         strongAreas,
         studyPlan,
@@ -1513,7 +1511,6 @@ function enrichAiAnalysisWithBreakdown(aiRaw, fallback, subjectBreakdown, chapte
             severity: item.severity === 'critical' ? 'critical' : 'moderate',
             errorType: item.errorType || 'Concept Gap',
             whatToRevise: item.whatToRevise || '',
-            keyFormula: item.keyFormula || '',
             practiceAction: item.practiceAction || (meta ? `Practice ${meta.subjectName} → ${meta.name}` : 'Practice weak PYQs'),
             correct: meta?.correct ?? null,
             wrong: meta?.wrong ?? null,
@@ -1546,7 +1543,6 @@ function enrichAiAnalysisWithBreakdown(aiRaw, fallback, subjectBreakdown, chapte
             topic: `${c.subjectName}: ${c.chapterName}`,
             severity: c.severity,
             issue: c.whatToRevise,
-            keyFormula: c.keyFormula,
         })),
         strongAreas: Array.isArray(aiRaw.strongAreas) ? aiRaw.strongAreas.filter(Boolean).slice(0, 3) : fallback.strongAreas,
         studyPlan: Array.isArray(aiRaw.studyPlan) && aiRaw.studyPlan.length > 0
@@ -1562,7 +1558,7 @@ async function getAttemptAnalysis(user, attemptId, { force = false } = {}) {
         throw new ExamError(409, 'Submit the test first to analyze your performance.');
     }
 
-    if (!force && attempt.aiAnalysis && attempt.aiAnalysis.version === 4) {
+    if (!force && attempt.aiAnalysis && attempt.aiAnalysis.version === 5) {
         return attempt.aiAnalysis;
     }
 
@@ -1810,7 +1806,7 @@ async function getAttemptAnalysis(user, attemptId, { force = false } = {}) {
 
     const analysis = enrichAiAnalysisWithBreakdown(aiRaw, fallbackAnalysis, subjectBreakdown, chapterBreakdown);
     const resultPayload = {
-        version: 4,
+        version: 5,
         diagnostics,
         trend,
         subjectBreakdown,

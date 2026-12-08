@@ -1867,7 +1867,8 @@ ${correctSamples.length ? `=== CORRECT QUESTIONS SAMPLE ===\n${formatList(correc
 STRICT WRITING RULES:
 - ALWAYS address the user directly as "You" / "Your". NEVER say "The student" or talk in 3rd person.
 - Name exact SUBJECT + exact CHAPTER from the telemetry above when giving recommendations.
-- Be concrete and high-signal: explain *which exact subtopic, trap, or calculation error* is hurting you based on the wrong/skipped questions and chapter stats.
+- Be concrete and analytical: focus strictly on **which weak topics, subtopics, and error patterns** (guessing, skips, pacing, conceptual gaps) cost you marks.
+- Do NOT write formulas, equations, step-by-step question solutions, or solving methods inside this analysis — keep it purely diagnostic.
 - NEVER write sarcastic or discouraging phrases.
 - If Correct === 0, return "strongAreas": [].
 
@@ -1891,9 +1892,8 @@ Return ONLY a valid JSON object matching this exact schema:
       "chapterName": "Exact chapter name from CHAPTER BREAKDOWN",
       "severity": "critical or moderate",
       "errorType": "One of: Concept Gap | Negative Trap | Skipped Chapter | Speed Error",
-      "whatToRevise": "1-2 crisp sentences naming the exact subtopics/problem types to revise from this chapter.",
-      "keyFormula": "Optional 1 crisp formula wrapped in $...$ with proper double-escaped JSON backslashes (e.g. \"$\\\\phi = \\\\tan^{-1}(\\\\frac{X_L - X_C}{R})$\"), or empty string if none",
-      "practiceAction": "Concrete next drill, e.g. 'Review wrong Qs & solve Set 1–2'"
+      "whatToRevise": "1-2 crisp sentences naming the exact weak subtopics and mistake patterns detected in this chapter (no formulas, no solutions).",
+      "practiceAction": "Concrete next drill, e.g. 'Focus Set 1–2 on Electrostatics dipoles'"
     }
   ],
   "strongAreas": [
