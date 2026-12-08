@@ -33,6 +33,19 @@ export function buildChapterSets(totalCount, setSize = CHAPTER_SET_SIZE) {
 }
 
 /**
+ * Dynamic free chapter practice sets (mirrors backend getFreeChapterSetCount):
+ * - 1-2 sets: 1 set free
+ * - 3-5 sets: 2 sets free (Q1-60)
+ * - 6+ sets: 3 sets free (Q1-90)
+ */
+export function getFreeChapterSetCount(totalSets) {
+    const count = Math.max(0, Number(totalSets) || 0);
+    if (count <= 2) return 1;
+    if (count >= 6) return 3;
+    return 2;
+}
+
+/**
  * Extracts Set slice info from attempt titles like:
  * "Physics · Waves And Sound · Set 2 (Q31–60)"
  */

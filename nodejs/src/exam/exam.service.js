@@ -2,7 +2,7 @@ const prisma = require('../lib/prisma');
 const redis = require('../lib/redis');
 const translate = require('google-translate-api-x');
 const { ensureSampleBank } = require('./exam.seed');
-const { BOARD_ORDER, CHAPTER_SET_SIZE, CHAPTER_SPLIT_THRESHOLD, buildChapterSets, markingFor, splitLanguages, unpackLocaleOptions, evaluateAnswer } = require('./exam.marking');
+const { BOARD_ORDER, CHAPTER_SET_SIZE, CHAPTER_SPLIT_THRESHOLD, buildChapterSets, getFreeChapterSetCount, getFreePaperCount, markingFor, splitLanguages, unpackLocaleOptions, evaluateAnswer } = require('./exam.marking');
 const { answerExamDoubt, analyzeExamAttempt, analyzeBoardStudyPlan } = require('../services/ai.service');
 const { FREE_LIMITS } = require('./examBilling.plans');
 const { hasBoardAccess } = require('./examBilling.service');
@@ -22,6 +22,23 @@ const attemptInclude = {
 };
 
 const CATALOG_TTL_MS = 15 * 60 * 1000;
+
+function buildFreePaperIdsFromList(papers = []) {
+    const official = papers.filter((p) => !/sample/i.test(p.title));
+    const freeCount = getFreePaperCount(official.length);
+    return official.slice(0, freeCount).map((p) => p.id);
+}
+
+async function getBoardFreePaperInfo(boardId) {
+    const boardPapers = await prisma.examPaper.findMany({
+        where: { boardId: Number(boardId), status: 'PUBLISHED' },
+        orderBy: { title: 'desc' },
+        select: { id: true, title: true },
+    });
+    const officialCount = boardPapers.filter((p) => !/sample/i.test(p.title)).length;
+    const freePaperIds = buildFreePaperIdsFromList(boardPapers);
+    return { freePaperIds, officialCount };
+}
 
 const NOT_PLACEHOLDER_LOCALE = {
     NOT: [
@@ -487,20 +504,12 @@ async function startAttempt(user, body) {
         });
         if (!paper) throw new ExamError(404, 'Paper not found.');
 
-        const boardPapers = await prisma.examPaper.findMany({
-            where: { boardId: board.id, status: 'PUBLISHED' },
-            orderBy: { title: 'desc' },
-            select: { id: true, title: true },
-        });
-        const freePaperIds = boardPapers
-            .filter((p) => !/sample/i.test(p.title))
-            .slice(0, FREE_LIMITS.FREE_PAPERS_PER_BOARD)
-            .map((p) => p.id);
+        const { freePaperIds, officialCount } = await getBoardFreePaperInfo(board.id);
 
         if (!freePaperIds.includes(paper.id) && !(await hasBoardAccess(user, board.code))) {
             throw new ExamError(
                 402,
-                `Unlock ${board.name} Pass to attempt all official shift mock papers (first ${FREE_LIMITS.FREE_PAPERS_PER_BOARD} are free).`,
+                `Unlock ${board.name} Pass to attempt all ${officialCount} official shift mock papers (first ${freePaperIds.length} are free with Unlimited AI).`,
                 'EXAM_PASS_REQUIRED'
             );
         }
@@ -610,11 +619,19 @@ async function startAttempt(user, body) {
                 ? Math.min(Math.floor(reqLimit), 60)
                 : (matchedByNum ? matchedByNum.limit : defaultLimit);
 
-            if (safeOffset > 0 || reqSetNum > 1) {
+            const allowedFreeSets = getFreeChapterSetCount(sets.length);
+            const exactRequestedSet = sets.find((s) => s.offset === safeOffset);
+            const resolvedReqSetNum = exactRequestedSet
+                ? exactRequestedSet.setNumber
+                : (Number.isInteger(reqSetNum) && reqSetNum >= 1 ? reqSetNum : Math.floor(safeOffset / CHAPTER_SET_SIZE) + 1);
+            const freeCutoffEnd = sets[allowedFreeSets - 1]?.end || CHAPTER_SET_SIZE;
+
+            if (resolvedReqSetNum > allowedFreeSets || safeOffset >= freeCutoffEnd) {
                 if (!(await hasBoardAccess(user, board.code))) {
+                    const freeSetLabel = allowedFreeSets > 1 ? `Sets 1–${allowedFreeSets}` : 'Set 1';
                     throw new ExamError(
                         402,
-                        `Set 1 (Questions 1–${sets[0]?.limit || CHAPTER_SET_SIZE}) is free! Unlock ${board.name} Pass to practice Set 2+ and all chapter PYQs.`,
+                        `${freeSetLabel} (Questions 1–${freeCutoffEnd}) with Unlimited AI ${allowedFreeSets > 1 ? 'are' : 'is'} free! Unlock ${board.name} Pass for Set ${allowedFreeSets + 1}+ and all chapter PYQs.`,
                         'EXAM_PASS_REQUIRED'
                     );
                 }
@@ -840,10 +857,7 @@ async function catalog() {
                     practiceNote: paper.practiceNote,
                     questionCount: paper._count.items,
                 })),
-                freePaperIds: board.papers
-                    .filter((paper) => !/sample/i.test(paper.title))
-                    .slice(0, FREE_LIMITS.FREE_PAPERS_PER_BOARD)
-                    .map((paper) => paper.id),
+                freePaperIds: buildFreePaperIdsFromList(board.papers),
             })),
         };
 
@@ -1246,7 +1260,7 @@ async function askQuestionDoubt(user, attemptId, questionId, body = {}) {
     const history = Array.isArray(body.history) ? body.history : [];
     const imageFilenames = extractExamImageFilenames(loc.stem, options);
 
-    // Unlimited AI Tutor inside free Set 1 chapter practice and the 2 free shift papers per exam.
+    // Unlimited AI Tutor inside dynamically free chapter sets and free shift papers per exam.
     // Outside those free attempts, keep a high daily fair-use guard (FREE_DAILY_AI_DOUBTS).
     const entitled = await hasBoardAccess(user, attempt.board?.code);
     let unlimitedForFreeAttempt = false;
@@ -1254,19 +1268,21 @@ async function askQuestionDoubt(user, attemptId, questionId, body = {}) {
         if (attempt.mode === 'CHAPTER') {
             const setMatch = String(attempt.title || '').match(/·\s*Set\s+(\d+)/i);
             const setNum = setMatch ? Number(setMatch[1]) : 1;
-            if (setNum <= FREE_LIMITS.FREE_CHAPTER_SETS) {
+            const totalInChapter = question.chapterId
+                ? await prisma.examQuestion.count({
+                    where: {
+                        chapterId: question.chapterId,
+                        locales: { some: { lang: attempt.language || 'en', ...NOT_PLACEHOLDER_LOCALE } },
+                    },
+                })
+                : 0;
+            const totalChapterSets = buildChapterSets(totalInChapter).length || 1;
+            const allowedFreeSets = getFreeChapterSetCount(totalChapterSets);
+            if (setNum <= allowedFreeSets) {
                 unlimitedForFreeAttempt = true;
             }
-        } else if (attempt.mode === 'PAPER' && attempt.paperId && attempt.boardId) {
-            const boardPapers = await prisma.examPaper.findMany({
-                where: { boardId: attempt.boardId },
-                orderBy: { id: 'asc' },
-                select: { id: true, title: true },
-            });
-            const freePaperIds = boardPapers
-                .filter((p) => !/sample/i.test(p.title))
-                .slice(0, FREE_LIMITS.FREE_PAPERS_PER_BOARD)
-                .map((p) => p.id);
+        } else if (attempt.mode === 'FULL_MOCK' && attempt.paperId && attempt.boardId) {
+            const { freePaperIds } = await getBoardFreePaperInfo(attempt.boardId);
             if (freePaperIds.includes(attempt.paperId)) {
                 unlimitedForFreeAttempt = true;
             }

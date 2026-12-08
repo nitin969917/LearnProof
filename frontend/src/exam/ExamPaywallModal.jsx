@@ -369,7 +369,7 @@ export default function ExamPaywallModal({
                                 Why LearnProof vs Free PYQ Sites
                             </span>
                             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100/80 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
-                                Set 1 &amp; 2 Papers Free + Unlimited AI
+                                2–3 Sets &amp; 3–4 Papers Free + Unlimited AI
                             </span>
                         </div>
                         <div className="grid grid-cols-2 gap-1.5 text-[11px] text-gray-700 dark:text-slate-200 font-semibold">

@@ -646,7 +646,7 @@ export default function ExamHome() {
                                     </span>
                                 </div>
                                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium">
-                                    Timed CBT shift mocks, Auto Mistake Vault, Weak-Topic Radar &amp; Unlimited AI Doubt Tutor — Set 1 &amp; 2 Full Papers free
+                                    Timed CBT shift mocks, Auto Mistake Vault, Weak-Topic Radar &amp; Unlimited AI Doubt Tutor — 2–3 Chapter Sets &amp; 3–4 Full Papers free
                                 </p>
                             </div>
                         </div>
@@ -1029,7 +1029,9 @@ export default function ExamHome() {
                                             : (paper.questionCount || 0) * 4;
                                         const hasBoardPass = billingStatus?.unlockedBoards?.includes(board?.code);
                                         const freePaperIds = board?.freePaperIds || [];
-                                        const isFreePaper = freePaperIds.length > 0 ? freePaperIds.includes(paper.id) : idx < 2;
+                                        const fallbackFreePaperCount = papers.filter((p) => !/sample/i.test(p.title)).length >= 90 ? 4 : 3;
+                                        const isFreePaper = freePaperIds.length > 0 ? freePaperIds.includes(paper.id) : idx < fallbackFreePaperCount;
+                                        const displayFreeCount = freePaperIds.length || fallbackFreePaperCount;
                                         const isLocked = !hasBoardPass && !isFreePaper;
                                         return (
                                             <div
@@ -1039,7 +1041,7 @@ export default function ExamHome() {
                                                         setPaywallState({
                                                             open: true,
                                                             boardCode: board?.code || boardCode || 'MHT_CET_PCM',
-                                                            reason: `Unlock all ${papers.length} official ${board?.name || examBadge} shift papers (first 2 papers are free).`,
+                                                            reason: `Unlock all ${papers.length} official ${board?.name || examBadge} shift papers (first ${displayFreeCount} are free with Unlimited AI).`,
                                                         });
                                                         return;
                                                     }

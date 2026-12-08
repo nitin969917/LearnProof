@@ -19,6 +19,7 @@ import ExamPaywallModal from './ExamPaywallModal';
 import { formatExamDuration } from './ExamHistoryList';
 import {
     buildChapterSets,
+    getFreeChapterSetCount,
     parseChapterSetFromTitle,
     marksPerQuestion,
 } from './chapterSets';
@@ -430,7 +431,10 @@ export default function ExamSubjectChapters() {
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-52 overflow-y-auto pr-0.5">
                                 {pending.sets.map((s) => {
                                     const hasPass = billingStatus?.unlockedBoards?.includes(board?.code);
-                                    const isSetLocked = !hasPass && s.setNumber > 1;
+                                    const allowedFreeSets = getFreeChapterSetCount(pending.sets.length);
+                                    const isSetLocked = !hasPass && s.setNumber > allowedFreeSets;
+                                    const freeEndQ = pending.sets[allowedFreeSets - 1]?.end || s.end;
+                                    const freeSetLabel = allowedFreeSets > 1 ? `Sets 1–${allowedFreeSets}` : 'Set 1';
                                     const selected = s.setNumber === activePendingSet.setNumber;
                                     const isDone = pending.completedSets?.has(s.setNumber);
                                     const isLive = pending.inProgressSets?.has(s.setNumber);
@@ -443,7 +447,7 @@ export default function ExamSubjectChapters() {
                                                     setPending(null);
                                                     setPaywallState({
                                                         open: true,
-                                                        reason: `Set 1 (Q 1–30) with AI Doubt Solver is free! Unlock ${board?.name || 'Exam'} Pass for Set ${s.setNumber}+ and all chapter sets.`,
+                                                        reason: `${freeSetLabel} (Q 1–${freeEndQ}) with Unlimited AI Doubt Solver ${allowedFreeSets > 1 ? 'are' : 'is'} free! Unlock ${board?.name || 'Exam'} Pass for Set ${s.setNumber}+ and all chapter sets.`,
                                                     });
                                                     return;
                                                 }
@@ -467,7 +471,7 @@ export default function ExamSubjectChapters() {
                                                     <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[9px] font-black uppercase shrink-0">
                                                         <Lock size={9} /> PRO
                                                     </span>
-                                                ) : s.setNumber === 1 && !hasPass ? (
+                                                ) : s.setNumber <= allowedFreeSets && !hasPass ? (
                                                     <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[9px] font-black uppercase shrink-0">
                                                         FREE
                                                     </span>

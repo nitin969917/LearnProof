@@ -129,11 +129,37 @@ function buildChapterSets(totalCount, setSize = CHAPTER_SET_SIZE) {
     return sets;
 }
 
+/**
+ * Dynamic free chapter practice sets:
+ * - 1-2 sets: 1 set free (leaves Set 2 paid on 2-set chapters)
+ * - 3-5 sets: 2 sets free (Q1-60)
+ * - 6+ sets: 3 sets free (Q1-90)
+ */
+function getFreeChapterSetCount(totalSets) {
+    const count = Math.max(0, Number(totalSets) || 0);
+    if (count <= 2) return 1;
+    if (count >= 6) return 3;
+    return 2;
+}
+
+/**
+ * Dynamic free official shift papers per exam board:
+ * - >= 90 official papers: 4 free papers
+ * - < 90 official papers: 3 free papers
+ */
+function getFreePaperCount(totalOfficialPapers) {
+    const count = Math.max(0, Number(totalOfficialPapers) || 0);
+    if (count === 0) return 0;
+    return count >= 90 ? Math.min(4, count) : Math.min(3, count);
+}
+
 module.exports = {
     BOARD_ORDER,
     CHAPTER_SET_SIZE,
     CHAPTER_SPLIT_THRESHOLD,
     buildChapterSets,
+    getFreeChapterSetCount,
+    getFreePaperCount,
     markingFor,
     splitLanguages,
     unpackLocaleOptions,

@@ -94,9 +94,9 @@ const DURATION_OPTIONS = {
 };
 
 const FREE_LIMITS = {
-    FREE_CHAPTER_SETS: 1,      // Set 1 (Questions 1-30) free in every chapter
-    FREE_PAPERS_PER_BOARD: 2,  // First 2 official shift papers free per stream
-    FREE_DAILY_AI_DOUBTS: 150, // Higher daily fair-use on other attempts; Set 1 & 2 free papers have unlimited AI
+    FREE_CHAPTER_SETS: 2,      // Base free sets per chapter (1 for small 1-2 set chapters, 2 for 3-5 sets, 3 for 6+ sets)
+    FREE_PAPERS_PER_BOARD: 3,  // 3-4 official shift papers free per stream (4 when 90+ papers)
+    FREE_DAILY_AI_DOUBTS: 150, // Daily fair-use cap outside free sets/papers; free sets & papers get unlimited AI
 };
 
 function resolvePlanKeyForBoard(boardCode) {
