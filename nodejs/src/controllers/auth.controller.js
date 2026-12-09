@@ -71,6 +71,30 @@ const loginOrRegister = async (req, res) => {
 };
 
 const getProfile = async (req, res) => {
+    // Always fetch authoritative UserProfile from Postgres on profile load so goal selection survives reloads cleanly
+    let dbUser = null;
+    try {
+        const uid = req.user?.uid || req.user?.sub;
+        const userId = Number(req.user?.id);
+        const email = req.user?.email ? String(req.user.email).trim().toLowerCase() : '';
+        if (userId > 0) {
+            dbUser = await prisma.userProfile.findUnique({ where: { id: userId } });
+        }
+        if (!dbUser && uid) {
+            dbUser = await prisma.userProfile.findUnique({ where: { uid } });
+        }
+        if (!dbUser && email) {
+            dbUser = await prisma.userProfile.findUnique({ where: { email } });
+        }
+        if (dbUser) {
+            req.user = { ...req.user, ...dbUser, id: dbUser.id, uid: dbUser.uid };
+            if (dbUser.uid) await cacheService.set(`user:profile:${dbUser.uid}`, dbUser, 3600);
+            await cacheService.set(`user:profile:id:${dbUser.id}`, dbUser, 3600);
+        }
+    } catch (dbErr) {
+        console.warn('getProfile fresh DB lookup warning:', dbErr.message);
+    }
+
     const isPrem = Boolean(req.user?.is_premium || req.user?.isPremium);
     const expiresAt = req.user?.premium_expires_at || req.user?.premiumExpiresAt;
     const isPremiumActive = isPrem && (!expiresAt || new Date(expiresAt) > new Date());
@@ -995,8 +1019,10 @@ const VALID_ONBOARDING_STREAMS = new Set([
  */
 const saveOnboardingStream = async (req, res) => {
     try {
-        const userId = Number(req.user?.id);
-        if (!userId) {
+        const reqUserId = Number(req.user?.id);
+        const reqUid = req.user?.uid || req.user?.sub || '';
+        const reqEmail = req.user?.email ? String(req.user.email).trim().toLowerCase() : '';
+        if (!reqUserId && !reqUid && !reqEmail) {
             return res.status(401).json({ error: 'Unauthorized' });
         }
 
@@ -1005,18 +1031,45 @@ const saveOnboardingStream = async (req, res) => {
             return res.status(400).json({ error: 'Invalid target stream selection.' });
         }
 
-        const updatedUser = await prisma.userProfile.update({
-            where: { id: userId },
-            data: {
-                target_stream: stream,
-                onboarding_completed: true,
-            },
-        });
+        // Resolve real DB user safely across id -> uid -> email (avoids P2025 when token/cache id drifted)
+        let existingUser = null;
+        if (reqUserId > 0) {
+            existingUser = await prisma.userProfile.findUnique({ where: { id: reqUserId } });
+        }
+        if (!existingUser && reqUid) {
+            existingUser = await prisma.userProfile.findUnique({ where: { uid: reqUid } });
+        }
+        if (!existingUser && reqEmail) {
+            existingUser = await prisma.userProfile.findUnique({ where: { email: reqEmail } });
+        }
+
+        let updatedUser;
+        if (existingUser) {
+            updatedUser = await prisma.userProfile.update({
+                where: { id: existingUser.id },
+                data: {
+                    target_stream: stream,
+                    onboarding_completed: true,
+                },
+            });
+        } else {
+            const safeUid = reqUid || (reqEmail ? `user_${reqEmail}` : `user_${reqUserId || Date.now()}`);
+            updatedUser = await prisma.userProfile.create({
+                data: {
+                    uid: safeUid,
+                    email: reqEmail || `${safeUid}@learnproof.local`,
+                    name: req.user?.name || 'Student',
+                    profile_pic: req.user?.picture || req.user?.profile_pic || '',
+                    target_stream: stream,
+                    onboarding_completed: true,
+                },
+            });
+        }
 
         if (stream !== 'OTHER_SKILLS') {
             await prisma.examProfile.upsert({
-                where: { userId },
-                create: { userId, targetBoardCode: stream },
+                where: { userId: updatedUser.id },
+                create: { userId: updatedUser.id, targetBoardCode: stream },
                 update: { targetBoardCode: stream },
             });
         }
@@ -1024,7 +1077,13 @@ const saveOnboardingStream = async (req, res) => {
         if (updatedUser.uid) {
             await cacheService.set(`user:profile:${updatedUser.uid}`, updatedUser, 3600);
         }
+        if (reqUid && reqUid !== updatedUser.uid) {
+            await cacheService.set(`user:profile:${reqUid}`, updatedUser, 3600);
+        }
         await cacheService.set(`user:profile:id:${updatedUser.id}`, updatedUser, 3600);
+        if (reqUserId > 0 && reqUserId !== updatedUser.id) {
+            await cacheService.set(`user:profile:id:${reqUserId}`, updatedUser, 3600);
+        }
 
         return res.status(200).json({
             success: true,

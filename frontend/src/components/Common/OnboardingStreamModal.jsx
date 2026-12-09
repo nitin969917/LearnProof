@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRight, Atom, Check, Compass, Dna, Layers, Sparkles, X } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import toast from 'react-hot-toast';
 import { useAuth } from '../../context/AuthContext';
 import { examApi } from '../../exam/examApi';
 
@@ -91,9 +92,7 @@ export default function OnboardingStreamModal() {
     }, []);
 
     const hasSelectedGoal = Boolean(user?.target_stream && String(user.target_stream).trim());
-    const needsGoalOnboarding = Boolean(
-        user && (user.onboarding_completed === false || (user.profileLoaded && !hasSelectedGoal))
-    );
+    const needsGoalOnboarding = Boolean(user && user.profileLoaded && !hasSelectedGoal);
     const isOpen = manualOpen || needsGoalOnboarding;
 
     useEffect(() => {
@@ -150,8 +149,24 @@ export default function OnboardingStreamModal() {
                     headers: activeToken ? { Authorization: `Bearer ${activeToken}` } : undefined,
                 }
             )
+            .then((res) => {
+                if (res?.data?.target_stream) {
+                    updateUser({
+                        onboarding_completed: true,
+                        target_stream: res.data.target_stream,
+                        profileLoaded: true,
+                    });
+                }
+            })
             .catch((err) => {
                 console.error('Failed to save onboarding stream:', err);
+                toast.error('Could not save your goal selection. Please select again.');
+                updateUser({
+                    onboarding_completed: false,
+                    target_stream: null,
+                    profileLoaded: true,
+                });
+                setManualOpen(true);
             });
     };
 

@@ -482,7 +482,17 @@ export default function ExamAiAnalysisCard({
                                                             ) : null}
                                                             <button
                                                                 type="button"
-                                                                onClick={() => navigate('/dashboard/library')}
+                                                                onClick={() => {
+                                                                    const conceptQuery = [item.chapterName, item.subjectName, 'lecture']
+                                                                        .map((v) => String(v || '').trim())
+                                                                        .filter(Boolean)
+                                                                        .join(' ');
+                                                                    navigate(
+                                                                        conceptQuery
+                                                                            ? `/dashboard/search?q=${encodeURIComponent(conceptQuery)}`
+                                                                            : '/dashboard/search'
+                                                                    );
+                                                                }}
                                                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:border-orange-300 text-gray-700 dark:text-gray-200 text-[11px] font-bold cursor-pointer transition-colors"
                                                             >
                                                                 <PlayCircle size={11} className="text-orange-500" />

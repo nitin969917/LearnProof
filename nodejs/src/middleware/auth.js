@@ -84,7 +84,20 @@ const authMiddleware = async (req, res, next) => {
     }
 
     if (idToken === 'apple_reviewer_demo_2026' || idToken === 'local_dev_token') {
-        req.user = { id: 1, uid: 'local_dev_user', name: 'Demo User', email: 'demo@learnproofai.com' };
+        try {
+            const lookupEmail = idToken === 'apple_reviewer_demo_2026'
+                ? 'apple-reviewer@learnproofai.com'
+                : 'demo@learnproofai.com';
+            let demoUser = await prisma.userProfile.findUnique({ where: { email: lookupEmail } });
+            if (!demoUser) {
+                demoUser = await prisma.userProfile.findFirst({ orderBy: { id: 'asc' } });
+            }
+            if (demoUser) {
+                req.user = demoUser;
+                return next();
+            }
+        } catch (e) {}
+        req.user = { id: 2003, uid: 'apple_reviewer_demo_2026', name: 'Apple App Reviewer', email: 'apple-reviewer@learnproofai.com' };
         return next();
     }
 

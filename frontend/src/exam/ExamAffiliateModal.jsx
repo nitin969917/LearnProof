@@ -76,7 +76,7 @@ export default function ExamAffiliateModal({ isOpen, onCourseUnlocked, onClose }
     const minWithdraw = config.minWithdrawalInr || 100;
     const canWithdraw = (stats.availableInr || 0) >= minWithdraw && account.isActive && !account.isBlocked;
 
-    const shareMessage = `Hey! Prepare for MHT-CET, JEE & NEET with official shift PYQ papers + AI Doubt Solver on LearnProof AI.\n\nUse my referral code ${account.code || ''} or link below to get ${config.buyerDiscountPercent}% OFF any pass:\n${shareUrl}`;
+    const shareMessage = `Hey! I'm practising MHT-CET, JEE & NEET chapter PYQs and mock tests on LearnProof AI — it shows weak chapters and step-by-step explanations.\n\nJoin here${account.code ? ` (invite code: ${account.code})` : ''}:\n${shareUrl}`;
 
     const handleCopy = (val, label) => {
         navigator.clipboard?.writeText(val);
@@ -92,7 +92,7 @@ export default function ExamAffiliateModal({ isOpen, onCourseUnlocked, onClose }
         if (navigator.share) {
             try {
                 await navigator.share({
-                    title: 'Get 15% OFF LearnProof Exam Prep',
+                    title: 'LearnProof AI — MHT-CET, JEE & NEET Practice',
                     text: shareMessage,
                     url: shareUrl,
                 });
