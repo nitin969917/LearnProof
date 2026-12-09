@@ -155,6 +155,8 @@ export const AuthProvider = ({ children }) => {
                         idToken: storedToken
                     }).then(res => {
                         if (res.data) {
+                            const syncedGoal = res.data.target_stream ? String(res.data.target_stream).trim() : null;
+                            const syncedOnboarding = Boolean(syncedGoal) && res.data.onboarding_completed !== false;
                             setUser(prev => ({
                                 ...prev,
                                 matrixCredentials: res.data.matrixCredentials || prev?.matrixCredentials,
@@ -166,8 +168,9 @@ export const AuthProvider = ({ children }) => {
                                 premiumExpiresAt: res.data.premiumExpiresAt,
                                 days_remaining: res.data.days_remaining,
                                 daysRemaining: res.data.daysRemaining,
-                                target_stream: res.data.target_stream ?? prev?.target_stream,
-                                onboarding_completed: res.data.onboarding_completed ?? prev?.onboarding_completed
+                                target_stream: syncedGoal,
+                                onboarding_completed: syncedOnboarding,
+                                profileLoaded: true,
                             }));
                             if (res.data.matrixCredentials) {
                                 safeInitMatrix(res.data.matrixCredentials).then(clientInstance => {
@@ -224,6 +227,8 @@ export const AuthProvider = ({ children }) => {
                 localStorage.setItem("google_token", sessionToken);
 
                 const serverDecoded = jwtDecode(sessionToken);
+                const syncedGoal = res.data?.target_stream ? String(res.data.target_stream).trim() : null;
+                const syncedOnboarding = Boolean(syncedGoal) && res.data?.onboarding_completed !== false;
                 setUser(prev => ({
                     ...prev,
                     id: serverDecoded.id || serverDecoded.uid || serverDecoded.sub || res.data?.id || prev?.id,
@@ -240,8 +245,9 @@ export const AuthProvider = ({ children }) => {
                     premiumExpiresAt: res.data?.premiumExpiresAt,
                     days_remaining: res.data?.days_remaining,
                     daysRemaining: res.data?.daysRemaining,
-                    target_stream: res.data?.target_stream ?? prev?.target_stream,
-                    onboarding_completed: res.data?.onboarding_completed ?? prev?.onboarding_completed
+                    target_stream: syncedGoal,
+                    onboarding_completed: syncedOnboarding,
+                    profileLoaded: true,
                 }));
                 setToken(sessionToken);
 

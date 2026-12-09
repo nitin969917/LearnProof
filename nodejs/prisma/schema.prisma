@@ -32,7 +32,7 @@ model UserProfile {
 
   // First-Login Stream Onboarding
   target_stream        String?
-  onboarding_completed Boolean   @default(true)
+  onboarding_completed Boolean   @default(false)
 
   playlists    Playlist[]
   videos       Video[]

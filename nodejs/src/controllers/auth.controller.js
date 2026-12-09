@@ -16,6 +16,9 @@ const loginOrRegister = async (req, res) => {
     const isPremiumActive = isPrem && (!expiresAt || new Date(expiresAt) > new Date());
     const daysRemaining = expiresAt ? Math.max(0, Math.ceil((new Date(expiresAt) - new Date()) / (1000 * 60 * 60 * 24))) : null;
 
+    const trimmedGoal = req.user?.target_stream ? String(req.user.target_stream).trim() : '';
+    const hasSelectedGoal = Boolean(trimmedGoal);
+
     const responseData = {
         ...req.user,
         is_premium: isPremiumActive,
@@ -26,8 +29,8 @@ const loginOrRegister = async (req, res) => {
         premiumExpiresAt: expiresAt,
         days_remaining: daysRemaining,
         daysRemaining,
-        target_stream: req.user?.target_stream || null,
-        onboarding_completed: req.user?.onboarding_completed !== undefined ? Boolean(req.user.onboarding_completed) : true,
+        target_stream: hasSelectedGoal ? trimmedGoal : null,
+        onboarding_completed: hasSelectedGoal,
         token: req.newSessionToken || null
     };
 
@@ -73,6 +76,9 @@ const getProfile = async (req, res) => {
     const isPremiumActive = isPrem && (!expiresAt || new Date(expiresAt) > new Date());
     const daysRemaining = expiresAt ? Math.max(0, Math.ceil((new Date(expiresAt) - new Date()) / (1000 * 60 * 60 * 24))) : null;
 
+    const trimmedGoal = req.user?.target_stream ? String(req.user.target_stream).trim() : '';
+    const hasSelectedGoal = Boolean(trimmedGoal);
+
     const responseData = {
         ...req.user,
         is_premium: isPremiumActive,
@@ -83,8 +89,8 @@ const getProfile = async (req, res) => {
         premiumExpiresAt: expiresAt,
         days_remaining: daysRemaining,
         daysRemaining,
-        target_stream: req.user?.target_stream || null,
-        onboarding_completed: req.user?.onboarding_completed !== undefined ? Boolean(req.user.onboarding_completed) : true
+        target_stream: hasSelectedGoal ? trimmedGoal : null,
+        onboarding_completed: hasSelectedGoal
     };
 
     try {
@@ -209,8 +215,11 @@ const handleAppleLogin = async (req, res) => {
             { expiresIn: '30d' }
         );
 
+        const appleGoal = user?.target_stream ? String(user.target_stream).trim() : '';
         const responseData = {
             ...user,
+            target_stream: appleGoal || null,
+            onboarding_completed: Boolean(appleGoal),
             token: newSessionToken
         };
 
@@ -957,8 +966,11 @@ const verifyEmailOtp = async (req, res) => {
             console.warn('[verifyEmailOtp] Matrix sync notice:', mErr.message);
         }
 
+        const otpGoal = user?.target_stream ? String(user.target_stream).trim() : '';
         return res.status(200).json({
             ...user,
+            target_stream: otpGoal || null,
+            onboarding_completed: Boolean(otpGoal),
             token: sessionToken,
             matrixCredentials,
             isNewUser

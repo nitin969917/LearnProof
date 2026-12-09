@@ -90,7 +90,11 @@ export default function OnboardingStreamModal() {
         return () => window.removeEventListener(OPEN_ONBOARDING_STREAM_EVENT, handleManualOpen);
     }, []);
 
-    const isOpen = manualOpen || Boolean(user && user.onboarding_completed === false);
+    const hasSelectedGoal = Boolean(user?.target_stream && String(user.target_stream).trim());
+    const needsGoalOnboarding = Boolean(
+        user && (user.onboarding_completed === false || (user.profileLoaded && !hasSelectedGoal))
+    );
+    const isOpen = manualOpen || needsGoalOnboarding;
 
     useEffect(() => {
         if (!isOpen) return;
@@ -123,6 +127,7 @@ export default function OnboardingStreamModal() {
             updateUser({
                 onboarding_completed: true,
                 target_stream: chosen.id,
+                profileLoaded: true,
             });
             setManualOpen(false);
         });
@@ -168,7 +173,7 @@ export default function OnboardingStreamModal() {
                                 <Sparkles size={11} />
                                 <span>Personalise Your Experience</span>
                             </span>
-                            {manualOpen && user?.onboarding_completed !== false && (
+                            {manualOpen && hasSelectedGoal && (
                                 <button
                                     type="button"
                                     onClick={() => setManualOpen(false)}
