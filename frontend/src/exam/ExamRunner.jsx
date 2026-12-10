@@ -271,7 +271,7 @@ export default function ExamRunner() {
                 return 'bg-purple-600 text-white ring-2 ring-emerald-400 hover:bg-purple-700';
             case 'not_visited':
             default:
-                return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-750';
+                return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700';
         }
     };
 
@@ -505,7 +505,7 @@ export default function ExamRunner() {
 
                             {/* Stem Image (if any) */}
                             {content?.image && (
-                                <div className="p-2.5 sm:p-3 bg-slate-50 dark:bg-slate-850 rounded-xl border border-slate-200 dark:border-slate-800 flex justify-center">
+                                <div className="p-2.5 sm:p-3 bg-slate-50 dark:bg-slate-800/80 rounded-xl border border-slate-200 dark:border-slate-700 flex justify-center">
                                     <img
                                         src={
                                             content.image.startsWith('/') || content.image.startsWith('http')
@@ -513,7 +513,7 @@ export default function ExamRunner() {
                                                 : `/media/exam_images/${content.image.split('/').pop()}`
                                         }
                                         alt={`Question ${current.sortOrder} diagram`}
-                                        className="max-h-64 sm:max-h-72 object-contain rounded-lg"
+                                        className="max-h-64 sm:max-h-72 object-contain rounded-lg bg-white p-1.5"
                                         loading="lazy"
                                     />
                                 </div>
@@ -532,7 +532,7 @@ export default function ExamRunner() {
                                                 setDraftKey(v === '' ? null : v);
                                             }}
                                             placeholder="Enter numerical answer (e.g. 4 or 1.25)"
-                                            className="w-full sm:max-w-xs px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-850 text-base font-mono font-bold text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
+                                            className="w-full sm:max-w-xs px-4 py-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-base font-mono font-bold text-slate-900 dark:text-white focus:border-orange-500 focus:outline-none"
                                         />
                                         <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">
                                             Type or use keypad below
@@ -573,15 +573,15 @@ export default function ExamRunner() {
                                                 onClick={() => isMulti ? toggleMultiOption(option.key) : setDraftKey(isSelected ? null : option.key)}
                                                 className={`group relative flex items-center justify-between gap-3 px-3.5 py-3 sm:p-4 min-h-[54px] rounded-xl border-2 transition-all cursor-pointer active:scale-[0.99] outline-none focus:outline-none ${
                                                     isSelected
-                                                        ? 'bg-orange-50/80 dark:bg-orange-950/30 border-orange-500 shadow-xs'
-                                                        : 'bg-white dark:bg-slate-850 border-slate-200 dark:border-slate-800 hover:border-orange-300 dark:hover:border-orange-500/50'
+                                                        ? 'bg-orange-50/80 dark:bg-orange-950/35 border-orange-500 shadow-xs'
+                                                        : 'bg-white dark:bg-slate-800/85 border-slate-200 dark:border-slate-700 hover:border-orange-300 dark:hover:border-orange-500/60'
                                                 }`}
                                             >
                                                 <div className="flex items-center gap-3 min-w-0 flex-1">
                                                     <div className={`w-8 h-8 rounded-lg font-black text-xs leading-none flex items-center justify-center shrink-0 transition-colors ${
                                                         isSelected
                                                             ? 'bg-orange-500 text-white shadow-xs'
-                                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
+                                                            : 'bg-slate-100 dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
                                                     }`}>
                                                         {option.key}
                                                     </div>
@@ -595,7 +595,7 @@ export default function ExamRunner() {
                                                                         : `/media/exam_images/${option.image.split('/').pop()}`
                                                                 }
                                                                 alt={`Option ${option.key}`}
-                                                                className="max-h-24 object-contain rounded self-start"
+                                                                className="max-h-24 object-contain rounded self-start bg-white p-1"
                                                                 loading="lazy"
                                                             />
                                                         )}
@@ -678,7 +678,7 @@ export default function ExamRunner() {
                     </div>
 
                     {/* Palette Legend */}
-                    <div className="p-3 bg-slate-50 dark:bg-slate-850/60 border-b border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+                    <div className="p-3 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-100 dark:border-slate-800 grid grid-cols-2 gap-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">
                         {LEGEND.map((item) => (
                             <div key={item.key} className="flex items-center gap-1.5">
                                 <span className={`w-3 h-3 rounded ${item.dot} shrink-0`} />
@@ -700,7 +700,7 @@ export default function ExamRunner() {
                                         type="button"
                                         onClick={() => jump(question.id)}
                                         className={`h-10 sm:h-9 rounded-xl font-bold text-xs flex items-center justify-center transition-all cursor-pointer ${statusClass} ${
-                                            isCurrent ? 'ring-2 ring-orange-500 ring-offset-2 font-black shadow-sm' : ''
+                                            isCurrent ? 'ring-2 ring-orange-500 ring-offset-2 dark:ring-offset-slate-900 font-black shadow-sm' : ''
                                         }`}
                                     >
                                         {question.sortOrder}

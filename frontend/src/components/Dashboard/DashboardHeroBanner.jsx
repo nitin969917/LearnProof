@@ -214,7 +214,7 @@ const DashboardHeroBanner = ({ user }) => {
     };
 
     return (
-        <div className="relative rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#FFF9F5] via-[#FFF5ED] to-[#FFEFE6] dark:from-gray-800 dark:via-gray-850 dark:to-gray-900 border border-orange-100/90 dark:border-gray-700/80 shadow-xs pt-3 sm:pt-4 pb-3 sm:pb-3.5 px-3.5 sm:px-5 md:px-6 transition-all duration-300">
+        <div className="relative rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#FFF9F5] via-[#FFF5ED] to-[#FFEFE6] dark:from-gray-800 dark:via-gray-800 dark:to-gray-900 border border-orange-100/90 dark:border-gray-700/80 shadow-xs pt-3 sm:pt-4 pb-3 sm:pb-3.5 px-3.5 sm:px-5 md:px-6 transition-all duration-300">
             {/* Ambient Background Glow Layer */}
             <div className="absolute inset-0 overflow-hidden rounded-2xl sm:rounded-3xl pointer-events-none">
                 <div className="absolute top-0 right-1/4 w-60 h-60 bg-orange-200/20 dark:bg-orange-500/5 rounded-full blur-2xl" />
