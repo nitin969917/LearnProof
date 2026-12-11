@@ -1298,7 +1298,7 @@ const AdminExamManagement = () => {
                                                             <span>{a.student?.name || 'User'}</span>
                                                         </div>
                                                         <div className="text-[11px] text-slate-500 truncate max-w-[180px]">{a.student?.email}</div>
-                                                        <div className="text-[10px] text-slate-400 font-mono">ID: {a.id?.slice(0, 8)}...</div>
+                                                        <div className="text-[10px] text-slate-400 font-mono">ID: #{a.id != null ? String(a.id).slice(0, 8) : '—'}</div>
                                                     </td>
                                                     <td className="px-4 py-3 align-top">
                                                         <div className="font-semibold text-slate-800 dark:text-slate-100 line-clamp-1 max-w-[280px]" title={a.title}>
