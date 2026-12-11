@@ -569,7 +569,7 @@ async function deletePaper(paperId) {
 
 async function listAttempts(query = {}) {
     const page = Math.max(1, Number(query.page) || 1);
-    const limit = Math.min(50, Math.max(1, Number(query.limit) || 25));
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 25));
     const where = {};
 
     if (query.boardCode) {
@@ -619,6 +619,9 @@ async function listAttempts(query = {}) {
             correctCount: row.correctCount,
             wrongCount: row.wrongCount,
             unansweredCount: row.unansweredCount,
+            negativeLost: row.negativeLost,
+            tabSwitches: row.tabSwitches,
+            durationSeconds: row.durationSeconds,
             questionCount: row._count.items,
             startedAt: row.startedAt,
             submittedAt: row.submittedAt,

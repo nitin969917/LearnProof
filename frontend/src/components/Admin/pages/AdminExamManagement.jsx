@@ -46,6 +46,32 @@ const INITIAL_QUESTION_FORM = {
     solution: '',
 };
 
+function formatTimeTaken(startedAt, submittedAt) {
+    if (!startedAt || !submittedAt) return null;
+    const secs = Math.max(0, Math.round((new Date(submittedAt) - new Date(startedAt)) / 1000));
+    const mins = Math.floor(secs / 60);
+    const rem = secs % 60;
+    if (mins >= 60) {
+        const hrs = Math.floor(mins / 60);
+        return `${hrs}h ${mins % 60}m`;
+    }
+    return mins > 0 ? `${mins}m ${rem}s` : `${rem}s`;
+}
+
+function getPageNumbers(current, total) {
+    if (!total || total <= 1) return [1];
+    if (total <= 7) {
+        return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    if (current <= 4) {
+        return [1, 2, 3, 4, 5, '...', total];
+    }
+    if (current >= total - 3) {
+        return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+    }
+    return [1, '...', current - 1, current, current + 1, '...', total];
+}
+
 const AdminExamManagement = () => {
     const { token } = useAuth();
     const { confirm } = useModal();
@@ -92,9 +118,10 @@ const AdminExamManagement = () => {
     const [paperModal, setPaperModal] = useState({ open: false, id: null, title: '', status: 'PUBLISHED', durationMinutes: 180, sectionLock: 'NONE', practiceNote: '' });
 
     // Attempts tab state
-    const [attemptFilters, setAttemptFilters] = useState({ boardCode: '', status: 'ALL', search: '', page: 1 });
+    const [attemptFilters, setAttemptFilters] = useState({ boardCode: '', status: 'ALL', search: '', page: 1, limit: 25 });
     const [attemptsData, setAttemptsData] = useState({ attempts: [], total: 0, totalPages: 1, page: 1 });
     const [loadingAttempts, setLoadingAttempts] = useState(false);
+    const [selectedAttemptDetail, setSelectedAttemptDetail] = useState(null);
 
     // Staff tab state
     const [staff, setStaff] = useState([]);
@@ -171,7 +198,7 @@ const AdminExamManagement = () => {
     const fetchAttempts = async (override = attemptFilters) => {
         setLoadingAttempts(true);
         try {
-            const params = { page: override.page, limit: 25 };
+            const params = { page: override.page, limit: override.limit || 25 };
             if (override.boardCode) params.boardCode = override.boardCode;
             if (override.status !== 'ALL') params.status = override.status;
             if (override.search.trim()) params.search = override.search.trim();
@@ -1165,7 +1192,7 @@ const AdminExamManagement = () => {
             {/* ───────────── TAB 4: STUDENT ATTEMPTS ───────────── */}
             {activeTab === 'attempts' && (
                 <div className="space-y-4">
-                    <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200/80 dark:border-gray-700 p-4 flex flex-wrap items-center gap-2.5">
+                    <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200/80 dark:border-gray-700 p-4 flex flex-wrap items-center gap-2.5 shadow-xs">
                         <select
                             value={attemptFilters.boardCode}
                             onChange={(e) => {
@@ -1192,6 +1219,21 @@ const AdminExamManagement = () => {
                             <option value="TIMED_OUT">Timed Out</option>
                             <option value="IN_PROGRESS">In Progress</option>
                         </select>
+                        <select
+                            value={attemptFilters.limit || 25}
+                            onChange={(e) => {
+                                const next = { ...attemptFilters, limit: Number(e.target.value), page: 1 };
+                                setAttemptFilters(next);
+                                fetchAttempts(next);
+                            }}
+                            className="px-3 py-2 rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-900 text-xs sm:text-sm font-semibold"
+                            title="Rows per page"
+                        >
+                            <option value={10}>10 / page</option>
+                            <option value={25}>25 / page</option>
+                            <option value={50}>50 / page</option>
+                            <option value={100}>100 / page</option>
+                        </select>
                         <input
                             type="text"
                             value={attemptFilters.search}
@@ -1213,15 +1255,22 @@ const AdminExamManagement = () => {
                                 setAttemptFilters(next);
                                 fetchAttempts(next);
                             }}
-                            className="px-4 py-2 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-xs font-bold cursor-pointer"
+                            className="px-4 py-2 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 text-xs font-bold cursor-pointer hover:opacity-90"
                         >
                             Filter
                         </button>
                     </div>
 
                     {loadingAttempts ? (
-                        <div className="flex h-40 items-center justify-center">
-                            <div className="w-8 h-8 border-4 border-slate-200 border-t-orange-500 rounded-full animate-spin" />
+                        <div className="flex h-48 items-center justify-center bg-white dark:bg-gray-800 rounded-2xl border border-slate-200/80 dark:border-gray-700">
+                            <div className="flex flex-col items-center gap-2">
+                                <div className="w-8 h-8 border-4 border-slate-200 border-t-orange-500 rounded-full animate-spin" />
+                                <span className="text-xs text-slate-400 font-semibold">Loading student attempts...</span>
+                            </div>
+                        </div>
+                    ) : attemptsData.attempts.length === 0 ? (
+                        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200/80 dark:border-gray-700 p-12 text-center">
+                            <p className="text-slate-500 dark:text-slate-400 font-medium text-sm">No exam attempts found matching the selected filters.</p>
                         </div>
                     ) : (
                         <div className="bg-white dark:bg-gray-800 rounded-2xl border border-slate-200/80 dark:border-gray-700 overflow-hidden shadow-xs">
@@ -1230,55 +1279,178 @@ const AdminExamManagement = () => {
                                     <thead className="bg-slate-50 dark:bg-gray-900/70 border-b border-slate-200 dark:border-gray-700 text-[11px] font-black uppercase text-slate-500">
                                         <tr>
                                             <th className="px-4 py-3">Student</th>
-                                            <th className="px-4 py-3">Test</th>
+                                            <th className="px-4 py-3">Test & Subject</th>
                                             <th className="px-4 py-3">Status</th>
-                                            <th className="px-4 py-3">Score</th>
-                                            <th className="px-4 py-3">Started</th>
+                                            <th className="px-4 py-3">Score & Breakdown</th>
+                                            <th className="px-4 py-3">Timing & Proctor</th>
                                             <th className="px-4 py-3 text-right">Action</th>
                                         </tr>
                                     </thead>
                                     <tbody className="divide-y divide-slate-100 dark:divide-gray-700/60">
-                                        {attemptsData.attempts.map((a) => (
-                                            <tr key={a.id} className="hover:bg-slate-50/60 dark:hover:bg-gray-700/30">
-                                                <td className="px-4 py-3">
-                                                    <div className="font-bold text-slate-900 dark:text-white">{a.student?.name || 'User'}</div>
-                                                    <div className="text-[11px] text-slate-500">{a.student?.email}</div>
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    <div className="font-semibold text-slate-800 dark:text-slate-100 line-clamp-1">{a.title}</div>
-                                                    <div className="text-[11px] text-orange-600 dark:text-orange-400 font-bold">
-                                                        {a.boardName} · {a.mode} · {a.questionCount} Qs
-                                                    </div>
-                                                </td>
-                                                <td className="px-4 py-3">
-                                                    <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                                                        a.status === 'IN_PROGRESS'
-                                                            ? 'bg-amber-100 text-amber-700'
-                                                            : 'bg-emerald-100 text-emerald-700'
-                                                    }`}>
-                                                        {a.status}
-                                                    </span>
-                                                </td>
-                                                <td className="px-4 py-3 font-bold tabular-nums">
-                                                    {a.score == null ? '—' : `${a.score} / ${a.maxScore}`}
-                                                </td>
-                                                <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
-                                                    {a.startedAt ? new Date(a.startedAt).toLocaleString('en-IN') : '—'}
-                                                </td>
-                                                <td className="px-4 py-3 text-right">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleDeleteAttempt(a)}
-                                                        className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
-                                                        title="Delete attempt"
-                                                    >
-                                                        <Trash2 size={14} />
-                                                    </button>
-                                                </td>
-                                            </tr>
-                                        ))}
+                                        {attemptsData.attempts.map((a) => {
+                                            const pct = (a.score != null && a.maxScore && a.maxScore > 0)
+                                                ? Math.round((a.score / a.maxScore) * 100)
+                                                : null;
+                                            return (
+                                                <tr key={a.id} className="hover:bg-slate-50/60 dark:hover:bg-gray-700/30 transition-colors">
+                                                    <td className="px-4 py-3 align-top">
+                                                        <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                                            <span>{a.student?.name || 'User'}</span>
+                                                        </div>
+                                                        <div className="text-[11px] text-slate-500 truncate max-w-[180px]">{a.student?.email}</div>
+                                                        <div className="text-[10px] text-slate-400 font-mono">ID: {a.id?.slice(0, 8)}...</div>
+                                                    </td>
+                                                    <td className="px-4 py-3 align-top">
+                                                        <div className="font-semibold text-slate-800 dark:text-slate-100 line-clamp-1 max-w-[280px]" title={a.title}>
+                                                            {a.title}
+                                                        </div>
+                                                        <div className="text-[11px] text-orange-600 dark:text-orange-400 font-bold mt-0.5">
+                                                            {a.boardName} · {a.mode} · {a.questionCount} Qs
+                                                        </div>
+                                                    </td>
+                                                    <td className="px-4 py-3 align-top">
+                                                        <span className={`inline-block text-[10px] font-black px-2.5 py-0.5 rounded-full ${
+                                                            a.status === 'IN_PROGRESS'
+                                                                ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
+                                                                : a.status === 'TIMED_OUT'
+                                                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400'
+                                                                : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
+                                                        }`}>
+                                                            {a.status}
+                                                        </span>
+                                                    </td>
+                                                    <td className="px-4 py-3 align-top">
+                                                        {a.score == null ? (
+                                                            <span className="text-slate-400 font-medium">—</span>
+                                                        ) : (
+                                                            <div>
+                                                                <div className="flex items-center gap-1.5 font-bold tabular-nums text-slate-900 dark:text-white">
+                                                                    <span>{a.score} / {a.maxScore}</span>
+                                                                    {pct != null && (
+                                                                        <span className={`text-[10px] px-1.5 py-0.2 rounded font-extrabold ${
+                                                                            pct >= 75 ? 'bg-emerald-100 text-emerald-700' :
+                                                                            pct >= 40 ? 'bg-amber-100 text-amber-700' :
+                                                                            'bg-red-100 text-red-700'
+                                                                        }`}>
+                                                                            {pct}%
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                                <div className="flex items-center gap-2 text-[11px] text-slate-500 mt-1 font-mono">
+                                                                    <span className="text-emerald-600 font-bold" title="Correct">✓ {a.correctCount ?? 0}</span>
+                                                                    <span className="text-red-500 font-bold" title="Wrong">✗ {a.wrongCount ?? 0}</span>
+                                                                    <span className="text-slate-400 font-bold" title="Skipped">– {a.skippedCount ?? 0}</span>
+                                                                    {(a.negativeLost > 0) && (
+                                                                        <span className="text-rose-600 text-[10px]" title="Negative marks lost">(-{a.negativeLost})</span>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3 align-top text-xs text-slate-500 whitespace-nowrap">
+                                                        <div>{a.startedAt ? new Date(a.startedAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : '—'}</div>
+                                                        {a.startedAt && a.submittedAt && (
+                                                            <div className="text-[11px] text-slate-400 mt-0.5">
+                                                                Duration: <span className="font-semibold text-slate-700 dark:text-slate-300">{formatTimeTaken(a.startedAt, a.submittedAt)}</span>
+                                                            </div>
+                                                        )}
+                                                        {a.tabSwitches > 0 && (
+                                                            <div className="mt-1">
+                                                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">
+                                                                    ⚠️ {a.tabSwitches} tab switch{a.tabSwitches > 1 ? 'es' : ''}
+                                                                </span>
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td className="px-4 py-3 align-top text-right whitespace-nowrap">
+                                                        <div className="flex items-center justify-end gap-1.5">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setSelectedAttemptDetail(a)}
+                                                                className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-gray-700 cursor-pointer"
+                                                                title="View full attempt breakdown"
+                                                            >
+                                                                <Eye size={15} />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleDeleteAttempt(a)}
+                                                                className="p-1.5 rounded-lg text-red-500 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
+                                                                title="Delete attempt"
+                                                            >
+                                                                <Trash2 size={15} />
+                                                            </button>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
                                     </tbody>
                                 </table>
+                            </div>
+
+                            {/* Pagination Footer */}
+                            <div className="px-4 py-3 border-t border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/40 flex flex-wrap items-center justify-between gap-3 text-xs">
+                                <div className="text-slate-500 font-medium">
+                                    Showing <span className="font-bold text-slate-800 dark:text-slate-200">{((attemptsData.page - 1) * attemptsData.limit) + 1}</span> to{' '}
+                                    <span className="font-bold text-slate-800 dark:text-slate-200">{Math.min(attemptsData.page * attemptsData.limit, attemptsData.total)}</span> of{' '}
+                                    <span className="font-bold text-slate-800 dark:text-slate-200">{attemptsData.total}</span> attempts
+                                </div>
+
+                                <div className="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        disabled={attemptsData.page <= 1}
+                                        onClick={() => {
+                                            const next = { ...attemptFilters, page: attemptsData.page - 1 };
+                                            setAttemptFilters(next);
+                                            fetchAttempts(next);
+                                        }}
+                                        className="p-1.5 rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-slate-600 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-gray-700 cursor-pointer"
+                                        title="Previous page"
+                                    >
+                                        <ChevronLeft size={16} />
+                                    </button>
+
+                                    {getPageNumbers(attemptsData.page, attemptsData.totalPages).map((p, idx) => (
+                                        p === '...' ? (
+                                            <span key={`ellipsis-${idx}`} className="px-2 text-slate-400 font-bold">...</span>
+                                        ) : (
+                                            <button
+                                                key={`page-${p}`}
+                                                type="button"
+                                                onClick={() => {
+                                                    if (p !== attemptsData.page) {
+                                                        const next = { ...attemptFilters, page: p };
+                                                        setAttemptFilters(next);
+                                                        fetchAttempts(next);
+                                                    }
+                                                }}
+                                                className={`min-w-[28px] h-7 px-2 rounded-lg font-bold text-xs transition-colors cursor-pointer ${
+                                                    p === attemptsData.page
+                                                        ? 'bg-orange-500 text-white shadow-xs'
+                                                        : 'border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-gray-700'
+                                                }`}
+                                            >
+                                                {p}
+                                            </button>
+                                        )
+                                    ))}
+
+                                    <button
+                                        type="button"
+                                        disabled={attemptsData.page >= attemptsData.totalPages}
+                                        onClick={() => {
+                                            const next = { ...attemptFilters, page: attemptsData.page + 1 };
+                                            setAttemptFilters(next);
+                                            fetchAttempts(next);
+                                        }}
+                                        className="p-1.5 rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-slate-600 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-gray-700 cursor-pointer"
+                                        title="Next page"
+                                    >
+                                        <ChevronRight size={16} />
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     )}
@@ -1655,6 +1827,135 @@ const AdminExamManagement = () => {
                             </button>
                         </div>
                     </form>
+                </div>
+            )}
+            {/* Attempt Details Modal */}
+            {selectedAttemptDetail && (
+                <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div className="bg-white dark:bg-gray-800 rounded-3xl border border-slate-200 dark:border-gray-700 max-w-lg w-full p-6 space-y-5 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+                        <div className="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-gray-700 pb-4">
+                            <div>
+                                <span className={`inline-block text-[10px] font-black px-2.5 py-0.5 rounded-full mb-1.5 ${
+                                    selectedAttemptDetail.status === 'IN_PROGRESS'
+                                        ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400'
+                                        : selectedAttemptDetail.status === 'TIMED_OUT'
+                                        ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-400'
+                                        : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
+                                }`}>
+                                    {selectedAttemptDetail.status}
+                                </span>
+                                <h3 className="text-lg font-black text-slate-900 dark:text-white leading-tight">
+                                    Attempt Details
+                                </h3>
+                                <p className="text-xs text-slate-500 mt-0.5 font-mono">
+                                    ID: {selectedAttemptDetail.id}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedAttemptDetail(null)}
+                                className="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-gray-700 cursor-pointer"
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        {/* Student and Test Summary */}
+                        <div className="grid grid-cols-2 gap-3 text-xs">
+                            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-gray-900 border border-slate-100 dark:border-gray-700">
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Student</div>
+                                <div className="font-bold text-slate-900 dark:text-white text-sm">{selectedAttemptDetail.student?.name || 'User'}</div>
+                                <div className="text-slate-500 text-[11px] truncate">{selectedAttemptDetail.student?.email}</div>
+                            </div>
+                            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-gray-900 border border-slate-100 dark:border-gray-700">
+                                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Test</div>
+                                <div className="font-bold text-slate-900 dark:text-white line-clamp-1">{selectedAttemptDetail.title}</div>
+                                <div className="text-orange-600 dark:text-orange-400 font-bold text-[11px]">{selectedAttemptDetail.boardName} · {selectedAttemptDetail.questionCount} Qs</div>
+                            </div>
+                        </div>
+
+                        {/* Performance Grid */}
+                        <div className="grid grid-cols-4 gap-2 text-center">
+                            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-gray-900 border border-slate-100 dark:border-gray-700">
+                                <div className="text-[10px] font-bold text-slate-400">Score</div>
+                                <div className="text-base font-black text-slate-900 dark:text-white mt-0.5">
+                                    {selectedAttemptDetail.score == null ? '—' : `${selectedAttemptDetail.score}/${selectedAttemptDetail.maxScore}`}
+                                </div>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-800">
+                                <div className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">Correct</div>
+                                <div className="text-base font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
+                                    {selectedAttemptDetail.correctCount ?? 0}
+                                </div>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-800">
+                                <div className="text-[10px] font-bold text-rose-600 dark:text-rose-400">Wrong</div>
+                                <div className="text-base font-black text-rose-600 dark:text-rose-400 mt-0.5">
+                                    {selectedAttemptDetail.wrongCount ?? 0}
+                                </div>
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-gray-900 border border-slate-100 dark:border-gray-700">
+                                <div className="text-[10px] font-bold text-slate-400">Skipped</div>
+                                <div className="text-base font-black text-slate-600 dark:text-slate-300 mt-0.5">
+                                    {selectedAttemptDetail.skippedCount ?? 0}
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Details List */}
+                        <div className="space-y-2 p-3 rounded-2xl bg-slate-50/70 dark:bg-gray-900/50 border border-slate-100 dark:border-gray-700 text-xs">
+                            <div className="flex justify-between items-center py-1 border-b border-slate-200/50 dark:border-gray-800">
+                                <span className="text-slate-500">Started At:</span>
+                                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                    {selectedAttemptDetail.startedAt ? new Date(selectedAttemptDetail.startedAt).toLocaleString('en-IN') : '—'}
+                                </span>
+                            </div>
+                            <div className="flex justify-between items-center py-1 border-b border-slate-200/50 dark:border-gray-800">
+                                <span className="text-slate-500">Submitted At:</span>
+                                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                    {selectedAttemptDetail.submittedAt ? new Date(selectedAttemptDetail.submittedAt).toLocaleString('en-IN') : 'Not submitted'}
+                                </span>
+                            </div>
+                            <div className="flex justify-between items-center py-1 border-b border-slate-200/50 dark:border-gray-800">
+                                <span className="text-slate-500">Time Taken:</span>
+                                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                    {formatTimeTaken(selectedAttemptDetail.startedAt, selectedAttemptDetail.submittedAt)}
+                                </span>
+                            </div>
+                            <div className="flex justify-between items-center py-1 border-b border-slate-200/50 dark:border-gray-800">
+                                <span className="text-slate-500">Negative Marks Lost:</span>
+                                <span className="font-semibold text-rose-600 dark:text-rose-400">
+                                    {selectedAttemptDetail.negativeLost ? `-${selectedAttemptDetail.negativeLost}` : '0'}
+                                </span>
+                            </div>
+                            <div className="flex justify-between items-center py-1">
+                                <span className="text-slate-500">Tab / Window Switches:</span>
+                                <span className={`font-bold ${selectedAttemptDetail.tabSwitches > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>
+                                    {selectedAttemptDetail.tabSwitches || 0}
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* Modal Action Buttons */}
+                        <div className="flex items-center justify-end gap-2.5 pt-2">
+                            <button
+                                type="button"
+                                onClick={() => setSelectedAttemptDetail(null)}
+                                className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-gray-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-gray-700 cursor-pointer"
+                            >
+                                Close
+                            </button>
+                            <a
+                                href={`/exam/result/${selectedAttemptDetail.id}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer inline-flex items-center gap-1.5 shadow-xs"
+                            >
+                                <span>Open Full Scorecard</span>
+                                <ChevronRight size={14} />
+                            </a>
+                        </div>
+                    </div>
                 </div>
             )}
         </div>
