@@ -770,7 +770,7 @@ const AdminCertificates = () => {
                                             <tr key={cert.id} className="hover:bg-gray-50/70 dark:hover:bg-gray-700/30 transition-colors">
                                                 {/* Cert ID */}
                                                 <td className="py-3.5 px-4 font-mono text-[11px] text-gray-800 dark:text-gray-200">
-                                                    {cert.certificate_id.slice(0, 8)}...
+                                                    {String(cert.certificate_id || '').slice(0, 8)}...
                                                 </td>
 
                                                 {/* Recipient */}
