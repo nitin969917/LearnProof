@@ -16,6 +16,7 @@ import QuizMathText from '../components/Common/QuizMathText';
 import ExamConfirmModal from './ExamConfirmModal';
 import ExamAiDoubtModal from './ExamAiDoubtModal';
 import ExamAiAnalysisCard from './ExamAiAnalysisCard';
+import ExamBookmarkButton from './ExamBookmarkButton';
 import { buildRetakeConfig, formatExamDuration } from './ExamHistoryList';
 import { examApi, examError } from './examApi';
 import './exam.css';
@@ -58,6 +59,15 @@ export default function ExamResult() {
     const [retakeError, setRetakeError] = useState('');
     const [aiQuestion, setAiQuestion] = useState(null);
     const [aiChats, setAiChats] = useState({});
+    const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
+
+    useEffect(() => {
+        examApi.bookmarkIds().then((res) => {
+            if (Array.isArray(res?.questionIds)) {
+                setBookmarkedIds(new Set(res.questionIds));
+            }
+        }).catch(() => {});
+    }, []);
 
     function handleUpdateAiMessages(questionId, nextMessages) {
         setAiChats((prev) => ({ ...prev, [questionId]: nextMessages }));
@@ -528,8 +538,23 @@ export default function ExamResult() {
                                             ) : null}
                                         </div>
 
-                                        <span
-                                            className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
+                                        <div className="flex items-center gap-2">
+                                            <ExamBookmarkButton
+                                                questionId={question.questionId || question.id}
+                                                isBookmarked={bookmarkedIds.has(question.questionId || question.id)}
+                                                onToggle={(isNowBookmarked) => {
+                                                    const qId = question.questionId || question.id;
+                                                    setBookmarkedIds((prev) => {
+                                                        const next = new Set(prev);
+                                                        if (isNowBookmarked) next.add(qId);
+                                                        else next.delete(qId);
+                                                        return next;
+                                                    });
+                                                }}
+                                                size="sm"
+                                            />
+                                            <span
+                                                className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full shrink-0 ${
                                                 isRight
                                                     ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800'
                                                     : isAnswered
@@ -548,6 +573,7 @@ export default function ExamResult() {
                                                     : 'Skipped'}
                                             </span>
                                         </span>
+                                        </div>
                                     </div>
 
                                     <div className="text-sm sm:text-[15px] font-medium text-gray-900 dark:text-gray-100 leading-relaxed">

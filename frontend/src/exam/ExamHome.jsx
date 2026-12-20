@@ -8,6 +8,7 @@ import {
     Search,
     X,
     ArrowRight,
+    ArrowLeft,
     Atom,
     FlaskConical,
     Calculator,
@@ -19,6 +20,19 @@ import {
     Gift,
     Lock,
     CheckCircle2,
+    Bookmark,
+    BarChart3,
+    TrendingUp,
+    RotateCcw,
+    XCircle,
+    Zap,
+    Sparkles,
+    Eye,
+    Printer,
+    Share2,
+    Users,
+    Plus,
+    ChevronRight,
 } from 'lucide-react';
 import { examApi, examError } from './examApi';
 import ExamConfirmModal from './ExamConfirmModal';
@@ -26,6 +40,7 @@ import ExamHistoryList, { formatExamDuration } from './ExamHistoryList';
 import ExamWeakTopicsCard from './ExamWeakTopicsCard';
 import ExamPaywallModal from './ExamPaywallModal';
 import ExamAffiliateModal from './ExamAffiliateModal';
+import ExamInviteFriendsModal from './ExamInviteFriendsModal';
 import ReferEarnCard from './ReferEarnCard';
 import './exam.css';
 
@@ -171,6 +186,251 @@ function getBoardMeta(board) {
     };
 }
 
+function Atom3DIllustration() {
+    return (
+        <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 shrink-0 select-none pointer-events-none drop-shadow-sm" fill="none">
+            <defs>
+                <radialGradient id="atomCore" cx="38%" cy="32%" r="65%">
+                    <stop offset="0%" stopColor="#ff9c60" />
+                    <stop offset="45%" stopColor="#f95721" />
+                    <stop offset="100%" stopColor="#c22c00" />
+                </radialGradient>
+                <radialGradient id="atomElectron" cx="35%" cy="30%" r="65%">
+                    <stop offset="0%" stopColor="#ffbe76" />
+                    <stop offset="50%" stopColor="#f07222" />
+                    <stop offset="100%" stopColor="#bf360c" />
+                </radialGradient>
+                <linearGradient id="orbitGrad1" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#fba66b" />
+                    <stop offset="50%" stopColor="#ea580c" />
+                    <stop offset="100%" stopColor="#fb923c" />
+                </linearGradient>
+                <linearGradient id="orbitGrad2" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#fb923c" />
+                    <stop offset="50%" stopColor="#e11d48" />
+                    <stop offset="100%" stopColor="#fba66b" />
+                </linearGradient>
+                <radialGradient id="atomGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#ea580c" stopOpacity="0.2" />
+                    <stop offset="100%" stopColor="#ea580c" stopOpacity="0" />
+                </radialGradient>
+            </defs>
+            <circle cx="60" cy="60" r="48" fill="url(#atomGlow)" />
+            <ellipse cx="60" cy="60" rx="46" ry="16" transform="rotate(-30 60 60)" stroke="url(#orbitGrad1)" strokeWidth="4.5" strokeLinecap="round" opacity="0.9" />
+            <ellipse cx="60" cy="60" rx="46" ry="16" transform="rotate(35 60 60)" stroke="url(#orbitGrad2)" strokeWidth="4.5" strokeLinecap="round" opacity="0.9" />
+            <ellipse cx="60" cy="60" rx="46" ry="16" transform="rotate(95 60 60)" stroke="url(#orbitGrad1)" strokeWidth="4" strokeLinecap="round" opacity="0.8" />
+            
+            <circle cx="60" cy="60" r="14" fill="url(#atomCore)" />
+            <circle cx="56" cy="55" r="4" fill="#fff" opacity="0.45" />
+
+            <circle cx="26" cy="40" r="5" fill="url(#atomElectron)" />
+            <circle cx="94" cy="80" r="4.5" fill="url(#atomElectron)" />
+            <circle cx="78" cy="24" r="4.5" fill="url(#atomElectron)" />
+            <circle cx="42" cy="96" r="4" fill="url(#atomElectron)" />
+        </svg>
+    );
+}
+
+function Dna3DIllustration() {
+    return (
+        <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 shrink-0 select-none pointer-events-none drop-shadow-sm" fill="none">
+            <defs>
+                <linearGradient id="dnaStrand1" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#2dd4bf" />
+                    <stop offset="50%" stopColor="#0d9488" />
+                    <stop offset="100%" stopColor="#115e59" />
+                </linearGradient>
+                <linearGradient id="dnaStrand2" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#38bdf8" />
+                    <stop offset="50%" stopColor="#0284c7" />
+                    <stop offset="100%" stopColor="#0f766e" />
+                </linearGradient>
+                <radialGradient id="dnaNode" cx="35%" cy="30%" r="65%">
+                    <stop offset="0%" stopColor="#5eead4" />
+                    <stop offset="50%" stopColor="#14b8a6" />
+                    <stop offset="100%" stopColor="#0f766e" />
+                </radialGradient>
+                <radialGradient id="dnaGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#14b8a6" stopOpacity="0.2" />
+                    <stop offset="100%" stopColor="#14b8a6" stopOpacity="0" />
+                </radialGradient>
+            </defs>
+            <circle cx="60" cy="60" r="48" fill="url(#dnaGlow)" />
+            <line x1="44" y1="28" x2="76" y2="34" stroke="#99f6e4" strokeWidth="3.5" strokeLinecap="round" />
+            <line x1="38" y1="44" x2="82" y2="48" stroke="#5eead4" strokeWidth="4" strokeLinecap="round" />
+            <line x1="42" y1="60" x2="78" y2="60" stroke="#2dd4bf" strokeWidth="4" strokeLinecap="round" />
+            <line x1="38" y1="76" x2="82" y2="72" stroke="#5eead4" strokeWidth="4" strokeLinecap="round" />
+            <line x1="44" y1="92" x2="76" y2="86" stroke="#99f6e4" strokeWidth="3.5" strokeLinecap="round" />
+
+            <path d="M42 20 C28 38 28 48 42 60 C56 72 58 82 42 100" stroke="url(#dnaStrand1)" strokeWidth="5.5" strokeLinecap="round" />
+            <path d="M78 20 C92 38 92 48 78 60 C64 72 62 82 78 100" stroke="url(#dnaStrand2)" strokeWidth="5.5" strokeLinecap="round" />
+
+            <circle cx="42" cy="20" r="5" fill="url(#dnaNode)" />
+            <circle cx="78" cy="20" r="5" fill="url(#dnaNode)" />
+            <circle cx="34" cy="44" r="5.5" fill="url(#dnaNode)" />
+            <circle cx="86" cy="48" r="5.5" fill="url(#dnaNode)" />
+            <circle cx="42" cy="60" r="5" fill="url(#dnaNode)" />
+            <circle cx="78" cy="60" r="5" fill="url(#dnaNode)" />
+            <circle cx="34" cy="76" r="5.5" fill="url(#dnaNode)" />
+            <circle cx="86" cy="72" r="5.5" fill="url(#dnaNode)" />
+            <circle cx="42" cy="100" r="5" fill="url(#dnaNode)" />
+            <circle cx="78" cy="100" r="5" fill="url(#dnaNode)" />
+        </svg>
+    );
+}
+
+function Geometry3DIllustration() {
+    return (
+        <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 shrink-0 select-none pointer-events-none drop-shadow-sm" fill="none">
+            <defs>
+                <linearGradient id="rulerGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#60a5fa" />
+                    <stop offset="50%" stopColor="#2563eb" />
+                    <stop offset="100%" stopColor="#1d4ed8" />
+                </linearGradient>
+                <linearGradient id="pencilBody" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#38bdf8" />
+                    <stop offset="100%" stopColor="#0284c7" />
+                </linearGradient>
+                <radialGradient id="geoGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.2" />
+                    <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
+                </radialGradient>
+            </defs>
+            <circle cx="60" cy="60" r="48" fill="url(#geoGlow)" />
+            <path d="M28 92 L28 28 L92 92 Z" fill="url(#rulerGrad)" />
+            <path d="M38 82 L38 48 L72 82 Z" fill="#eff6ff" opacity="0.95" />
+            <line x1="28" y1="40" x2="33" y2="40" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+            <line x1="28" y1="52" x2="35" y2="52" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+            <line x1="28" y1="64" x2="33" y2="64" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+            <line x1="28" y1="76" x2="35" y2="76" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+            <line x1="48" y1="92" x2="48" y2="87" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+            <line x1="60" y1="92" x2="60" y2="85" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+            <line x1="72" y1="92" x2="72" y2="87" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+
+            <g transform="rotate(45 74 46)">
+                <rect x="66" y="24" width="16" height="42" rx="3" fill="url(#pencilBody)" />
+                <path d="M66 66 L74 80 L82 66 Z" fill="#fde047" />
+                <path d="M71 75 L74 80 L77 75 Z" fill="#1e293b" />
+                <rect x="66" y="20" width="16" height="6" rx="2" fill="#fda4af" />
+            </g>
+        </svg>
+    );
+}
+
+function Cubes3DIllustration() {
+    return (
+        <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 shrink-0 select-none pointer-events-none drop-shadow-sm" fill="none">
+            <defs>
+                <radialGradient id="cubeGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.2" />
+                    <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
+                </radialGradient>
+            </defs>
+            <circle cx="60" cy="60" r="48" fill="url(#cubeGlow)" />
+            <g transform="translate(42, 38)">
+                <path d="M18 0 L34 9 L18 18 L2 9 Z" fill="#c4b5fd" />
+                <path d="M2 9 L18 18 L18 36 L2 27 Z" fill="#8b5cf6" />
+                <path d="M18 18 L34 9 L34 27 L18 36 Z" fill="#6d28d9" />
+            </g>
+            <g transform="translate(62, 26)">
+                <path d="M16 0 L30 8 L16 16 L2 8 Z" fill="#ddd6fe" />
+                <path d="M2 8 L16 16 L16 32 L2 24 Z" fill="#a78bfa" />
+                <path d="M16 16 L30 8 L30 24 L16 32 Z" fill="#7c3aed" />
+            </g>
+            <g transform="translate(24, 52)">
+                <path d="M16 0 L30 8 L16 16 L2 8 Z" fill="#a78bfa" />
+                <path d="M2 8 L16 16 L16 32 L2 24 Z" fill="#7c3aed" />
+                <path d="M16 16 L30 8 L30 24 L16 32 Z" fill="#5b21b6" />
+            </g>
+            <g transform="translate(56, 60)">
+                <path d="M18 0 L34 9 L18 18 L2 9 Z" fill="#c4b5fd" />
+                <path d="M2 9 L18 18 L18 36 L2 27 Z" fill="#8b5cf6" />
+                <path d="M18 18 L34 9 L34 27 L18 36 Z" fill="#6d28d9" />
+            </g>
+        </svg>
+    );
+}
+
+function Stethoscope3DIllustration() {
+    return (
+        <svg viewBox="0 0 120 120" className="w-20 h-20 sm:w-24 sm:h-24 md:w-28 md:h-28 shrink-0 select-none pointer-events-none drop-shadow-sm" fill="none">
+            <defs>
+                <linearGradient id="stethTube" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#fb7185" />
+                    <stop offset="50%" stopColor="#e11d48" />
+                    <stop offset="100%" stopColor="#be123c" />
+                </linearGradient>
+                <radialGradient id="stethGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.2" />
+                    <stop offset="100%" stopColor="#f43f5e" stopOpacity="0" />
+                </radialGradient>
+                <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#f43f5e" />
+                    <stop offset="100%" stopColor="#be123c" />
+                </linearGradient>
+            </defs>
+            <circle cx="60" cy="60" r="48" fill="url(#stethGlow)" />
+            <path d="M38 32 C38 60 44 80 62 82 C80 84 86 64 74 52 C64 42 54 50 54 62 C54 78 72 90 84 84" stroke="url(#stethTube)" strokeWidth="6" strokeLinecap="round" />
+            <path d="M38 34 L38 22 C38 18 48 18 48 24" stroke="#94a3b8" strokeWidth="4" strokeLinecap="round" />
+            <circle cx="48" cy="24" r="3.5" fill="#475569" />
+            <path d="M32 34 L32 22 C32 18 22 18 22 24" stroke="#94a3b8" strokeWidth="4" strokeLinecap="round" />
+            <circle cx="22" cy="24" r="3.5" fill="#475569" />
+            <circle cx="86" cy="84" r="10" fill="#cbd5e1" stroke="#64748b" strokeWidth="2" />
+            <circle cx="86" cy="84" r="6" fill="#e11d48" />
+
+            <g transform="translate(76, 50)">
+                <circle cx="16" cy="16" r="15" fill="url(#badgeGrad)" />
+                <rect x="13.5" y="7" width="5" height="18" rx="2.5" fill="#fff" />
+                <rect x="7" y="13.5" width="18" height="5" rx="2.5" fill="#fff" />
+            </g>
+        </svg>
+    );
+}
+
+const HUB_EXAM_CONFIG = {
+    MHT_CET_PCM: {
+        displayTitle: 'MHT - CET PCM',
+        subtitle: 'Physics, Chemistry & Maths',
+        cardBg: 'bg-gradient-to-r from-white via-white to-amber-50/70 dark:from-gray-800 dark:via-gray-800 dark:to-orange-950/20',
+        hoverBorder: 'hover:border-orange-300 dark:hover:border-orange-500/40',
+        titleHover: 'group-hover:text-orange-600 dark:group-hover:text-orange-400',
+        Illustration: Atom3DIllustration,
+    },
+    MHT_CET_PCB: {
+        displayTitle: 'MHT - CET PCB',
+        subtitle: 'Physics, Chemistry & Biology',
+        cardBg: 'bg-gradient-to-r from-white via-white to-teal-50/70 dark:from-gray-800 dark:via-gray-800 dark:to-emerald-950/20',
+        hoverBorder: 'hover:border-teal-300 dark:hover:border-teal-500/40',
+        titleHover: 'group-hover:text-teal-600 dark:group-hover:text-teal-400',
+        Illustration: Dna3DIllustration,
+    },
+    JEE_MAIN: {
+        displayTitle: 'JEE Main',
+        subtitle: 'Physics, Chemistry & Maths',
+        cardBg: 'bg-gradient-to-r from-white via-white to-blue-50/70 dark:from-gray-800 dark:via-gray-800 dark:to-blue-950/20',
+        hoverBorder: 'hover:border-blue-300 dark:hover:border-blue-500/40',
+        titleHover: 'group-hover:text-blue-600 dark:group-hover:text-blue-400',
+        Illustration: Geometry3DIllustration,
+    },
+    JEE_ADV: {
+        displayTitle: 'JEE Advanced',
+        subtitle: 'Paper 1 & Paper 2',
+        cardBg: 'bg-gradient-to-r from-white via-white to-purple-50/70 dark:from-gray-800 dark:via-gray-800 dark:to-purple-950/20',
+        hoverBorder: 'hover:border-purple-300 dark:hover:border-purple-500/40',
+        titleHover: 'group-hover:text-purple-600 dark:group-hover:text-purple-400',
+        Illustration: Cubes3DIllustration,
+    },
+    NEET: {
+        displayTitle: 'NEET (UG)',
+        subtitle: 'Physics, Chemistry & Biology',
+        cardBg: 'bg-gradient-to-r from-white via-white to-rose-50/70 dark:from-gray-800 dark:via-gray-800 dark:to-rose-950/20',
+        hoverBorder: 'hover:border-rose-300 dark:hover:border-rose-500/40',
+        titleHover: 'group-hover:text-rose-600 dark:group-hover:text-rose-400',
+        Illustration: Stethoscope3DIllustration,
+    },
+};
+
 export default function ExamHome() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -181,9 +441,10 @@ export default function ExamHome() {
     const [catalog, setCatalog] = useState(cachedCatalog);
     const [attempts, setAttempts] = useState(cachedProgress?.attempts || []);
     const [historyLoading, setHistoryLoading] = useState(!cachedProgress);
-    const [view, setViewState] = useState(
-        tabParam === 'papers' || tabParam === 'history' ? tabParam : 'chapters'
-    ); // 'chapters' | 'papers' | 'history'
+    const [view, setViewState] = useState(() => {
+        if (tabParam === 'papers' || tabParam === 'history') return tabParam;
+        return 'chapters';
+    }); // 'chapters' | 'papers' | 'history'
     const [swipeDirection, setSwipeDirection] = useState(1);
     const [selectedPaperYear, setSelectedPaperYear] = useState('ALL');
     const [paperQuery, setPaperQuery] = useState('');
@@ -193,14 +454,19 @@ export default function ExamHome() {
     const [busy, setBusy] = useState(false);
     const [billingStatus, setBillingStatus] = useState(() => examApi.getCachedBillingStatus() || null);
     const [paywallState, setPaywallState] = useState({ open: false, boardCode: 'MHT_CET_PCM', reason: '' });
+    const [inviteOpen, setInviteOpen] = useState(false);
     const [affiliateOpen, setAffiliateOpen] = useState(false);
 
     const [reloadTick, setReloadTick] = useState(0);
     const swipeStartRef = useRef({ x: 0, y: 0, time: 0, target: null });
 
     useEffect(() => {
-        setViewState(tabParam === 'papers' || tabParam === 'history' ? tabParam : 'chapters');
-    }, [tabParam]);
+        if (tabParam === 'papers' || tabParam === 'history') {
+            setViewState(tabParam);
+        } else {
+            setViewState('chapters');
+        }
+    }, [tabParam, boardParam]);
 
     useEffect(() => {
         setSelectedPaperYear('ALL');
@@ -342,6 +608,14 @@ export default function ExamHome() {
         [attempts, board?.code]
     );
 
+    const hubConfig = HUB_EXAM_CONFIG[board?.code] || HUB_EXAM_CONFIG[boardCode];
+    const HubIllustration = hubConfig?.Illustration;
+    const boardTotalQuestions = useMemo(() => {
+        return (board?.subjects || []).reduce((sum, s) => {
+            return sum + (s.chapters || []).reduce((cSum, c) => cSum + (c.questionCount || 0), 0);
+        }, 0);
+    }, [board]);
+
     const paperYears = useMemo(() => {
         const years = new Set();
         for (const p of papers) {
@@ -366,10 +640,21 @@ export default function ExamHome() {
     function chooseBoard(code, { resetTab = false } = {}) {
         setSelectedPaperYear('ALL');
         setPaperQuery('');
-        sessionStorage.setItem('lp_exam_board', code);
+        if (code) {
+            sessionStorage.setItem('lp_exam_board', code);
+        } else {
+            sessionStorage.removeItem('lp_exam_board');
+        }
         const params = new URLSearchParams(searchParams);
-        params.set('board', code);
-        if (resetTab) params.delete('tab');
+        if (code) {
+            params.set('board', code);
+        } else {
+            params.delete('board');
+        }
+        if (resetTab) {
+            params.delete('tab');
+            setViewState('chapters');
+        }
         setSearchParams(params);
     }
 
@@ -417,6 +702,8 @@ export default function ExamHome() {
     );
 
     const cetBoards = (catalog?.boards || []).filter((b) => b.code.startsWith('MHT_CET'));
+    const jeeBoards = (catalog?.boards || []).filter((b) => b.code.startsWith('JEE'));
+    const neetBoards = (catalog?.boards || []).filter((b) => b.code === 'NEET');
     const nationalBoards = (catalog?.boards || []).filter((b) => !b.code.startsWith('MHT_CET'));
     const totalAllPYQs = (catalog?.boards || []).reduce(
         (sum, b) => sum + (b.subjects || []).reduce((s1, sub) => s1 + (sub.chapters || []).reduce((s2, ch) => s2 + (ch.questionCount || 0), 0), 0),
@@ -428,13 +715,20 @@ export default function ExamHome() {
     );
 
     function renderExamCard(item) {
-        const meta = getBoardMeta(item);
+        const config = HUB_EXAM_CONFIG[item.code] || {
+            displayTitle: item.name,
+            subtitle: 'Physics, Chemistry & Maths',
+            cardBg: 'bg-white dark:bg-gray-800',
+            hoverBorder: 'hover:border-orange-300 dark:hover:border-orange-500/40',
+            titleHover: 'group-hover:text-orange-600 dark:group-hover:text-orange-400',
+            Illustration: Atom3DIllustration,
+        };
         const officialCount = (item.papers || []).filter((p) => !/sample/i.test(p.title)).length;
         const totalQuestions = (item.subjects || []).reduce(
             (sum, sub) => sum + (sub.chapters || []).reduce((s2, ch) => s2 + (ch.questionCount || 0), 0),
             0
         );
-        const IconComp = meta.isBio ? Dna : item.code === 'JEE_ADV' ? Layers : Atom;
+        const IllustrationComponent = config.Illustration;
 
         return (
             <div
@@ -448,35 +742,29 @@ export default function ExamHome() {
                         chooseBoard(item.code, { resetTab: true });
                     }
                 }}
-                className="group bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 hover:border-orange-300 dark:hover:border-orange-500/50 p-3.5 sm:p-4.5 flex sm:flex-col items-center sm:items-stretch justify-between gap-3 shadow-xs hover:shadow-md transition-all cursor-pointer select-none active:scale-[0.99] outline-none focus:outline-none"
+                className={`group relative overflow-hidden rounded-2xl sm:rounded-3xl border border-gray-200/80 dark:border-gray-700/80 ${config.cardBg} ${config.hoverBorder} p-4 sm:p-5 flex items-center justify-between gap-2 sm:gap-3 shadow-xs hover:shadow-md transition-all cursor-pointer select-none active:scale-[0.99] outline-none min-h-[116px] sm:min-h-[132px]`}
             >
-                <div className="flex items-center gap-3 min-w-0 flex-1 sm:flex-initial">
-                    <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${meta.accentBox}`}>
-                        <IconComp size={19} />
+                {/* Left Info */}
+                <div className="flex flex-col justify-between z-10 min-w-0 pr-1 sm:pr-2">
+                    <div>
+                        <h3 className={`text-base sm:text-lg font-bold text-gray-900 dark:text-white ${config.titleHover} transition-colors leading-tight`}>
+                            {config.displayTitle}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 font-medium mt-1 leading-snug">
+                            {config.subtitle}
+                        </p>
                     </div>
-                    <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <h3 className="text-[15px] sm:text-base font-black text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors leading-tight truncate">
-                                {item.name}
-                            </h3>
-                        </div>
-                        <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 font-medium mt-0.5 truncate">
-                            {meta.subtitle}
-                        </p>
-                        <p className="text-[11px] font-bold text-gray-400 dark:text-gray-500 mt-0.5 sm:hidden tabular-nums">
-                            {officialCount} Papers · {totalQuestions.toLocaleString()} PYQs
-                        </p>
+                    <div className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300 mt-3 sm:mt-4">
+                        <FileText size={13} className="text-gray-400 dark:text-gray-500 shrink-0" />
+                        <span>{officialCount} papers</span>
+                        <span className="text-gray-300 dark:text-gray-600">•</span>
+                        <span>{totalQuestions.toLocaleString()} PYQs</span>
                     </div>
                 </div>
 
-                {/* Desktop clean bottom metrics & action bar */}
-                <div className="flex items-center justify-between gap-2 sm:pt-3 sm:border-t sm:border-gray-100 sm:dark:border-gray-700/60 shrink-0">
-                    <span className="hidden sm:inline text-xs font-bold text-gray-500 dark:text-gray-400 tabular-nums">
-                        {officialCount} Papers · {totalQuestions.toLocaleString()} PYQs
-                    </span>
-                    <div className="w-8 h-8 rounded-full bg-orange-500 text-white flex items-center justify-center shadow-xs group-hover:translate-x-0.5 transition-transform shrink-0">
-                        <ArrowRight size={14} />
-                    </div>
+                {/* Right 3D Illustration */}
+                <div className="shrink-0 flex items-center justify-center -mr-1 sm:mr-0">
+                    <IllustrationComponent />
                 </div>
             </div>
         );
@@ -492,6 +780,7 @@ export default function ExamHome() {
     }
 
     function renderExpiringPassBanner(targetBoardCode = null) {
+        if (billingStatus?.showPremiumUI === false || billingStatus?.freeMode) return null;
         const expiring = (billingStatus?.expiringSoonPasses || [])
             .filter((p) => passAppliesToBoard(p.scopeCode, targetBoardCode))
             .sort((a, b) => (a.daysLeft ?? 99) - (b.daysLeft ?? 99));
@@ -592,173 +881,224 @@ export default function ExamHome() {
                     />
                 </>
             ) : isHubView ? (
-                /* ───────────── COMPETITIVE EXAMS HUB (BALANCED 2 + 3 LAYOUT) ───────────── */
+                /* ───────────── COMPETITIVE EXAMS HUB (MATCHING MOCKUP) ───────────── */
                 <>
-                    {/* Mobile Compact Subheader */}
-                    <div className="flex lg:hidden items-center justify-between gap-2 px-0.5">
-                        <h2 className="text-sm font-black text-gray-900 dark:text-white leading-tight">
-                            Choose an Exam
-                        </h2>
-                        <div className="flex items-center gap-1.5">
-                            <button
-                                type="button"
-                                onClick={() => setAffiliateOpen(true)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 shadow-xs cursor-pointer shrink-0 active:scale-95"
-                            >
-                                <Gift size={12} />
-                                <span>Earn 20%</span>
-                            </button>
-                            {attempts.length > 0 ? (
-                                <button
-                                    type="button"
-                                    onClick={() => setSearchParams({ tab: 'history' })}
-                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 shadow-xs cursor-pointer shrink-0 active:scale-95"
-                                >
-                                    <History size={12} className="text-orange-500" />
-                                    <span>History ({attempts.length})</span>
-                                </button>
-                            ) : null}
-                        </div>
-                    </div>
-
-                    {/* Desktop Header */}
-                    <div className="hidden lg:flex items-center justify-between gap-4 pb-3.5 border-b border-gray-200/70 dark:border-gray-800">
+                    {/* Top Header */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 pb-1 sm:pb-2">
                         <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 flex items-center justify-center text-orange-600 shrink-0">
+                            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 text-orange-600 flex items-center justify-center shrink-0">
                                 <FileCheck2 size={20} className="text-orange-500" />
                             </div>
-                            <div>
-                                <div className="flex items-center gap-2">
-                                    <h1 className="text-xl font-black text-gray-900 dark:text-white tracking-tight">
-                                        Competitive Exams
-                                    </h1>
-                                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400">
-                                        {totalAllPYQs.toLocaleString()} PYQs · {totalAllPapers} Papers
-                                    </span>
-                                </div>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium">
-                                    Timed CBT shift mocks, Auto Mistake Vault, Weak-Topic Radar &amp; Unlimited AI Doubt Tutor — 2–3 Chapter Sets &amp; 3–4 Full Papers free
+                            <div className="min-w-0">
+                                <h1 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white tracking-tight leading-snug">
+                                    Competitive Exams
+                                </h1>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mt-0.5">
+                                    {totalAllPYQs.toLocaleString()} previous year questions • {totalAllPapers} papers
                                 </p>
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-2 shrink-0">
+                        <div className="flex items-center gap-2 sm:gap-2.5 shrink-0 w-full sm:w-auto">
                             <button
                                 type="button"
-                                onClick={() => setAffiliateOpen(true)}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors shadow-xs cursor-pointer"
+                                onClick={() => setSearchParams({ tab: 'history' })}
+                                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/90 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600 shadow-xs cursor-pointer transition-all active:scale-95"
                             >
-                                <Gift size={14} />
-                                <span>Refer &amp; Earn 20% Cash</span>
+                                <Clock size={15} className="text-gray-500 dark:text-gray-400" />
+                                <span>Test history</span>
                             </button>
-                            {attempts.length > 0 ? (
-                                <button
-                                    type="button"
-                                    onClick={() => setSearchParams({ tab: 'history' })}
-                                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 hover:border-orange-300 hover:text-orange-600 dark:hover:text-orange-400 transition-colors shadow-xs cursor-pointer outline-none focus:outline-none"
-                                >
-                                    <History size={14} className="text-orange-500" />
-                                    <span>My History</span>
-                                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-black bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 leading-none">
-                                        {attempts.length}
-                                    </span>
-                                </button>
-                            ) : null}
+
+                            <button
+                                type="button"
+                                onClick={() => navigate('/exam/custom-test')}
+                                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold text-white bg-orange-500 hover:bg-orange-600 shadow-sm shadow-orange-500/25 cursor-pointer transition-all active:scale-95"
+                            >
+                                <Plus size={16} strokeWidth={2.5} />
+                                <span>Create test</span>
+                            </button>
                         </div>
                     </div>
 
                     {renderExpiringPassBanner()}
 
-                    {/* Section 1: State CET (2 Balanced Columns) */}
+                    {/* SECTION 1: MAHARASHTRA CET */}
                     {cetBoards.length > 0 && (
                         <section className="space-y-2.5">
-                            <div className="flex items-center justify-between px-0.5">
-                                <h2 className="text-[11px] font-black uppercase tracking-widest text-gray-400 dark:text-gray-500">
-                                    Maharashtra State CET
-                                </h2>
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                            <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white px-0.5">
+                                Maharashtra CET
+                            </h2>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
                                 {cetBoards.map(renderExamCard)}
                             </div>
                         </section>
                     )}
 
-                    {/* Section 2: National Entrance Exams (3 Balanced Columns on Desktop) */}
-                    {nationalBoards.length > 0 && (
+                    {/* SECTION 2: NATIONAL EXAMS */}
+                    {(jeeBoards.length > 0 || neetBoards.length > 0) && (
                         <section className="space-y-2.5">
-                            <div className="flex items-center justify-between px-0.5">
-                                <h2 className="text-[11px] font-black uppercase tracking-widest text-gray-400 dark:text-gray-500">
-                                    National Entrance · JEE &amp; NEET
-                                </h2>
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
-                                {nationalBoards.map(renderExamCard)}
+                            <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white px-0.5">
+                                National exams
+                            </h2>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 sm:gap-4">
+                                {[...jeeBoards, ...neetBoards].map(renderExamCard)}
                             </div>
                         </section>
                     )}
 
-                    {/* Refer & Earn Cash Card */}
+                    {/* SECTION 3: STUDY TOOLS */}
+                    <section className="space-y-2.5 pt-1 sm:pt-2">
+                        <h2 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white px-0.5">
+                            Study tools
+                        </h2>
+
+                        <div className="rounded-2xl sm:rounded-3xl border border-gray-200/80 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-xs overflow-hidden">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-gray-100 dark:divide-gray-700/80">
+                                {/* Bookmarks */}
+                                <div
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={() => navigate('/exam/bookmarks')}
+                                    className="group flex items-center justify-between gap-3 p-3.5 sm:p-4 hover:bg-gray-50/80 dark:hover:bg-gray-750 transition-colors cursor-pointer select-none active:scale-[0.99]"
+                                >
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div className="w-10 h-10 rounded-xl sm:rounded-2xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                                            <Bookmark size={18} />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="text-sm sm:text-base font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors truncate">
+                                                Bookmarks
+                                            </p>
+                                            <p className="text-xs text-gray-400 dark:text-gray-500 font-medium truncate">
+                                                Revisit saved questions
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <ChevronRight size={16} className="text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300 group-hover:translate-x-0.5 transition-all shrink-0" />
+                                </div>
+
+                                {/* Review mistakes */}
+                                <div
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={() => navigate('/exam/mistakes')}
+                                    className="group flex items-center justify-between gap-3 p-3.5 sm:p-4 hover:bg-gray-50/80 dark:hover:bg-gray-750 transition-colors cursor-pointer select-none active:scale-[0.99]"
+                                >
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div className="w-10 h-10 rounded-xl sm:rounded-2xl bg-orange-50 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0">
+                                            <RotateCcw size={18} />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="text-sm sm:text-base font-bold text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors truncate">
+                                                Review mistakes
+                                            </p>
+                                            <p className="text-xs text-gray-400 dark:text-gray-500 font-medium truncate">
+                                                Retry incorrect answers
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <ChevronRight size={16} className="text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300 group-hover:translate-x-0.5 transition-all shrink-0" />
+                                </div>
+
+                                {/* Performance */}
+                                <div
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={() => navigate('/exam/performance')}
+                                    className="group flex items-center justify-between gap-3 p-3.5 sm:p-4 hover:bg-gray-50/80 dark:hover:bg-gray-750 transition-colors cursor-pointer select-none active:scale-[0.99]"
+                                >
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        <div className="w-10 h-10 rounded-xl sm:rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                            <BarChart3 size={18} />
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="text-sm sm:text-base font-bold text-gray-900 dark:text-white group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors truncate">
+                                                Performance
+                                            </p>
+                                            <p className="text-xs text-gray-400 dark:text-gray-500 font-medium truncate">
+                                                Track accuracy and speed
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <ChevronRight size={16} className="text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300 group-hover:translate-x-0.5 transition-all shrink-0" />
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* Student Invite / Referral Card */}
                     <div className="pt-4 sm:pt-5 border-t border-gray-200/80 dark:border-gray-800">
-                        <ReferEarnCard onOpen={() => setAffiliateOpen(true)} />
+                        <ReferEarnCard onOpen={() => setInviteOpen(true)} />
                     </div>
                 </>
             ) : (
-                /* ───────────── DETAILED EXAM VIEW ───────────── */
-                <>
-                    {/* Clean Detailed Exam Header (no dedicated back button clutter) */}
-                    <div className="flex items-center justify-between gap-3 pb-3 border-b border-gray-200/70 dark:border-gray-800">
-                        <div className="flex items-center gap-3 min-w-0">
-                            <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${activeMeta.accentBox}`}>
-                                {isBioIcon ? <Dna size={18} /> : <FileCheck2 size={18} />}
-                            </div>
-                            <div className="min-w-0">
-                                <div className="flex items-center gap-2">
-                                    <h1 className="text-base sm:text-xl font-black text-gray-900 dark:text-white tracking-tight truncate">
-                                        {board?.name || examBadge}
-                                    </h1>
-                                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400 shrink-0">
+                /* ───────────── DETAILED EXAM TRACK VIEW ───────────── */
+                <div className="space-y-4">
+                    {/* Rich Exam Hero Card Matching Hub Aesthetic (compact, balanced & lively on both mobile & desktop) */}
+                    <div className={`relative overflow-hidden rounded-2xl sm:rounded-3xl border border-gray-200/80 dark:border-gray-700/80 p-4 sm:p-5 shadow-xs ${hubConfig?.cardBg || 'bg-white dark:bg-gray-800'}`}>
+                        <div className="flex items-center justify-between gap-3 relative z-10">
+                            <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-1.5">
+                                    <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider px-2 sm:px-2.5 py-0.5 rounded-md bg-orange-500 text-white shadow-2xs">
                                         {papers.length} Papers
                                     </span>
+                                    <span className="text-[10px] sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 rounded-md bg-white/80 dark:bg-gray-800/80 text-gray-700 dark:text-gray-300 border border-gray-200/60 dark:border-gray-700">
+                                        {boardTotalQuestions.toLocaleString()} Practice PYQs
+                                    </span>
                                 </div>
-                                <p className="text-[11px] sm:text-xs text-gray-400 dark:text-gray-500 font-medium truncate">
-                                    {activeMeta.subtitle}
+                                <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
+                                    {hubConfig?.displayTitle || board?.name || examBadge}
+                                </h1>
+                                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5 font-medium">
+                                    {hubConfig?.subtitle || activeMeta.subtitle}
                                 </p>
                             </div>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                            <button
-                                type="button"
-                                onClick={() => setAffiliateOpen(true)}
-                                className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer"
-                            >
-                                <Gift size={13} />
-                                <span>Earn 20%</span>
-                            </button>
-                            {!billingStatus?.unlockedBoards?.includes(board?.code) ? (
-                                <button
-                                    type="button"
-                                    onClick={() => setPaywallState({ open: true, boardCode: board?.code || boardCode || 'MHT_CET_PCM', reason: `Unlock all ${board?.name || examBadge} practice sets, shift mocks & Mistake Vault.` })}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-xs font-black shadow-sm shadow-orange-500/20 cursor-pointer shrink-0"
-                                >
-                                    <Crown size={13} />
-                                    <span>Unlock All</span>
-                                </button>
-                            ) : null}
+
+                            {/* Right side: 3D Illustration & Actions (Visible on Mobile & Desktop so never looks empty) */}
+                            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                                {HubIllustration && (
+                                    <div className="flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 shrink-0 pointer-events-none">
+                                        <HubIllustration className="w-full h-full drop-shadow-sm" />
+                                    </div>
+                                )}
+                                <div className="flex flex-col gap-1.5 shrink-0">
+                                    <button
+                                        type="button"
+                                        onClick={() => setInviteOpen(true)}
+                                        className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/90 dark:bg-gray-800/90 border border-orange-200/80 dark:border-orange-800 text-orange-700 dark:text-orange-300 text-xs font-bold cursor-pointer hover:bg-orange-50 transition-colors shadow-2xs"
+                                    >
+                                        <Share2 size={12} />
+                                        <span className="hidden sm:inline">Invite</span>
+                                    </button>
+                                    {billingStatus?.showPremiumUI !== false && !billingStatus?.freeMode && !billingStatus?.unlockedBoards?.includes(board?.code) ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => setPaywallState({ open: true, boardCode: board?.code || boardCode || 'MHT_CET_PCM', reason: `Unlock all ${board?.name || examBadge} practice sets, shift mocks & Mistake Vault.` })}
+                                            className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 text-white text-xs font-black shadow-xs cursor-pointer"
+                                        >
+                                            <Crown size={12} />
+                                            <span>Unlock</span>
+                                        </button>
+                                    ) : null}
+                                </div>
+                            </div>
                         </div>
                     </div>
+
                     {renderExpiringPassBanner(board?.code)}
+
                     {/* Mode Navigation Tabs (Chapters | Mock Papers | History) */}
-                    <div className="grid grid-cols-3 sm:flex sm:items-center sm:gap-6 border-b border-gray-200/80 dark:border-gray-800">
+                    <div className="flex items-center gap-1 sm:gap-4 border-b border-gray-200/80 dark:border-gray-800 pb-px overflow-x-auto no-scrollbar">
                         <button
                             type="button"
                             onClick={() => setView('chapters')}
-                            className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-1.5 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap outline-none focus:outline-none ${
+                            className={`relative flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap outline-none ${
                                 view === 'chapters'
                                     ? 'text-orange-600 dark:text-orange-400'
                                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                             }`}
                         >
-                            <BookOpen size={15} className="shrink-0" />
+                            <BookOpen size={16} className="shrink-0" />
                             <span className="sm:hidden">Chapters</span>
                             <span className="hidden sm:inline">Chapter-wise Practice</span>
                             {view === 'chapters' && (
@@ -773,16 +1113,16 @@ export default function ExamHome() {
                         <button
                             type="button"
                             onClick={() => setView('papers')}
-                            className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-1.5 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap outline-none focus:outline-none ${
+                            className={`relative flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap outline-none ${
                                 view === 'papers'
                                     ? 'text-orange-600 dark:text-orange-400'
                                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                             }`}
                         >
-                            <FileText size={15} className="shrink-0" />
-                            <span className="sm:hidden">Papers</span>
+                            <FileText size={16} className="shrink-0" />
+                            <span className="sm:hidden">Mock Papers</span>
                             <span className="hidden sm:inline">Full Shift Mock Papers</span>
-                            <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none ${
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black leading-none ${
                                 view === 'papers'
                                     ? 'bg-orange-500 text-white'
                                     : 'bg-orange-100 text-orange-600 dark:bg-gray-800 dark:text-gray-300'
@@ -801,16 +1141,16 @@ export default function ExamHome() {
                         <button
                             type="button"
                             onClick={() => setView('history')}
-                            className={`relative flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-1.5 sm:px-1 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap outline-none focus:outline-none ${
+                            className={`relative flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap outline-none ${
                                 view === 'history'
                                     ? 'text-orange-600 dark:text-orange-400'
                                     : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
                             }`}
                         >
-                            <History size={15} className="shrink-0" />
+                            <History size={16} className="shrink-0" />
                             <span>History</span>
                             {boardAttempts.length > 0 ? (
-                                <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none ${
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black leading-none ${
                                     view === 'history'
                                         ? 'bg-orange-500 text-white'
                                         : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
@@ -843,7 +1183,8 @@ export default function ExamHome() {
 
                     {/* ───────────── VIEW 1: CHAPTER-WISE PRACTICE (SUBJECT CARDS) ───────────── */}
                     {view === 'chapters' ? (
-                        <div className="space-y-4">
+                        <div className="space-y-3.5 sm:space-y-4">
+                            {/* Subject Cards Grid */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                                 {(board?.subjects || []).map((item) => {
                                     const totalQ = item.chapters.reduce((sum, ch) => sum + (ch.questionCount || 0), 0);
@@ -856,39 +1197,38 @@ export default function ExamHome() {
                                             role="button"
                                             tabIndex={0}
                                             onClick={() => navigate(`/exam/subject/${item.id}`, { state: { boardCode } })}
-                                            className={`group bg-white dark:bg-gray-800 rounded-2xl border ${style.border} hover:border-orange-300 dark:hover:border-orange-500/50 p-4 sm:p-5 flex flex-row sm:flex-col items-center sm:items-stretch justify-between gap-3.5 shadow-xs hover:shadow-sm transition-colors cursor-pointer select-none active:scale-[0.99] outline-none focus:outline-none`}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter' || e.key === ' ') {
+                                                    e.preventDefault();
+                                                    navigate(`/exam/subject/${item.id}`, { state: { boardCode } });
+                                                }
+                                            }}
+                                            className="group relative bg-white dark:bg-gray-800 rounded-2xl sm:rounded-3xl border border-gray-200/80 dark:border-gray-700/80 hover:border-orange-300 dark:hover:border-orange-500/50 p-4 sm:p-5 flex flex-col justify-between shadow-xs hover:shadow-md transition-all cursor-pointer select-none active:scale-[0.99] outline-none"
                                         >
-                                            <div className="flex items-center sm:block gap-3.5 min-w-0 flex-1">
-                                                <div className="flex items-center justify-between sm:mb-3 shrink-0">
-                                                    <div className={`w-12 h-12 sm:w-10 sm:h-10 rounded-2xl sm:rounded-xl flex items-center justify-center ${style.iconBox}`}>
-                                                        <IconComponent size={22} className="sm:w-5 sm:h-5" />
+                                            <div>
+                                                <div className="flex items-center justify-between gap-3 mb-2.5 sm:mb-3">
+                                                    <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl flex items-center justify-center shrink-0 shadow-xs ${style.iconBox}`}>
+                                                        <IconComponent size={20} />
                                                     </div>
-                                                    <span className={`hidden sm:inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full ${style.badge}`}>
+                                                    <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${style.badge}`}>
                                                         {item.chapters.length} Chapters
                                                     </span>
                                                 </div>
 
-                                                <div className="min-w-0">
-                                                    <div className="flex items-center gap-2">
-                                                        <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors truncate">
-                                                            {item.name}
-                                                        </h3>
-                                                        <span className={`sm:hidden text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${style.badge}`}>
-                                                            {item.chapters.length} Ch
-                                                        </span>
-                                                    </div>
-                                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 font-medium">
-                                                        {totalQ.toLocaleString()} Practice Questions
-                                                    </p>
-                                                </div>
+                                                <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+                                                    {item.name}
+                                                </h3>
+                                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium">
+                                                    {totalQ.toLocaleString()} Practice Questions
+                                                </p>
                                             </div>
 
-                                            <div className="flex items-center justify-between sm:mt-5 sm:pt-3 sm:border-t sm:border-gray-100 sm:dark:border-gray-700/60 shrink-0">
-                                                <span className="hidden sm:inline text-xs font-bold text-orange-600 dark:text-orange-400 group-hover:underline">
+                                            <div className="mt-3.5 sm:mt-4 pt-3 border-t border-gray-100 dark:border-gray-700/60 flex items-center justify-between">
+                                                <span className="text-xs font-bold text-orange-600 dark:text-orange-400 group-hover:translate-x-0.5 transition-transform">
                                                     View Chapters
                                                 </span>
-                                                <div className="w-8 h-8 sm:w-7 sm:h-7 rounded-full bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 flex items-center justify-center group-hover:bg-orange-500 group-hover:text-white transition-colors">
-                                                    <ArrowRight size={15} className="sm:w-3.5 sm:h-3.5" />
+                                                <div className="w-7 h-7 rounded-full bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 flex items-center justify-center group-hover:bg-orange-500 group-hover:text-white transition-all shadow-2xs">
+                                                    <ArrowRight size={14} />
                                                 </div>
                                             </div>
                                         </div>
@@ -896,39 +1236,42 @@ export default function ExamHome() {
                                 })}
                             </div>
 
-                            {/* Quick Full Mock CTA + Exam Pattern Card (fills mobile view cleanly with useful guidance) */}
+                            {/* Quick Full Mock CTA + Exam Pattern Card */}
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 pt-1">
                                 <div
                                     role="button"
                                     tabIndex={0}
                                     onClick={() => setView('papers')}
-                                    className="bg-gradient-to-br from-orange-50 to-amber-50/70 dark:from-orange-950/30 dark:to-gray-800 border border-orange-200/80 dark:border-orange-900/50 rounded-2xl p-4 sm:p-5 flex items-center justify-between gap-3 cursor-pointer hover:border-orange-300 transition-colors active:scale-[0.99] outline-none focus:outline-none"
+                                    className="group bg-gradient-to-br from-orange-50 via-amber-50/60 to-white dark:from-orange-950/30 dark:via-gray-800 dark:to-gray-800 border border-orange-200/80 dark:border-orange-900/50 rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-4 cursor-pointer hover:border-orange-300 dark:hover:border-orange-700 hover:shadow-sm transition-all active:scale-[0.99] outline-none"
                                 >
                                     <div className="min-w-0">
                                         <div className="flex items-center gap-2 mb-1">
-                                            <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-500 text-white">
+                                            <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-500 text-white shadow-2xs">
                                                 {papers.length} Papers
                                             </span>
                                             <span className="text-xs font-bold text-orange-700 dark:text-orange-300">
                                                 Full Shift Simulation
                                             </span>
                                         </div>
-                                        <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-white">
-                                            Sit a Complete {board?.name || examBadge} Paper
+                                        <h3 className="text-sm sm:text-base font-black text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+                                            {`Sit a Complete ${board?.name || examBadge} Paper`}
                                         </h3>
                                         <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">
-                                            {activeMeta.note}
+                                            {activeMeta.note || 'Official examination paper with real timer, strict marking and detailed scorecard.'}
                                         </p>
                                     </div>
-                                    <div className="w-9 h-9 rounded-full bg-orange-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                                    <div className="w-9 h-9 rounded-full bg-orange-500 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 group-hover:bg-orange-600 transition-all">
                                         <ArrowRight size={16} />
                                     </div>
                                 </div>
 
-                                <div className="bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 rounded-2xl p-4 sm:p-5 flex flex-col justify-center">
-                                    <p className="text-[11px] font-black uppercase tracking-wider text-gray-400 dark:text-gray-500 mb-2.5">
-                                        {board?.name || examBadge} Exam Pattern
-                                    </p>
+                                <div className="bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-center shadow-xs">
+                                    <div className="flex items-center justify-between gap-2 mb-2.5">
+                                        <p className="text-xs font-black uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                                            {board?.name || examBadge} Exam Pattern
+                                        </p>
+                                        <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500">Official Format</span>
+                                    </div>
                                     <div className="grid grid-cols-3 gap-2 text-center">
                                         <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60">
                                             <div className="text-xs sm:text-sm font-black text-gray-900 dark:text-white">{activeMeta.durationTitle}</div>
@@ -949,6 +1292,27 @@ export default function ExamHome() {
                     ) : view === 'papers' ? (
                         /* ───────────── VIEW 2: FULL SHIFT MOCK PAPERS ───────────── */
                         <div className="space-y-3 sm:space-y-4">
+                            {/* Compact Custom Test Builder CTA */}
+                            <div className="bg-gradient-to-r from-orange-500/10 via-amber-500/10 to-orange-500/5 border border-orange-200/80 dark:border-orange-900/50 rounded-xl sm:rounded-2xl p-3 sm:p-3.5 flex items-center justify-between gap-3">
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-orange-600 dark:text-orange-400">
+                                        <Sparkles size={12} />
+                                        <span>Custom Test Builder</span>
+                                    </div>
+                                    <p className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white truncate">
+                                        Practice specific chapters & custom counts
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => navigate(`/exam/custom-test?board=${board?.code || 'MHT_CET_PCM'}`)}
+                                    className="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold transition shadow-2xs flex items-center gap-1.5 shrink-0 cursor-pointer"
+                                >
+                                    <Zap size={12} className="fill-white" />
+                                    <span>Create Test</span>
+                                </button>
+                            </div>
+
                             {/* Year Filter Chips & Search Bar */}
                             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 bg-white dark:bg-gray-800 p-2.5 rounded-xl border border-gray-200/80 dark:border-gray-700 shadow-xs">
                                 <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
@@ -1013,7 +1377,7 @@ export default function ExamHome() {
                                         const paperMaxMarks = (board?.code || '').startsWith('MHT_CET')
                                             ? 200
                                             : (paper.questionCount || 0) * 4;
-                                        const hasBoardPass = billingStatus?.unlockedBoards?.includes(board?.code);
+                                        const hasBoardPass = Boolean(billingStatus?.freeMode || billingStatus?.showPremiumUI === false || billingStatus?.unlockedBoards?.includes(board?.code));
                                         const freePaperIds = board?.freePaperIds || [];
                                         const fallbackFreePaperCount = papers.filter((p) => !/sample/i.test(p.title)).length >= 90 ? 4 : 3;
                                         const isFreePaper = freePaperIds.length > 0 ? freePaperIds.includes(paper.id) : idx < fallbackFreePaperCount;
@@ -1054,7 +1418,7 @@ export default function ExamHome() {
                                                 <div>
                                                     <div className="flex items-center justify-between gap-2 mb-1.5 sm:mb-2">
                                                         <div className="flex items-center gap-1.5 flex-wrap">
-                                                            <span className="text-[10px] font-bold text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/50 px-2 py-0.5 rounded-md border border-orange-200/60 dark:border-orange-900/40">
+                                                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-md border text-orange-600 dark:text-orange-400 bg-orange-50 dark:bg-orange-950/50 border-orange-200/60 dark:border-orange-900/40">
                                                                 Official Paper
                                                             </span>
                                                             {isLocked ? (
@@ -1085,26 +1449,28 @@ export default function ExamHome() {
                                                     <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
                                                         {paper.questionCount} Questions · {paperMaxMarks} Marks
                                                     </p>
-                                                    <button
-                                                        type="button"
-                                                        className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 ${
-                                                            isLocked
-                                                                ? 'bg-amber-500 hover:bg-amber-600 text-white'
-                                                                : 'bg-orange-500 hover:bg-orange-600 text-white'
-                                                        }`}
-                                                    >
-                                                        {isLocked ? (
-                                                            <>
-                                                                <Lock size={12} />
-                                                                <span>Unlock</span>
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <span>Take Test</span>
-                                                                <ArrowRight size={13} />
-                                                            </>
-                                                        )}
-                                                    </button>
+                                                    <div className="flex items-center gap-2">
+                                                        <button
+                                                            type="button"
+                                                            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+                                                                isLocked
+                                                                        ? 'bg-amber-500 hover:bg-amber-600 text-white'
+                                                                        : 'bg-orange-500 hover:bg-orange-600 text-white'
+                                                                }`}
+                                                            >
+                                                                {isLocked ? (
+                                                                    <>
+                                                                        <Lock size={12} />
+                                                                        <span>Unlock</span>
+                                                                    </>
+                                                                ) : (
+                                                                    <>
+                                                                        <span>Take Test</span>
+                                                                        <ArrowRight size={13} />
+                                                                    </>
+                                                                )}
+                                                            </button>
+                                                    </div>
                                                 </div>
                                             </div>
                                         );
@@ -1137,7 +1503,7 @@ export default function ExamHome() {
                             </motion.div>
                         </AnimatePresence>
                     </div>
-                </>
+                </div>
             )}
 
             {/* Test Start Confirmation Modal (Main App ConfirmModal Style) */}
@@ -1191,6 +1557,12 @@ export default function ExamHome() {
                     else examApi.billingStatus(true).then(setBillingStatus).catch(() => {});
                 }}
                 onClose={() => setPaywallState((prev) => ({ ...prev, open: false }))}
+            />
+
+            <ExamInviteFriendsModal
+                isOpen={inviteOpen}
+                onClose={() => setInviteOpen(false)}
+                onOpenAffiliateModal={() => setAffiliateOpen(true)}
             />
 
             <ExamAffiliateModal

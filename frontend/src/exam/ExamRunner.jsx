@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import QuizMathText from '../components/Common/QuizMathText';
 import ExamConfirmModal from './ExamConfirmModal';
+import ExamBookmarkButton from './ExamBookmarkButton';
 import { examApi, examError } from './examApi';
 
 const LEGEND = [
@@ -50,6 +51,15 @@ export default function ExamRunner() {
     const [advanceConfirm, setAdvanceConfirm] = useState(false);
     const [advancing, setAdvancing] = useState(false);
     const [leaveConfirm, setLeaveConfirm] = useState(false);
+    const [bookmarkedIds, setBookmarkedIds] = useState(new Set());
+
+    useEffect(() => {
+        examApi.bookmarkIds().then((res) => {
+            if (Array.isArray(res?.questionIds)) {
+                setBookmarkedIds(new Set(res.questionIds));
+            }
+        }).catch(() => {});
+    }, []);
     const [submitting, setSubmitting] = useState(false);
     const [paletteOpen, setPaletteOpen] = useState(false);
     const [now, setNow] = useState(Date.now());
@@ -69,6 +79,15 @@ export default function ExamRunner() {
         examApi.state(attemptId)
             .then((next) => { if (!cancelled) applyState(next); })
             .catch((err) => { if (!cancelled) setError(examError(err)); });
+
+        examApi.bookmarkIds()
+            .then((data) => {
+                if (!cancelled && data?.questionIds) {
+                    setBookmarkedIds(new Set(data.questionIds));
+                }
+            })
+            .catch(() => {});
+
         return () => { cancelled = true; };
     }, [attemptId, applyState]);
 
@@ -482,6 +501,20 @@ export default function ExamRunner() {
                                     )}
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0">
+                                    <ExamBookmarkButton
+                                        questionId={current.questionId || current.id}
+                                        isBookmarked={bookmarkedIds.has(current.questionId || current.id)}
+                                        onToggle={(isNowBookmarked) => {
+                                            const qId = current.questionId || current.id;
+                                            setBookmarkedIds((prev) => {
+                                                const next = new Set(prev);
+                                                if (isNowBookmarked) next.add(qId);
+                                                else next.delete(qId);
+                                                return next;
+                                            });
+                                        }}
+                                        showLabel={false}
+                                    />
                                     {currentType === 'mcqm' && (
                                         <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800">
                                             Multi Correct

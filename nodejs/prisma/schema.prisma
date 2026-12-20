@@ -59,6 +59,7 @@ model UserProfile {
 
   examAttempts ExamAttempt[]
   examMistakes ExamMistake[]
+  examBookmarks ExamBookmark[]
   examStaff    ExamStaff?
   examProfile  ExamProfile?
   examEntitlements ExamCourseEntitlement[]
@@ -944,6 +945,7 @@ model ExamQuestion {
   attemptItems     ExamAttemptItem[]
   responses        ExamResponse[]
   mistakes         ExamMistake[]
+  bookmarks        ExamBookmark[]
 
   @@index([boardId, subjectId, chapterId])
   @@map("exam_questions")
@@ -1096,6 +1098,21 @@ model ExamMistake {
   @@unique([userId, questionId])
   @@index([userId, resolved])
   @@map("exam_mistakes")
+}
+
+model ExamBookmark {
+  id         Int          @id @default(autoincrement())
+  user       UserProfile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     Int
+  question   ExamQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  questionId Int
+  createdAt  DateTime     @default(now())
+  notes      String?      @db.Text
+
+  @@unique([userId, questionId])
+  @@index([userId, createdAt])
+  @@index([userId, questionId])
+  @@map("exam_bookmarks")
 }
 
 model ExamStaff {

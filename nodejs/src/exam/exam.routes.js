@@ -11,6 +11,20 @@ router.get('/profile', exam.getProfile);
 router.put('/profile', exam.saveProfile);
 router.get('/progress', exam.progress);
 router.get('/mistakes', exam.mistakes);
+
+// Bookmarks (Feature 1)
+router.post('/bookmarks/toggle', exam.toggleBookmark);
+router.get('/bookmarks', exam.getBookmarks);
+router.get('/bookmarks/summary', exam.getBookmarkSummary);
+router.get('/bookmarks/ids', exam.getBookmarkQuestionIds);
+
+// Advanced Custom Test Builder (Feature 2)
+router.post('/custom-test/counts', exam.getCustomTestCounts);
+router.post('/custom-test/create', exam.createCustomTest);
+
+// Performance Analyzer Improvements (Feature 4)
+router.get('/performance-analyzer', exam.getPerformanceAnalyzer);
+
 router.post('/attempts', exam.start);
 router.get('/attempts/:id', exam.state);
 router.post('/attempts/:id/action', exam.action);

@@ -52,6 +52,19 @@ const askQuestionDoubt = wrap(async (req) => exam.askQuestionDoubt(req.user, req
 const getAttemptAnalysis = wrap(async (req) => exam.getAttemptAnalysis(req.user, req.params.id, { force: Boolean(req.body?.force) }));
 const getBoardWeakAnalysis = wrap(async (req) => exam.getBoardWeakAnalysis(req.user, req.query.boardCode || req.body?.boardCode, req.method === 'POST'));
 
+// Feature 1: Bookmarks
+const toggleBookmark = wrap(async (req) => exam.toggleBookmark(req.user, req.body || {}));
+const getBookmarkQuestionIds = wrap(async (req) => exam.getBookmarkQuestionIds(req.user));
+const getBookmarkSummary = wrap(async (req) => exam.getBookmarkSummary(req.user, req.query || {}));
+const getBookmarks = wrap(async (req) => exam.getBookmarks(req.user, req.query || {}));
+
+// Feature 2: Advanced Custom Test Builder
+const getCustomTestCounts = wrap(async (req) => exam.getCustomTestCounts(req.user, req.body || req.query || {}));
+const createCustomTest = wrap(async (req) => exam.createCustomTest(req.user, req.body || {}));
+
+// Feature 4: Performance Analyzer Improvements
+const getPerformanceAnalyzer = wrap(async (req) => exam.getPerformanceAnalyzer(req.user, req.query || {}));
+
 module.exports = {
     catalog,
     getProfile,
@@ -74,4 +87,11 @@ module.exports = {
     askQuestionDoubt,
     getAttemptAnalysis,
     getBoardWeakAnalysis,
+    toggleBookmark,
+    getBookmarkQuestionIds,
+    getBookmarkSummary,
+    getBookmarks,
+    getCustomTestCounts,
+    createCustomTest,
+    getPerformanceAnalyzer,
 };

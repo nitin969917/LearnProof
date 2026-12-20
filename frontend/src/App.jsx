@@ -76,6 +76,9 @@ const ExamRunner = lazyWithRetry(() => import('./exam/ExamRunner'));
 const ExamResult = lazyWithRetry(() => import('./exam/ExamResult'));
 const ExamProgress = lazyWithRetry(() => import('./exam/ExamProgress'));
 const ExamMistakes = lazyWithRetry(() => import('./exam/ExamMistakes'));
+const ExamBookmarks = lazyWithRetry(() => import('./exam/ExamBookmarks'));
+const ExamCustomTestBuilder = lazyWithRetry(() => import('./exam/ExamCustomTestBuilder'));
+const ExamPerformanceAnalyzer = lazyWithRetry(() => import('./exam/ExamPerformanceAnalyzer'));
 const ExamAdminApp = lazyWithRetry(() => import('./exam/ExamAdminApp'));
 
 const AdminLayout = lazyWithRetry(() => import('./components/Admin/AdminLayout'));
@@ -804,6 +807,9 @@ const App = () => {
                                     <Route path="result/:attemptId" element={<ExamResult />} />
                                     <Route path="progress" element={<ExamProgress />} />
                                     <Route path="mistakes" element={<ExamMistakes />} />
+                                    <Route path="bookmarks" element={<ExamBookmarks />} />
+                                    <Route path="custom-test" element={<ExamCustomTestBuilder />} />
+                                    <Route path="performance" element={<ExamPerformanceAnalyzer />} />
                                     <Route path="*" element={<Navigate to="/exam" replace />} />
                                 </Route>
 

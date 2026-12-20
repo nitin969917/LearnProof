@@ -22,6 +22,7 @@ import { useRef } from "react";
 import apiCache from "../../utils/apiCache";
 import { examApi } from "../../exam/examApi";
 import ExamAffiliateModal from "../../exam/ExamAffiliateModal";
+import ExamInviteFriendsModal from "../../exam/ExamInviteFriendsModal";
 import ReferEarnCard from "../../exam/ReferEarnCard";
 import CalendarCard from "./CalendarCard";
 import CompletedSection from "./CompletedSection";
@@ -64,6 +65,7 @@ const DashboardHome = () => {
         }
     };
 
+    const [inviteOpen, setInviteOpen] = useState(false);
     const [affiliateOpen, setAffiliateOpen] = useState(false);
 
     useEffect(() => {
@@ -568,9 +570,9 @@ const DashboardHome = () => {
                     <CalendarCard />
                     {/* Completed Videos List (Mobile only) */}
                     <CompletedSection />
-                    {/* Mobile Refer & Earn Card */}
+                    {/* Mobile Student Invite Card */}
                     <div className="pt-3 border-t border-gray-200/70 dark:border-gray-800">
-                        <ReferEarnCard onOpen={() => setAffiliateOpen(true)} />
+                        <ReferEarnCard onOpen={() => setInviteOpen(true)} />
                     </div>
                 </div>
 
@@ -579,9 +581,9 @@ const DashboardHome = () => {
                     <CompletedSection />
                 </div>
 
-                {/* 8. REFER & EARN CARD SECTION (Desktop - at the very end of all main sections) */}
+                {/* 8. STUDENT INVITE CARD SECTION (Desktop - at the very end of all main sections) */}
                 <div className="hidden lg:block pt-4 border-t border-gray-200/70 dark:border-gray-800 mt-4">
-                    <ReferEarnCard onOpen={() => setAffiliateOpen(true)} />
+                    <ReferEarnCard onOpen={() => setInviteOpen(true)} />
                 </div>
             </div>
 
@@ -591,6 +593,12 @@ const DashboardHome = () => {
                 <DailyTasksCard />
                 <CalendarCard />
             </div>
+
+            <ExamInviteFriendsModal
+                isOpen={inviteOpen}
+                onClose={() => setInviteOpen(false)}
+                onOpenAffiliateModal={() => setAffiliateOpen(true)}
+            />
 
             <ExamAffiliateModal
                 isOpen={affiliateOpen}

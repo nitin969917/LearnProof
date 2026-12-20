@@ -232,11 +232,14 @@ export default function ExamAiDoubtModal({
     const autoRequestedRef = useRef(new Set());
     const prevMsgLenRef = useRef(0);
 
-    const content = question?.locales?.en || Object.values(question?.locales || {})[0];
+    const qId = question?.id || question?.questionId;
+    const content = question?.locales?.en || Object.values(question?.locales || {})[0] || (question?.stem ? question : null);
     const qType = content?.questionType || question?.questionType || ((content?.options?.length || 0) > 0 ? 'mcq' : 'integer');
     const rawSel = question?.response?.selectedKey;
     const isAnswered = Boolean(question?.response?.saved && rawSel !== undefined && rawSel !== null && String(rawSel).trim() !== '');
     const isRight = isAnswered && (question?.isCorrect !== undefined ? Boolean(question.isCorrect) : rawSel === question?.correctOptionKey);
+    const sortOrder = question?.sortOrder ?? question?.index ?? 1;
+    const sectionName = question?.sectionName || question?.subjectName || question?.chapterName || 'Question';
 
     const quickPrompts = useMemo(() => {
         const list = [];
@@ -258,12 +261,12 @@ export default function ExamAiDoubtModal({
             return;
         }
         prevMsgLenRef.current = messages.length;
-        if (question?.id && messages.length === 0 && !autoRequestedRef.current.has(question.id)) {
-            autoRequestedRef.current.add(question.id);
+        if (qId && messages.length === 0 && !autoRequestedRef.current.has(qId)) {
+            autoRequestedRef.current.add(qId);
             fetchAiReply('', []);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen, question?.id]);
+    }, [isOpen, qId]);
 
     useEffect(() => {
         if (!isOpen) return;
@@ -296,23 +299,25 @@ export default function ExamAiDoubtModal({
     }, [isOpen, onClose]);
 
     async function fetchAiReply(studentMessage, currentHistory) {
-        if (!attemptId || !question?.id) return;
+        const targetAttemptId = attemptId || 'vault';
+        if (!targetAttemptId || !qId) return;
         setLoading(true);
         setError('');
         try {
-            const data = await examApi.askQuestionDoubt(attemptId, question.id, {
+            const data = await examApi.askQuestionDoubt(targetAttemptId, qId, {
                 message: studentMessage,
                 history: currentHistory,
+                selectedKey: rawSel || question?.response?.selectedKey || undefined,
             });
             const replyText = data?.reply || 'No response received.';
-            onUpdateMessages(question.id, [
+            onUpdateMessages(qId, [
                 ...currentHistory,
                 { role: 'assistant', content: replyText },
             ]);
         } catch (err) {
             setError(examError(err));
             if (!studentMessage && currentHistory.length === 0) {
-                autoRequestedRef.current.delete(question.id);
+                autoRequestedRef.current.delete(qId);
             }
         } finally {
             setLoading(false);
@@ -321,17 +326,17 @@ export default function ExamAiDoubtModal({
 
     function handleSend(customText) {
         const text = (typeof customText === 'string' ? customText : input).trim();
-        if (!text || loading || !question?.id) return;
+        if (!text || loading || !qId) return;
         setInput('');
         const nextHistory = [...messages, { role: 'user', content: text }];
-        onUpdateMessages(question.id, nextHistory);
+        onUpdateMessages(qId, nextHistory);
         fetchAiReply(text, nextHistory);
     }
 
     function handleReset() {
-        if (!question?.id || loading) return;
-        autoRequestedRef.current.add(question.id);
-        onUpdateMessages(question.id, []);
+        if (!qId || loading) return;
+        autoRequestedRef.current.add(qId);
+        onUpdateMessages(qId, []);
         fetchAiReply('', []);
     }
 
@@ -418,10 +423,10 @@ export default function ExamAiDoubtModal({
                             >
                                 <div className="flex items-center gap-2 min-w-0">
                                     <span className="text-xs font-black text-orange-600 dark:text-orange-400 shrink-0">
-                                        Q{question.sortOrder}
+                                        Q{sortOrder}
                                     </span>
                                     <span className="text-xs font-semibold text-gray-600 dark:text-gray-300 truncate">
-                                        {question.sectionName || 'Question'} · Ans: {question.correctOptionKey}
+                                        {sectionName} · Ans: {question.correctOptionKey}
                                         {isAnswered ? (isRight ? ' (Correct)' : ` (You: ${rawSel})`) : ' (Skipped)'}
                                     </span>
                                 </div>
@@ -522,8 +527,8 @@ export default function ExamAiDoubtModal({
                             {loading ? (
                                 <ExamAiThinkingLoader
                                     isInitialSolve={messages.length === 0}
-                                    sortOrder={question.sortOrder}
-                                    sectionName={question.sectionName}
+                                    sortOrder={sortOrder}
+                                    sectionName={sectionName}
                                 />
                             ) : null}
 
@@ -566,7 +571,7 @@ export default function ExamAiDoubtModal({
                                 <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white dark:bg-[#1b1c1f] border border-gray-200/80 dark:border-white/10 max-w-full">
                                     <GeminiSparkleIcon className="w-3.5 h-3.5 shrink-0" />
                                     <span className="text-xs font-bold text-gray-700 dark:text-gray-200 truncate">
-                                        Question {question.sortOrder}{question.sectionName ? ` · ${question.sectionName}` : ''}
+                                        Question {sortOrder}{sectionName ? ` · ${sectionName}` : ''}
                                     </span>
                                 </div>
 

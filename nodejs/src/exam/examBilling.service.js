@@ -17,6 +17,20 @@ const APP_EXAM_RETURN_URL = 'https://learnproofai.com/exam?payment_sync=1';
 const NATIVE_DEEP_LINK_RETURN_BASE = 'learnproofai://payment-return';
 const HOSTED_CHECKOUT_TTL_MS = 2 * 60 * 60 * 1000;
 
+// Centralised Free Mode & Monetization Configuration
+// When enforceSubscriptionRestrictions is false, all students have unrestricted access
+// to every exam, subject, chapter, shift paper, and AI capability.
+const MONETIZATION_CONFIG = {
+    monetizationEnabled: process.env.EXAM_MONETIZATION_ENABLED === 'true',
+    showPremiumUI: process.env.EXAM_SHOW_PREMIUM_UI === 'true',
+    enforceSubscriptionRestrictions: process.env.EXAM_ENFORCE_RESTRICTIONS === 'true',
+    allowStudentPurchases: process.env.EXAM_ALLOW_STUDENT_PURCHASES === 'true',
+};
+
+function getMonetizationConfig() {
+    return { ...MONETIZATION_CONFIG };
+}
+
 function isNativeOrderPlatform(orderOrPlatform) {
     const p = typeof orderOrPlatform === 'string'
         ? orderOrPlatform
@@ -421,6 +435,30 @@ async function getUserEntitlementSummary(user) {
         };
     }
 
+    const isFreeMode = !MONETIZATION_CONFIG.enforceSubscriptionRestrictions;
+
+    if (isFreeMode) {
+        return {
+            isAdmin: false,
+            hasGlobalPro: false,
+            unlockedBoards: allBoards,
+            activePasses: [],
+            expiringSoonPasses: [],
+            hasPriorPaidOrder: false,
+            isFreeTier: false,
+            freeMode: true,
+            showPremiumUI: false,
+            monetizationConfig: MONETIZATION_CONFIG,
+            limits: FREE_LIMITS,
+            plans: Object.values(EXAM_PLANS),
+            durations: Object.values(DURATION_OPTIONS),
+            razorpay: {
+                configured: getRazorpayCreds().configured,
+                keyId: getRazorpayCreds().keyId || null,
+            },
+        };
+    }
+
     if (user?.email) {
         await claimPendingGrantsForUser(userId, user.email).catch((err) => {
             console.error('[exam-billing] pending grant claim skipped:', err.message);
@@ -434,7 +472,7 @@ async function getUserEntitlementSummary(user) {
             expiresAt: { gt: now },
         },
         orderBy: { expiresAt: 'desc' },
-    });
+    }).catch(() => []);
 
     const unlockedSet = new Set();
     for (const ent of entitlements) {
@@ -475,16 +513,21 @@ async function getUserEntitlementSummary(user) {
     });
     const hasPriorPaidOrder = (await prisma.examPaymentOrder.count({
         where: { userId, status: 'PAID', finalAmountPaise: { gt: 0 } },
-    })) > 0;
+    }).catch(() => 0)) > 0;
+
+    const finalUnlockedBoards = unlockedBoards;
 
     return {
         isAdmin: false,
         hasGlobalPro: false,
-        unlockedBoards,
+        unlockedBoards: finalUnlockedBoards,
         activePasses,
-        expiringSoonPasses: activePasses.filter((p) => p.isExpiringSoon),
+        expiringSoonPasses: isFreeMode ? [] : activePasses.filter((p) => p.isExpiringSoon),
         hasPriorPaidOrder,
-        isFreeTier: unlockedBoards.length === 0,
+        isFreeTier: !isFreeMode && unlockedBoards.length === 0,
+        freeMode: isFreeMode,
+        showPremiumUI: MONETIZATION_CONFIG.showPremiumUI,
+        monetizationConfig: MONETIZATION_CONFIG,
         limits: FREE_LIMITS,
         plans: Object.values(EXAM_PLANS),
         durations: Object.values(DURATION_OPTIONS),
@@ -496,6 +539,9 @@ async function getUserEntitlementSummary(user) {
 }
 
 async function hasBoardAccess(user, boardCode) {
+    if (!MONETIZATION_CONFIG.enforceSubscriptionRestrictions) {
+        return true;
+    }
     const summary = await getUserEntitlementSummary(user);
     return summary.unlockedBoards.includes(String(boardCode || '').toUpperCase());
 }
@@ -507,6 +553,10 @@ async function hasBoardAccess(user, boardCode) {
 async function calculateQuote(userId, { planKey, durationKey = '3m', couponCode }) {
     const plan = EXAM_PLANS[String(planKey || '').toUpperCase()];
     if (!plan) throw new BillingError(400, 'Invalid exam plan selected.');
+
+    if (!MONETIZATION_CONFIG.allowStudentPurchases && !MONETIZATION_CONFIG.enforceSubscriptionRestrictions) {
+        throw new BillingError(400, 'Free access is active for all students. No purchase is required.');
+    }
 
     const duration = DURATION_OPTIONS[String(durationKey || '3m').toLowerCase()];
     if (!duration) throw new BillingError(400, 'Invalid duration selected.');
@@ -1638,6 +1688,8 @@ async function adminListOrders(query = {}) {
 
 module.exports = {
     BillingError,
+    MONETIZATION_CONFIG,
+    getMonetizationConfig,
     getUserEntitlementSummary,
     hasBoardAccess,
     previewQuote,

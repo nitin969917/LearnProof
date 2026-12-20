@@ -181,6 +181,7 @@ function publicQuestion(item, locales, attempt, reviewKey, responseRow) {
     const qType = locMap.en?.questionType || Object.values(locMap)[0]?.questionType || 'mcq';
     const base = {
         id: item.questionId,
+        questionId: item.questionId,
         sortOrder: item.sortOrder,
         sectionName: item.sectionName,
         sectionOrder: item.sectionOrder,
@@ -986,15 +987,30 @@ async function mistakes(user, boardCode) {
         },
     });
     return {
-        mistakes: rows.map((row) => ({
-            questionId: row.questionId,
-            boardCode: row.question.board.code,
-            boardName: row.question.board.name,
-            subjectName: row.question.subject.name,
-            chapterName: row.question.chapter?.name || '',
-            stem: row.question.locales[0]?.stem || '',
-            lastWrongAt: row.lastWrongAt,
-        })),
+        mistakes: rows.map((row) => {
+            const loc = row.question.locales[0] || {};
+            let options = [];
+            try {
+                options = typeof loc.options === 'string' ? JSON.parse(loc.options) : loc.options || [];
+            } catch {
+                options = [];
+            }
+            return {
+                questionId: row.questionId,
+                boardCode: row.question.board.code,
+                boardName: row.question.board.name,
+                subjectCode: row.question.subject.code,
+                subjectName: row.question.subject.name,
+                chapterId: row.question.chapterId,
+                chapterName: row.question.chapter?.name || '',
+                stem: loc.stem || '',
+                options,
+                solution: loc.solution || '',
+                correctOptionKey: row.question.correctOptionKey || '',
+                year: row.question.year,
+                lastWrongAt: row.lastWrongAt,
+            };
+        }),
     };
 }
 
@@ -1218,9 +1234,13 @@ function extractExamImageFilenames(stem, options = []) {
 
 async function askQuestionDoubt(user, attemptId, questionId, body = {}) {
     const userId = userIdOf(user);
-    const attempt = await ownedAttempt(userId, attemptId);
-    if (attempt.status === 'IN_PROGRESS') {
-        throw new ExamError(409, 'Submit the test first to unlock AI solutions and doubt solving.');
+    const isStandalone = !attemptId || attemptId === 'vault' || attemptId === 'general' || attemptId === 'standalone';
+    let attempt = null;
+    if (!isStandalone) {
+        attempt = await ownedAttempt(userId, attemptId);
+        if (attempt.status === 'IN_PROGRESS') {
+            throw new ExamError(409, 'Submit the test first to unlock AI solutions and doubt solving.');
+        }
     }
 
     const qId = Number(questionId);
@@ -1228,14 +1248,15 @@ async function askQuestionDoubt(user, attemptId, questionId, body = {}) {
         throw new ExamError(400, 'Invalid question ID.');
     }
 
-    const item = attempt.items.find((row) => row.questionId === qId);
-    if (!item) {
+    const item = attempt ? attempt.items.find((row) => row.questionId === qId) : null;
+    if (attempt && !item) {
         throw new ExamError(404, 'Question does not belong to this scorecard.');
     }
 
     const question = await prisma.examQuestion.findUnique({
         where: { id: qId },
         include: {
+            board: true,
             subject: true,
             chapter: true,
             locales: true,
@@ -1243,16 +1264,16 @@ async function askQuestionDoubt(user, attemptId, questionId, body = {}) {
     });
     if (!question) throw new ExamError(404, 'Question not found.');
 
-    const loc = question.locales.find((l) => l.lang === attempt.language)
+    const loc = question.locales.find((l) => l.lang === (attempt?.language || 'en'))
         || question.locales.find((l) => l.lang === 'en')
         || question.locales[0];
     if (!loc) throw new ExamError(404, 'Question text is not available.');
 
     const { questionType, options } = parseOptions(loc.options);
-    const responseRow = attempt.responses.find((r) => r.questionId === qId);
-    const selectedKey = responseRow?.saved && responseRow?.selectedKey !== undefined && responseRow?.selectedKey !== null
+    const responseRow = attempt?.responses?.find((r) => r.questionId === qId);
+    const selectedKey = (responseRow?.saved && responseRow?.selectedKey !== undefined && responseRow?.selectedKey !== null
         ? String(responseRow.selectedKey).trim()
-        : null;
+        : null) || (body.selectedKey ? String(body.selectedKey).trim() : null);
     const isAnswered = Boolean(selectedKey);
     const isRight = isAnswered && evaluateAnswer(selectedKey, question.correctOptionKey, questionType);
 
@@ -1262,9 +1283,10 @@ async function askQuestionDoubt(user, attemptId, questionId, body = {}) {
 
     // Unlimited AI Tutor inside dynamically free chapter sets and free shift papers per exam.
     // Outside those free attempts, keep a high daily fair-use guard (FREE_DAILY_AI_DOUBTS).
-    const entitled = await hasBoardAccess(user, attempt.board?.code);
+    const boardCode = attempt?.board?.code || question.board?.code;
+    const entitled = await hasBoardAccess(user, boardCode);
     let unlimitedForFreeAttempt = false;
-    if (!entitled) {
+    if (!entitled && attempt) {
         if (attempt.mode === 'CHAPTER') {
             const setMatch = String(attempt.title || '').match(/·\s*Set\s+(\d+)/i);
             const setNum = setMatch ? Number(setMatch[1]) : 1;
@@ -1308,10 +1330,20 @@ async function askQuestionDoubt(user, attemptId, questionId, body = {}) {
         }
     }
 
+    // AI Cost Optimisation: Cache question explanations & answers to prevent duplicate API requests
+    const doubtCacheKey = `exam:ai_doubt:${qId}:${Buffer.from(message || '').toString('base64').slice(0, 32)}`;
+    try {
+        const cachedRaw = await redis.get(doubtCacheKey);
+        if (cachedRaw) {
+            const cachedParsed = JSON.parse(cachedRaw);
+            if (cachedParsed?.reply) return { reply: cachedParsed.reply, cached: true };
+        }
+    } catch (_) {}
+
     const reply = await answerExamDoubt({
-        boardName: attempt.board?.name || 'Competitive Exam',
-        subjectName: question.subject?.name || item.sectionName || 'General',
-        chapterName: question.chapter?.name || item.sectionName || '',
+        boardName: attempt?.board?.name || question.board?.name || 'Competitive Exam',
+        subjectName: question.subject?.name || item?.sectionName || 'General',
+        chapterName: question.chapter?.name || item?.sectionName || '',
         stem: loc.stem,
         options,
         questionType,
@@ -1324,6 +1356,12 @@ async function askQuestionDoubt(user, attemptId, questionId, body = {}) {
         chatHistory: history,
         imageFilenames,
     });
+
+    try {
+        if (reply) {
+            await redis.set(doubtCacheKey, JSON.stringify({ reply }), 'EX', 7 * 86400);
+        }
+    } catch (_) {}
 
     return { reply };
 }
@@ -2019,6 +2057,691 @@ async function clearHistory(user, boardCode) {
     return { deletedCount: result.count };
 }
 
+// -------------------------------------------------------------
+// 1. BOOKMARK SYSTEM
+// -------------------------------------------------------------
+
+async function toggleBookmark(user, body = {}) {
+    const userId = userIdOf(user);
+    const questionId = Number(typeof body === 'object' && body !== null ? body.questionId : body);
+    if (!Number.isInteger(questionId) || questionId <= 0) {
+        throw new ExamError(400, 'Valid questionId is required.');
+    }
+
+    const question = await prisma.examQuestion.findUnique({
+        where: { id: questionId },
+        select: { id: true, boardId: true },
+    });
+    if (!question) {
+        throw new ExamError(404, 'Question not found.');
+    }
+
+    const existing = await prisma.examBookmark.findUnique({
+        where: { userId_questionId: { userId, questionId } },
+    });
+
+    if (existing) {
+        await prisma.examBookmark.delete({
+            where: { id: existing.id },
+        });
+        return { bookmarked: false, questionId };
+    }
+
+    const created = await prisma.examBookmark.create({
+        data: {
+            userId,
+            questionId,
+            notes: typeof body.notes === 'string' ? body.notes.trim().slice(0, 500) : null,
+        },
+    });
+
+    return { bookmarked: true, questionId, bookmark: created };
+}
+
+async function getBookmarkQuestionIds(user) {
+    const userId = userIdOf(user);
+    const bookmarks = await prisma.examBookmark.findMany({
+        where: { userId },
+        select: { questionId: true },
+    });
+    return { questionIds: bookmarks.map((b) => b.questionId) };
+}
+
+async function getBookmarkSummary(user, query = {}) {
+    const userId = userIdOf(user);
+    const rows = await prisma.examBookmark.findMany({
+        where: { userId },
+        include: {
+            question: {
+                select: {
+                    id: true,
+                    boardId: true,
+                    subjectId: true,
+                    chapterId: true,
+                    board: { select: { code: true, name: true } },
+                    subject: { select: { id: true, code: true, name: true } },
+                    chapter: { select: { id: true, name: true } },
+                },
+            },
+        },
+    });
+
+    const total = rows.length;
+    const byBoardMap = new Map();
+    const bySubjectMap = new Map();
+    const byChapterMap = new Map();
+
+    for (const r of rows) {
+        const q = r.question;
+        if (!q) continue;
+        const bCode = q.board?.code || 'OTHER';
+        byBoardMap.set(bCode, (byBoardMap.get(bCode) || 0) + 1);
+
+        const sKey = q.subject?.name || 'General';
+        bySubjectMap.set(sKey, (bySubjectMap.get(sKey) || 0) + 1);
+
+        if (q.chapter?.name) {
+            byChapterMap.set(q.chapter.name, (byChapterMap.get(q.chapter.name) || 0) + 1);
+        }
+    }
+
+    return {
+        total,
+        byBoard: Object.fromEntries(byBoardMap),
+        bySubject: Object.fromEntries(bySubjectMap),
+        byChapter: Object.fromEntries(byChapterMap),
+    };
+}
+
+async function getBookmarks(user, query = {}) {
+    const userId = userIdOf(user);
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(query.limit) || 20));
+    const skip = (page - 1) * limit;
+
+    const whereQuestion = {};
+    if (query.boardCode) {
+        whereQuestion.board = { code: String(query.boardCode).toUpperCase() };
+    }
+    if (query.subjectId) {
+        whereQuestion.subjectId = Number(query.subjectId);
+    }
+    if (query.chapterId) {
+        whereQuestion.chapterId = Number(query.chapterId);
+    }
+    if (query.year) {
+        whereQuestion.year = Number(query.year);
+    }
+
+    const where = {
+        userId,
+        ...(Object.keys(whereQuestion).length > 0 ? { question: whereQuestion } : {}),
+    };
+
+    const [total, rows] = await Promise.all([
+        prisma.examBookmark.count({ where }),
+        prisma.examBookmark.findMany({
+            where,
+            orderBy: { createdAt: 'desc' },
+            skip,
+            take: limit,
+            include: {
+                question: {
+                    include: {
+                        board: { select: { code: true, name: true } },
+                        subject: { select: { id: true, code: true, name: true } },
+                        chapter: { select: { id: true, name: true } },
+                        locales: { where: { lang: 'en' }, take: 1 },
+                    },
+                },
+            },
+        }),
+    ]);
+
+    const qIds = rows.map((r) => r.questionId);
+    const [responses, mistakes] = await Promise.all([
+        prisma.examResponse.findMany({
+            where: {
+                attempt: { userId },
+                questionId: { in: qIds },
+                saved: true,
+            },
+            orderBy: { id: 'desc' },
+            select: { questionId: true, selectedKey: true },
+        }),
+        prisma.examMistake.findMany({
+            where: {
+                userId,
+                questionId: { in: qIds },
+            },
+            select: { questionId: true, resolved: true },
+        }),
+    ]);
+
+    const responseByQ = new Map();
+    for (const res of responses) {
+        if (!responseByQ.has(res.questionId)) responseByQ.set(res.questionId, res);
+    }
+    const mistakeByQ = new Map(mistakes.map((m) => [m.questionId, m]));
+
+    let bookmarks = rows.map((r) => {
+        const q = r.question;
+        const loc = q.locales[0] || {};
+        const { questionType, options } = parseOptions(loc.options);
+        const resp = responseByQ.get(q.id);
+        const mist = mistakeByQ.get(q.id);
+
+        let status = 'UNATTEMPTED';
+        if (resp) {
+            if (mist && !mist.resolved) {
+                status = 'INCORRECT';
+            } else {
+                status = 'CORRECT';
+            }
+        }
+
+        return {
+            id: r.id,
+            questionId: q.id,
+            createdAt: r.createdAt,
+            notes: r.notes,
+            year: q.year,
+            board: q.board,
+            subject: q.subject,
+            chapter: q.chapter,
+            boardName: q.board?.name || 'Exam',
+            subjectName: q.subject?.name || '',
+            chapterName: q.chapter?.name || '',
+            stem: loc.stem || '',
+            options,
+            questionType,
+            correctOptionKey: q.correctOptionKey,
+            solution: loc.solution || '',
+            attemptStatus: {
+                status,
+                lastSelectedKey: resp?.selectedKey || null,
+            },
+            locale: {
+                stem: loc.stem || '',
+                options,
+                solution: loc.solution || '',
+            },
+        };
+    });
+
+    if (query.status) {
+        const st = String(query.status).toUpperCase();
+        bookmarks = bookmarks.filter((b) => b.attemptStatus.status === st);
+    }
+
+    return {
+        bookmarks,
+        questions: bookmarks,
+        pagination: {
+            total,
+            page,
+            limit,
+            totalPages: Math.max(1, Math.ceil(total / limit)),
+        },
+    };
+}
+
+// -------------------------------------------------------------
+// 2. ADVANCED CUSTOM TEST BUILDER
+// -------------------------------------------------------------
+
+async function getCustomTestCounts(user, body = {}) {
+    await ensureBank();
+    const boardCode = String(body.boardCode || 'MHT_CET_PCM').toUpperCase();
+    const board = await prisma.examBoard.findUnique({ where: { code: boardCode } });
+    if (!board) throw new ExamError(404, 'Exam board not found.');
+
+    const subjectIds = Array.isArray(body.subjectIds) ? body.subjectIds.map(Number).filter(Boolean) : [];
+    const chapterIds = Array.isArray(body.chapterIds) ? body.chapterIds.map(Number).filter(Boolean) : [];
+    const years = Array.isArray(body.years) ? body.years.map(Number).filter(Boolean) : [];
+    const historyFilter = String(body.historyFilter || 'ALL').toUpperCase();
+
+    const where = {
+        boardId: board.id,
+        locales: { some: { lang: 'en', ...NOT_PLACEHOLDER_LOCALE } },
+    };
+
+    if (subjectIds.length > 0) where.subjectId = { in: subjectIds };
+    if (chapterIds.length > 0) where.chapterId = { in: chapterIds };
+    if (years.length > 0) where.year = { in: years };
+
+    const userId = userIdOf(user);
+    if (historyFilter === 'BOOKMARKED') {
+        where.bookmarks = { some: { userId } };
+    } else if (historyFilter === 'INCORRECT') {
+        where.mistakes = { some: { userId, resolved: false } };
+    } else if (historyFilter === 'UNATTEMPTED' || historyFilter === 'EXCLUDE_ATTEMPTED') {
+        where.responses = { none: { attempt: { userId }, saved: true } };
+    }
+
+    const [questions, distinctYears] = await Promise.all([
+        prisma.examQuestion.findMany({
+            where,
+            select: { id: true, subjectId: true, chapterId: true, year: true },
+        }),
+        prisma.examQuestion.findMany({
+            where: { boardId: board.id, year: { not: null } },
+            distinct: ['year'],
+            select: { year: true },
+            orderBy: { year: 'desc' },
+        }),
+    ]);
+
+    const bySubject = {};
+    const byChapter = {};
+    for (const q of questions) {
+        if (q.subjectId) bySubject[q.subjectId] = (bySubject[q.subjectId] || 0) + 1;
+        if (q.chapterId) byChapter[q.chapterId] = (byChapter[q.chapterId] || 0) + 1;
+    }
+
+    return {
+        totalAvailable: questions.length,
+        bySubject,
+        byChapter,
+        availableYears: distinctYears.map((d) => d.year).filter(Boolean),
+    };
+}
+
+async function createCustomTest(user, body = {}) {
+    await ensureBank();
+    const userId = userIdOf(user);
+    const boardCode = String(body.boardCode || 'MHT_CET_PCM').toUpperCase();
+    const board = await prisma.examBoard.findUnique({ where: { code: boardCode } });
+    if (!board) throw new ExamError(404, 'Exam board not found.');
+
+    const mode = String(body.mode || 'EXAM').toUpperCase(); // 'EXAM' or 'PRACTICE'
+    const testName = String(body.testName || `Custom Test · ${board.name}`).trim().slice(0, 100);
+    const distributionType = String(body.distributionType || 'AUTO').toUpperCase(); // 'AUTO' | 'MANUAL'
+    const manualDist = typeof body.distribution === 'object' && body.distribution !== null ? body.distribution : {};
+    const years = Array.isArray(body.years) ? body.years.map(Number).filter(Boolean) : [];
+    const historyFilter = String(body.historyFilter || 'ALL').toUpperCase();
+    const shuffle = body.shuffle !== false;
+    const requestedTotal = Math.max(1, Math.min(200, Number(body.totalQuestions) || 30));
+
+    let targetQuestionIds = Array.isArray(body.questionIds) ? body.questionIds.map(Number).filter(Boolean) : [];
+
+    let selectedQuestions = [];
+    const sectionsByQuestion = new Map();
+
+    if (targetQuestionIds.length > 0) {
+        // Direct test from question IDs (e.g. from Bookmarks or Mistakes)
+        const rows = await prisma.examQuestion.findMany({
+            where: {
+                id: { in: targetQuestionIds },
+                boardId: board.id,
+            },
+            include: { subject: true, chapter: true },
+        });
+        selectedQuestions = rows;
+    } else {
+        const subjectIds = Array.isArray(body.subjectIds) ? body.subjectIds.map(Number).filter(Boolean) : [];
+        const chapterIds = Array.isArray(body.chapterIds) ? body.chapterIds.map(Number).filter(Boolean) : [];
+
+        const baseWhere = {
+            boardId: board.id,
+            locales: { some: { lang: 'en', ...NOT_PLACEHOLDER_LOCALE } },
+        };
+        if (subjectIds.length > 0) baseWhere.subjectId = { in: subjectIds };
+        if (chapterIds.length > 0) baseWhere.chapterId = { in: chapterIds };
+        if (years.length > 0) baseWhere.year = { in: years };
+
+        if (historyFilter === 'BOOKMARKED') {
+            baseWhere.bookmarks = { some: { userId } };
+        } else if (historyFilter === 'INCORRECT') {
+            baseWhere.mistakes = { some: { userId, resolved: false } };
+        } else if (historyFilter === 'UNATTEMPTED' || historyFilter === 'EXCLUDE_ATTEMPTED') {
+            baseWhere.responses = { none: { attempt: { userId }, saved: true } };
+        }
+
+        if (distributionType === 'MANUAL' && Object.keys(manualDist).length > 0) {
+            // Manual distribution per chapter or subject
+            for (const [key, count] of Object.entries(manualDist)) {
+                const targetCount = Number(count);
+                if (!targetCount || targetCount <= 0) continue;
+                const chapterId = Number(key);
+                const queryWhere = { ...baseWhere, chapterId };
+                const candidates = await prisma.examQuestion.findMany({
+                    where: queryWhere,
+                    include: { subject: true, chapter: true },
+                });
+                if (candidates.length < targetCount) {
+                    const ch = candidates[0]?.chapter?.name || `Chapter ${chapterId}`;
+                    throw new ExamError(
+                        400,
+                        `Insufficient questions in ${ch}. Requested ${targetCount}, but only ${candidates.length} available with selected filters.`
+                    );
+                }
+                const shuffled = candidates.sort(() => Math.random() - 0.5);
+                selectedQuestions.push(...shuffled.slice(0, targetCount));
+            }
+        } else {
+            // Auto distribution: Fetch all candidate question IDs
+            const candidates = await prisma.examQuestion.findMany({
+                where: baseWhere,
+                include: { subject: true, chapter: true },
+            });
+
+            if (candidates.length === 0) {
+                throw new ExamError(400, 'No questions match your selected syllabus and filters. Please broaden your selection.');
+            }
+
+            if (candidates.length < requestedTotal) {
+                throw new ExamError(
+                    400,
+                    `Only ${candidates.length} questions are available for the selected filters. Please choose ${candidates.length} or fewer questions.`
+                );
+            }
+
+            // Shuffle and pick requested quantity
+            const shuffled = candidates.sort(() => Math.random() - 0.5);
+            selectedQuestions = shuffled.slice(0, requestedTotal);
+        }
+    }
+
+    if (selectedQuestions.length === 0) {
+        throw new ExamError(400, 'No questions could be selected for this test configuration.');
+    }
+
+    if (shuffle) {
+        selectedQuestions.sort(() => Math.random() - 0.5);
+    }
+
+    // Build section mappings with board-accurate marking scheme
+    for (const q of selectedQuestions) {
+        const subCode = q.subject?.code || 'GEN';
+        const subName = q.subject?.name || 'General';
+        const marks = markingFor(board.code, subCode);
+        sectionsByQuestion.set(q.id, {
+            name: subName,
+            sortOrder: q.subject?.sortOrder || 0,
+            marksPerCorrect: marks.plus,
+            negativePerWrong: marks.minus,
+            groupKey: null,
+            groupOrder: 0,
+            groupDurationSeconds: null,
+        });
+    }
+
+    const durationSeconds = body.timed === false
+        ? 24 * 3600 // 24 hours for untimed practice
+        : Number(body.durationSeconds) || Math.max(180, selectedQuestions.length * 72);
+
+    const practiceNote = mode === 'PRACTICE'
+        ? 'Practice Mode: Solutions and hints are available throughout. Review each question thoroughly.'
+        : null;
+
+    const attempt = await createAttempt({
+        userId,
+        board,
+        mode: 'CUSTOM',
+        title: testName,
+        paper: null,
+        questions: selectedQuestions,
+        sectionsByQuestion,
+        language: body.lang || 'en',
+        practiceNote,
+    });
+
+    return {
+        ...attempt,
+        attempt,
+    };
+}
+
+// -------------------------------------------------------------
+// 3. PERFORMANCE ANALYZER IMPROVEMENTS
+// -------------------------------------------------------------
+
+async function getPerformanceAnalyzer(user, query = {}) {
+    const userId = userIdOf(user);
+    const timeRange = String(query.timeRange || 'all').toLowerCase(); // '7d', '30d', 'all'
+    const boardCode = query.boardCode && query.boardCode !== 'ALL' ? String(query.boardCode).toUpperCase() : null;
+
+    const now = new Date();
+    let startDate = null;
+    if (timeRange === '7d') {
+        startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    } else if (timeRange === '30d') {
+        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    }
+
+    const attemptWhere = {
+        userId,
+        status: 'SUBMITTED',
+        ...(startDate ? { startedAt: { gte: startDate } } : {}),
+        ...(boardCode ? { board: { code: boardCode } } : {}),
+    };
+
+    const [attempts, mistakes, totalBookmarks] = await Promise.all([
+        prisma.examAttempt.findMany({
+            where: attemptWhere,
+            orderBy: { startedAt: 'asc' },
+            include: {
+                board: { select: { code: true, name: true } },
+                items: {
+                    include: {
+                        question: {
+                            include: {
+                                subject: true,
+                                chapter: true,
+                            },
+                        },
+                    },
+                },
+                responses: true,
+            },
+        }),
+        prisma.examMistake.findMany({
+            where: {
+                userId,
+                ...(boardCode ? { question: { board: { code: boardCode } } } : {}),
+            },
+            include: {
+                question: {
+                    include: {
+                        board: true,
+                        subject: true,
+                        chapter: true,
+                    },
+                },
+            },
+        }),
+        prisma.examBookmark.count({ where: { userId } }),
+    ]);
+
+    let totalAttempted = 0;
+    let totalCorrect = 0;
+    let totalWrong = 0;
+    let totalSkipped = 0;
+    let totalScore = 0;
+    let totalMaxScore = 0;
+    let highestScore = 0;
+    let totalPracticeSeconds = 0;
+
+    const subjectStatsMap = new Map();
+    const chapterStatsMap = new Map();
+    const scoreImprovementList = [];
+    const dailyQuestionsMap = new Map();
+
+    for (const att of attempts) {
+        totalCorrect += att.correctCount || 0;
+        totalWrong += att.wrongCount || 0;
+        totalSkipped += att.unansweredCount || 0;
+        const attAttempted = (att.correctCount || 0) + (att.wrongCount || 0);
+        totalAttempted += attAttempted;
+
+        const score = att.score || 0;
+        const maxScore = att.maxScore || 0;
+        totalScore += score;
+        totalMaxScore += maxScore;
+        if (score > highestScore) highestScore = score;
+
+        const duration = att.durationSeconds || (attAttempted * 60);
+        totalPracticeSeconds += duration;
+
+        // Daily questions tracking
+        const dayStr = att.startedAt.toISOString().slice(0, 10);
+        dailyQuestionsMap.set(dayStr, (dailyQuestionsMap.get(dayStr) || 0) + attAttempted);
+
+        // Score improvement tracking
+        scoreImprovementList.push({
+            id: att.id,
+            title: att.title,
+            score: Math.round(score * 10) / 10,
+            maxScore: Math.round(maxScore),
+            accuracy: attAttempted > 0 ? Math.round(((att.correctCount || 0) / attAttempted) * 100) : 0,
+            date: dayStr,
+        });
+
+        const respMap = new Map(att.responses.map((r) => [r.questionId, r]));
+
+        for (const item of att.items) {
+            const q = item.question;
+            if (!q) continue;
+            const resp = respMap.get(q.id);
+            const isAnswered = resp && resp.saved && resp.selectedKey;
+            const isCorrect = isAnswered && resp.selectedKey === q.correctOptionKey;
+            const isWrong = isAnswered && !isCorrect;
+            const isSkip = !isAnswered;
+
+            // Subject level
+            const sName = q.subject?.name || item.sectionName || 'General';
+            if (!subjectStatsMap.has(sName)) {
+                subjectStatsMap.set(sName, { name: sName, attempted: 0, correct: 0, wrong: 0, skipped: 0, totalTimeSec: 0 });
+            }
+            const sStat = subjectStatsMap.get(sName);
+            if (isAnswered) sStat.attempted += 1;
+            if (isCorrect) sStat.correct += 1;
+            if (isWrong) sStat.wrong += 1;
+            if (isSkip) sStat.skipped += 1;
+
+            // Chapter level
+            if (q.chapter?.name) {
+                const cName = q.chapter.name;
+                if (!chapterStatsMap.has(cName)) {
+                    chapterStatsMap.set(cName, { name: cName, subject: sName, attempted: 0, correct: 0, wrong: 0, skipped: 0 });
+                }
+                const cStat = chapterStatsMap.get(cName);
+                if (isAnswered) cStat.attempted += 1;
+                if (isCorrect) cStat.correct += 1;
+                if (isWrong) cStat.wrong += 1;
+                if (isSkip) cStat.skipped += 1;
+            }
+        }
+    }
+
+    const overallAccuracy = totalAttempted > 0 ? Math.round((totalCorrect / totalAttempted) * 100) : 0;
+    const avgScore = attempts.length > 0 ? Math.round((totalScore / attempts.length) * 10) / 10 : 0;
+    const avgTimePerQuestionSec = totalAttempted > 0 ? Math.round(totalPracticeSeconds / totalAttempted) : 0;
+
+    // Classify subjects
+    const subjects = Array.from(subjectStatsMap.values()).map((s) => {
+        const acc = s.attempted > 0 ? Math.round((s.correct / s.attempted) * 100) : 0;
+        let status = 'Not started';
+        if (s.attempted === 0) status = 'Not started';
+        else if (s.attempted < 5) status = 'Not enough data';
+        else if (acc >= 80) status = 'Strong';
+        else if (acc >= 60) status = 'Average';
+        else status = 'Weak';
+
+        const avgTime = s.attempted > 0 ? Math.round(s.totalTimeSec / s.attempted) : 60;
+
+        return {
+            ...s,
+            subjectCode: s.name,
+            subjectName: s.name,
+            accuracy: acc,
+            status,
+            avgTimeSec: avgTime,
+            avgTimePerQuestion: avgTime,
+            incorrect: s.wrong,
+        };
+    });
+
+    // Classify chapters
+    const chapters = Array.from(chapterStatsMap.values()).map((c) => {
+        const acc = c.attempted > 0 ? Math.round((c.correct / c.attempted) * 100) : 0;
+        let status = 'Not started';
+        if (c.attempted === 0) status = 'Not started';
+        else if (c.attempted < 3) status = 'Not enough data';
+        else if (acc >= 80) status = 'Strong';
+        else if (acc >= 60) status = 'Average';
+        else status = 'Weak';
+
+        return {
+            ...c,
+            chapterId: c.name,
+            chapterName: c.name,
+            subjectName: c.subject,
+            accuracy: acc,
+            status,
+        };
+    });
+
+    // Sort chapters: weak first for actionable student practice
+    chapters.sort((a, b) => (a.accuracy - b.accuracy) || (b.attempted - a.attempted));
+
+    const unresolvedMistakes = mistakes.filter((m) => !m.resolved);
+    const resolvedMistakes = mistakes.filter((m) => m.resolved);
+
+    // Time analysis metrics
+    const timeAnalysis = {
+        avgSolvingTimeSec: avgTimePerQuestionSec || 65,
+        estimatedExamPace: avgTimePerQuestionSec <= 60 ? 'Fast' : avgTimePerQuestionSec <= 90 ? 'Optimal' : 'Needs Speed Up',
+        subjectDistribution: subjects.map((s) => ({
+            name: s.name,
+            sharePercent: totalAttempted > 0 ? Math.round((s.attempted / totalAttempted) * 100) : 0,
+        })),
+    };
+
+    return {
+        overall: {
+            totalTests: attempts.length,
+            totalAttempted,
+            totalCorrect,
+            totalWrong,
+            totalSkipped,
+            accuracy: overallAccuracy,
+            overallAccuracy,
+            avgScore,
+            averageScore: avgScore,
+            highestScore,
+            avgTimePerQuestionSec,
+            avgTimePerQuestion: avgTimePerQuestionSec,
+            totalPracticeTimeMinutes: Math.round(totalPracticeSeconds / 60),
+            totalPracticeTime: totalPracticeSeconds,
+            correctAnswers: totalCorrect,
+            incorrectAnswers: totalWrong,
+            skippedQuestions: totalSkipped,
+            totalBookmarks,
+        },
+        subjects,
+        chapters,
+        mistakesOverview: {
+            unresolvedCount: unresolvedMistakes.length,
+            resolvedCount: resolvedMistakes.length,
+            totalMistakes: mistakes.length,
+            recentMistakes: unresolvedMistakes.slice(0, 10).map((m) => ({
+                questionId: m.questionId,
+                subject: m.question?.subject?.name || 'General',
+                chapter: m.question?.chapter?.name || '',
+                year: m.question?.year,
+                lastWrongAt: m.lastWrongAt,
+            })),
+        },
+        timeAnalysis,
+        visualizations: {
+            scoreImprovement: scoreImprovementList.slice(-10),
+            dailyQuestions: Array.from(dailyQuestionsMap.entries()).map(([date, count]) => ({ date, count })),
+        },
+    };
+}
+
 module.exports = {
     ExamError,
     invalidateCatalogCache,
@@ -2044,4 +2767,11 @@ module.exports = {
     askQuestionDoubt,
     getAttemptAnalysis,
     getBoardWeakAnalysis,
+    toggleBookmark,
+    getBookmarkQuestionIds,
+    getBookmarkSummary,
+    getBookmarks,
+    getCustomTestCounts,
+    createCustomTest,
+    getPerformanceAnalyzer,
 };

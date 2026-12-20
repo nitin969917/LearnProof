@@ -32,28 +32,217 @@ const SUBJECT_ICON = {
     BIO: Dna,
 };
 
-const SUBJECT_STYLES = {
+function Atom3DIllustration() {
+    return (
+        <svg viewBox="0 0 120 120" className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 shrink-0 select-none pointer-events-none drop-shadow-sm" fill="none">
+            <defs>
+                <radialGradient id="atomCoreSub" cx="38%" cy="32%" r="65%">
+                    <stop offset="0%" stopColor="#ff9c60" />
+                    <stop offset="45%" stopColor="#f95721" />
+                    <stop offset="100%" stopColor="#c22c00" />
+                </radialGradient>
+                <radialGradient id="atomElectronSub" cx="35%" cy="30%" r="65%">
+                    <stop offset="0%" stopColor="#ffbe76" />
+                    <stop offset="50%" stopColor="#f07222" />
+                    <stop offset="100%" stopColor="#bf360c" />
+                </radialGradient>
+                <linearGradient id="orbitGrad1Sub" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#fba66b" />
+                    <stop offset="50%" stopColor="#ea580c" />
+                    <stop offset="100%" stopColor="#fb923c" />
+                </linearGradient>
+                <linearGradient id="orbitGrad2Sub" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#fb923c" />
+                    <stop offset="50%" stopColor="#e11d48" />
+                    <stop offset="100%" stopColor="#fba66b" />
+                </linearGradient>
+                <radialGradient id="atomGlowSub" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#ea580c" stopOpacity="0.2" />
+                    <stop offset="100%" stopColor="#ea580c" stopOpacity="0" />
+                </radialGradient>
+            </defs>
+            <circle cx="60" cy="60" r="48" fill="url(#atomGlowSub)" />
+            <ellipse cx="60" cy="60" rx="46" ry="16" transform="rotate(-30 60 60)" stroke="url(#orbitGrad1Sub)" strokeWidth="4.5" strokeLinecap="round" opacity="0.9" />
+            <ellipse cx="60" cy="60" rx="46" ry="16" transform="rotate(35 60 60)" stroke="url(#orbitGrad2Sub)" strokeWidth="4.5" strokeLinecap="round" opacity="0.9" />
+            <ellipse cx="60" cy="60" rx="46" ry="16" transform="rotate(95 60 60)" stroke="url(#orbitGrad1Sub)" strokeWidth="4" strokeLinecap="round" opacity="0.8" />
+            
+            <circle cx="60" cy="60" r="14" fill="url(#atomCoreSub)" />
+            <circle cx="56" cy="55" r="4" fill="#fff" opacity="0.45" />
+
+            <circle cx="26" cy="40" r="5" fill="url(#atomElectronSub)" />
+            <circle cx="94" cy="80" r="4.5" fill="url(#atomElectronSub)" />
+            <circle cx="78" cy="24" r="4.5" fill="url(#atomElectronSub)" />
+            <circle cx="42" cy="96" r="4" fill="url(#atomElectronSub)" />
+        </svg>
+    );
+}
+
+function Flask3DIllustration() {
+    return (
+        <svg viewBox="0 0 120 120" className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 shrink-0 select-none pointer-events-none drop-shadow-sm" fill="none">
+            <defs>
+                <radialGradient id="flaskGlowSub" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#10b981" stopOpacity="0.25" />
+                    <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
+                </radialGradient>
+                <linearGradient id="flaskLiquidSub" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#34d399" />
+                    <stop offset="50%" stopColor="#059669" />
+                    <stop offset="100%" stopColor="#047857" />
+                </linearGradient>
+                <linearGradient id="flaskGlassSub" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#a7f3d0" stopOpacity="0.85" />
+                    <stop offset="100%" stopColor="#059669" stopOpacity="0.35" />
+                </linearGradient>
+                <radialGradient id="bubbleGradSub" cx="35%" cy="30%" r="65%">
+                    <stop offset="0%" stopColor="#d1fae5" />
+                    <stop offset="100%" stopColor="#10b981" />
+                </radialGradient>
+            </defs>
+            <circle cx="60" cy="60" r="48" fill="url(#flaskGlowSub)" />
+            <path d="M42 66 L28 92 C26 96 29 100 34 100 L86 100 C91 100 94 96 92 92 L78 66 C72 68 48 68 42 66 Z" fill="url(#flaskLiquidSub)" />
+            <ellipse cx="60" cy="66" rx="18" ry="4.5" fill="#6ee7b7" opacity="0.8" />
+            <path d="M52 22 L68 22 M55 22 L55 42 L28 92 C25 97 29 102 35 102 L85 102 C91 102 95 97 92 92 L65 42 L65 22" stroke="url(#flaskGlassSub)" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
+            <rect x="51" y="18" width="18" height="5" rx="2.5" fill="#a7f3d0" stroke="#059669" strokeWidth="1.5" />
+            <circle cx="50" cy="84" r="3.5" fill="url(#bubbleGradSub)" />
+            <circle cx="68" cy="78" r="4.5" fill="url(#bubbleGradSub)" />
+            <circle cx="58" cy="52" r="3" fill="url(#bubbleGradSub)" opacity="0.8" />
+            <circle cx="62" cy="38" r="2" fill="url(#bubbleGradSub)" opacity="0.6" />
+            <path d="M34 94 L46 72" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" opacity="0.5" />
+        </svg>
+    );
+}
+
+function Geometry3DIllustration() {
+    return (
+        <svg viewBox="0 0 120 120" className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 shrink-0 select-none pointer-events-none drop-shadow-sm" fill="none">
+            <defs>
+                <linearGradient id="rulerGradSub" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#60a5fa" />
+                    <stop offset="50%" stopColor="#2563eb" />
+                    <stop offset="100%" stopColor="#1d4ed8" />
+                </linearGradient>
+                <linearGradient id="pencilBodySub" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#38bdf8" />
+                    <stop offset="100%" stopColor="#0284c7" />
+                </linearGradient>
+                <radialGradient id="geoGlowSub" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.2" />
+                    <stop offset="100%" stopColor="#3b82f6" stopOpacity="0" />
+                </radialGradient>
+            </defs>
+            <circle cx="60" cy="60" r="48" fill="url(#geoGlowSub)" />
+            <path d="M28 92 L28 28 L92 92 Z" fill="url(#rulerGradSub)" />
+            <path d="M38 82 L38 48 L72 82 Z" fill="#eff6ff" opacity="0.95" />
+            <line x1="28" y1="40" x2="33" y2="40" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+            <line x1="28" y1="52" x2="35" y2="52" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+            <line x1="28" y1="64" x2="33" y2="64" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+            <line x1="28" y1="76" x2="35" y2="76" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+            <line x1="48" y1="92" x2="48" y2="87" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+            <line x1="60" y1="92" x2="60" y2="85" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+            <line x1="72" y1="92" x2="72" y2="87" stroke="#fff" strokeWidth="2" strokeLinecap="round" />
+
+            <g transform="rotate(45 74 46)">
+                <rect x="66" y="24" width="16" height="42" rx="3" fill="url(#pencilBodySub)" />
+                <path d="M66 66 L74 80 L82 66 Z" fill="#fde047" />
+                <path d="M71 75 L74 80 L77 75 Z" fill="#1e293b" />
+                <rect x="66" y="20" width="16" height="6" rx="2" fill="#fda4af" />
+            </g>
+        </svg>
+    );
+}
+
+function Dna3DIllustration() {
+    return (
+        <svg viewBox="0 0 120 120" className="w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 shrink-0 select-none pointer-events-none drop-shadow-sm" fill="none">
+            <defs>
+                <linearGradient id="dnaStrand1Sub" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#2dd4bf" />
+                    <stop offset="50%" stopColor="#0d9488" />
+                    <stop offset="100%" stopColor="#115e59" />
+                </linearGradient>
+                <linearGradient id="dnaStrand2Sub" x1="0%" y1="100%" x2="100%" y2="0%">
+                    <stop offset="0%" stopColor="#38bdf8" />
+                    <stop offset="50%" stopColor="#0284c7" />
+                    <stop offset="100%" stopColor="#0f766e" />
+                </linearGradient>
+                <radialGradient id="dnaNodeSub" cx="35%" cy="30%" r="65%">
+                    <stop offset="0%" stopColor="#5eead4" />
+                    <stop offset="50%" stopColor="#14b8a6" />
+                    <stop offset="100%" stopColor="#0f766e" />
+                </radialGradient>
+                <radialGradient id="dnaGlowSub" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#14b8a6" stopOpacity="0.2" />
+                    <stop offset="100%" stopColor="#14b8a6" stopOpacity="0" />
+                </radialGradient>
+            </defs>
+            <circle cx="60" cy="60" r="48" fill="url(#dnaGlowSub)" />
+            <line x1="44" y1="28" x2="76" y2="34" stroke="#99f6e4" strokeWidth="3.5" strokeLinecap="round" />
+            <line x1="38" y1="44" x2="82" y2="48" stroke="#5eead4" strokeWidth="4" strokeLinecap="round" />
+            <line x1="42" y1="60" x2="78" y2="60" stroke="#2dd4bf" strokeWidth="4" strokeLinecap="round" />
+            <line x1="38" y1="76" x2="82" y2="72" stroke="#5eead4" strokeWidth="4" strokeLinecap="round" />
+            <line x1="44" y1="92" x2="76" y2="86" stroke="#99f6e4" strokeWidth="3.5" strokeLinecap="round" />
+
+            <path d="M42 20 C28 38 28 48 42 60 C56 72 58 82 42 100" stroke="url(#dnaStrand1Sub)" strokeWidth="5.5" strokeLinecap="round" />
+            <path d="M78 20 C92 38 92 48 78 60 C64 72 62 82 78 100" stroke="url(#dnaStrand2Sub)" strokeWidth="5.5" strokeLinecap="round" />
+
+            <circle cx="42" cy="20" r="5" fill="url(#dnaNodeSub)" />
+            <circle cx="78" cy="20" r="5" fill="url(#dnaNodeSub)" />
+            <circle cx="34" cy="44" r="5.5" fill="url(#dnaNodeSub)" />
+            <circle cx="86" cy="48" r="5.5" fill="url(#dnaNodeSub)" />
+            <circle cx="42" cy="60" r="5" fill="url(#dnaNodeSub)" />
+            <circle cx="78" cy="60" r="5" fill="url(#dnaNodeSub)" />
+            <circle cx="34" cy="76" r="5.5" fill="url(#dnaNodeSub)" />
+            <circle cx="86" cy="72" r="5.5" fill="url(#dnaNodeSub)" />
+            <circle cx="42" cy="100" r="5" fill="url(#dnaNodeSub)" />
+            <circle cx="78" cy="100" r="5" fill="url(#dnaNodeSub)" />
+        </svg>
+    );
+}
+
+const SUBJECT_CONFIGS = {
     PHY: {
-        border: 'border-blue-100 dark:border-blue-900/50',
-        badge: 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border border-blue-200/60 dark:border-blue-900/50',
+        border: 'border-blue-200/80 dark:border-blue-800/60',
+        cardBg: 'bg-gradient-to-br from-blue-500/10 via-sky-500/5 to-white dark:to-gray-800',
+        badge: 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300',
+        accent: 'text-blue-600 dark:text-blue-400',
         iconBox: 'bg-blue-500 text-white',
+        illustration: Atom3DIllustration,
     },
     CHEM: {
-        border: 'border-emerald-100 dark:border-emerald-900/50',
-        badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-900/50',
+        border: 'border-emerald-200/80 dark:border-emerald-800/60',
+        cardBg: 'bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-white dark:to-gray-800',
+        badge: 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300',
+        accent: 'text-emerald-600 dark:text-emerald-400',
         iconBox: 'bg-emerald-600 text-white',
+        illustration: Flask3DIllustration,
     },
     MATH: {
-        border: 'border-orange-100 dark:border-orange-900/50',
-        badge: 'bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300 border border-orange-200/60 dark:border-orange-900/50',
+        border: 'border-orange-200/80 dark:border-orange-800/60',
+        cardBg: 'bg-gradient-to-br from-orange-500/10 via-amber-500/5 to-white dark:to-gray-800',
+        badge: 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300',
+        accent: 'text-orange-600 dark:text-orange-400',
         iconBox: 'bg-orange-500 text-white',
+        illustration: Geometry3DIllustration,
     },
     BIO: {
-        border: 'border-purple-100 dark:border-purple-900/50',
-        badge: 'bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300 border border-purple-200/60 dark:border-purple-900/50',
+        border: 'border-purple-200/80 dark:border-purple-800/60',
+        cardBg: 'bg-gradient-to-br from-purple-500/10 via-fuchsia-500/5 to-white dark:to-gray-800',
+        badge: 'bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300',
+        accent: 'text-purple-600 dark:text-purple-400',
         iconBox: 'bg-purple-600 text-white',
+        illustration: Dna3DIllustration,
     },
 };
+
+function getSubjectConfig(subjectCode) {
+    const code = (subjectCode || '').toUpperCase();
+    if (code.includes('PHY')) return SUBJECT_CONFIGS.PHY;
+    if (code.includes('CHEM')) return SUBJECT_CONFIGS.CHEM;
+    if (code.includes('MATH')) return SUBJECT_CONFIGS.MATH;
+    if (code.includes('BIO') || code.includes('BOT') || code.includes('ZOO')) return SUBJECT_CONFIGS.BIO;
+    return SUBJECT_CONFIGS.PHY;
+}
 
 export default function ExamSubjectChapters() {
     const { subjectId } = useParams();
@@ -146,8 +335,9 @@ export default function ExamSubjectChapters() {
         return { subject: null, board: null };
     }, [catalog, subjectId]);
 
-    const style = SUBJECT_STYLES[subject?.code] || SUBJECT_STYLES.PHY;
+    const cfg = getSubjectConfig(subject?.code);
     const IconComponent = SUBJECT_ICON[subject?.code] || BookOpen;
+    const SubjectIllustration = cfg.illustration;
 
     const filteredChapters = useMemo(() => {
         const rows = subject?.chapters || [];
@@ -232,43 +422,43 @@ export default function ExamSubjectChapters() {
     }
 
     return (
-        <div className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-28 sm:pb-20 space-y-3.5 sm:space-y-5 select-none">
-            {/* Top Navigation: Clean Back button */}
-            <div className="flex items-center justify-between gap-3 pb-2.5 sm:pb-3 border-b border-gray-100 dark:border-gray-800">
-                <button
-                    type="button"
-                    onClick={() => navigate(board?.code ? `/exam?board=${board.code}` : '/exam')}
-                    className="inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-xl text-xs font-bold text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 hover:text-orange-600 dark:hover:text-orange-400 transition-colors cursor-pointer"
-                >
-                    <ArrowLeft size={15} className="text-orange-500" />
-                    <span>Back to {board?.name || 'Subjects'}</span>
-                </button>
+        <div className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-28 sm:pb-20 space-y-3.5 sm:space-y-4 select-none">
+            {/* Rich Subject Hero Card Matching Exam Hub Aesthetic */}
+            <div className={`relative overflow-hidden rounded-2xl sm:rounded-3xl border border-gray-200/80 dark:border-gray-700/80 p-4 sm:p-5 shadow-xs ${cfg.cardBg} ${cfg.border}`}>
+                <div className="flex items-center justify-between gap-3 sm:gap-6 relative z-10">
+                    <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-1.5">
+                            <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider px-2 sm:px-2.5 py-0.5 rounded-md bg-orange-500 text-white shadow-2xs">
+                                {subject.chapters.length} Chapters
+                            </span>
+                            <span className="text-[10px] sm:text-xs font-semibold px-2 sm:px-2.5 py-0.5 rounded-md bg-white/80 dark:bg-gray-800/80 text-gray-700 dark:text-gray-300 border border-gray-200/60 dark:border-gray-700">
+                                {totalQuestions.toLocaleString()} Practice PYQs
+                            </span>
+                        </div>
 
-                <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-orange-100 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400">
-                        {board?.name || 'Competitive Exam'}
-                    </span>
+                        <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight">
+                            {subject.name}
+                        </h1>
+
+                        <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5 font-medium">
+                            {board?.name ? `${board.name} • Complete chapter-wise topic tests & verified PYQs` : 'Complete chapter-wise topic tests & verified PYQs'}
+                        </p>
+                    </div>
+
+                    {/* Right side: 3D Illustration */}
+                    <div className="flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 shrink-0 pointer-events-none">
+                        <SubjectIllustration />
+                    </div>
                 </div>
             </div>
 
-            {/* Subject Info Row */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl p-3.5 sm:p-5 border border-gray-200/80 dark:border-gray-700 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center shrink-0 ${style.iconBox}`}>
-                        <IconComponent size={20} className="sm:w-[22px] sm:h-[22px]" />
-                    </div>
-                    <div>
-                        <h1 className="text-base sm:text-xl font-bold text-gray-900 dark:text-white leading-tight">
-                            {subject.name}
-                        </h1>
-                        <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5 font-medium">
-                            {subject.chapters.length} Chapters · {totalQuestions.toLocaleString()} Questions
-                        </p>
-                    </div>
+            {/* Search & Chapter Count Toolbar */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 bg-white dark:bg-gray-800 p-2.5 sm:p-3 rounded-xl sm:rounded-2xl border border-gray-200/80 dark:border-gray-700 shadow-xs">
+                <div className="text-xs font-bold text-gray-600 dark:text-gray-300 px-1">
+                    Showing {filteredChapters.length} of {subject.chapters.length} Chapters
                 </div>
 
-                {/* Chapter Search Bar */}
-                <div className="relative w-full sm:w-64">
+                <div className="relative w-full sm:w-72">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={14} />
                     <input
                         type="text"
@@ -281,7 +471,7 @@ export default function ExamSubjectChapters() {
                         <button
                             type="button"
                             onClick={() => setQuery('')}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 p-1 cursor-pointer"
                         >
                             <X size={13} />
                         </button>
@@ -294,11 +484,6 @@ export default function ExamSubjectChapters() {
                     {error}
                 </div>
             ) : null}
-
-            {/* Chapters Header Count */}
-            <div className="text-xs text-gray-400 dark:text-gray-500 font-medium px-1">
-                Showing {filteredChapters.length} Chapters
-            </div>
 
             {/* Chapter Cards List */}
             {filteredChapters.length === 0 ? (
@@ -430,7 +615,7 @@ export default function ExamSubjectChapters() {
                         {pending.sets.length > 1 ? (
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-52 overflow-y-auto pr-0.5">
                                 {pending.sets.map((s) => {
-                                    const hasPass = billingStatus?.unlockedBoards?.includes(board?.code);
+                                    const hasPass = Boolean(billingStatus?.freeMode || billingStatus?.showPremiumUI === false || billingStatus?.unlockedBoards?.includes(board?.code));
                                     const allowedFreeSets = getFreeChapterSetCount(pending.sets.length);
                                     const isSetLocked = !hasPass && s.setNumber > allowedFreeSets;
                                     const freeEndQ = pending.sets[allowedFreeSets - 1]?.end || s.end;

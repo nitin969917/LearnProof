@@ -106,6 +106,33 @@ export const examApi = {
     },
 
     mistakes: (boardCode) => socialApi.get('/exam/mistakes', { params: { boardCode } }).then((res) => res.data),
+
+    // Bookmarks (Feature 1)
+    toggleBookmark: (questionId, notes) =>
+        socialApi.post('/exam/bookmarks/toggle', { questionId, notes }).then((res) => {
+            apiCache.invalidate('exam:bookmarks');
+            return res.data;
+        }),
+    bookmarkIds: () =>
+        socialApi.get('/exam/bookmarks/ids').then((res) => res.data),
+    bookmarkSummary: (boardCode) =>
+        socialApi.get('/exam/bookmarks/summary', { params: boardCode ? { boardCode } : undefined }).then((res) => res.data),
+    bookmarks: (params = {}) =>
+        socialApi.get('/exam/bookmarks', { params }).then((res) => res.data),
+
+    // Advanced Custom Test Builder (Feature 2)
+    customTestCounts: (body) =>
+        socialApi.post('/exam/custom-test/counts', body).then((res) => res.data),
+    createCustomTest: (body) =>
+        socialApi.post('/exam/custom-test/create', body).then((res) => {
+            apiCache.invalidate('exam:progress:');
+            return res.data;
+        }),
+
+    // Performance Analyzer Improvements (Feature 4)
+    performanceAnalyzer: (params = {}) =>
+        socialApi.get('/exam/performance-analyzer', { params }).then((res) => res.data),
+
     start: (body) =>
         socialApi.post('/exam/attempts', body).then((res) => {
             apiCache.invalidate('exam:progress:');
@@ -225,3 +252,5 @@ export function examError(error) {
     }
     return data?.error || data?.message || error?.message || 'Something went wrong.';
 }
+
+export default examApi;

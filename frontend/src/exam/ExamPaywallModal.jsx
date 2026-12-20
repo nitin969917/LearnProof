@@ -66,6 +66,9 @@ export default function ExamPaywallModal({
     onUnlocked,
     onClose,
 }) {
+    if (!isOpen || billingStatus?.showPremiumUI === false || billingStatus?.freeMode) {
+        return null;
+    }
     const allPlans = billingStatus?.plans || [];
     const [showAllPlans, setShowAllPlans] = useState(false);
 
