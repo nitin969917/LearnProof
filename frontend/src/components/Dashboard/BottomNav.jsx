@@ -76,8 +76,12 @@ const BottomNav = () => {
         } else if (item.name === 'Learn') {
             navigate('/dashboard/library');
         } else if (item.name === 'Exams') {
-            examApi.prefetch();
-            navigate('/exam');
+            if (location.pathname === '/exam') {
+                window.dispatchEvent(new CustomEvent('lp_scroll_to_top'));
+            } else {
+                examApi.prefetch();
+                navigate('/exam');
+            }
         } else {
             navigate(item.path);
         }

@@ -191,7 +191,7 @@ export default function ExamMistakes() {
             <div className="flex items-center justify-between gap-3">
                 <button
                     type="button"
-                    onClick={() => navigate('/exam')}
+                    onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/exam'))}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 text-xs sm:text-[13px] font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/60 shadow-xs cursor-pointer transition-all active:scale-95"
                 >
                     <ArrowLeft size={14} />
@@ -391,7 +391,7 @@ export default function ExamMistakes() {
                     {rows.length === 0 && (
                         <button
                             type="button"
-                            onClick={() => navigate('/exam')}
+                            onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/exam'))}
                             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-extrabold shadow-xs transition-colors cursor-pointer"
                         >
                             <span>Practice More Questions</span>

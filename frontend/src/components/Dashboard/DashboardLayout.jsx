@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, Suspense } from "react";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
 import BottomNav from "./BottomNav";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { ArrowLeft, Menu, Plus, RefreshCw, X, Users2, UserPlus, UserCheck } from "lucide-react";
 import ProfileModal from "./ProfileModal";
 import OnboardingStreamModal from "../Common/OnboardingStreamModal";
@@ -98,6 +98,7 @@ class ErrorBoundary extends React.Component {
 const DashboardLayout = () => {
     const navigate = useNavigate();
     const location = useLocation();
+    const navType = useNavigationType();
     const { user, isMatrixActive, matrixClient } = useAuth();
     const socialUser = useSocialFeedStore((state) => state.socialUser);
     const fetchSocialUser = useSocialFeedStore((state) => state.fetchSocialUser);
@@ -545,12 +546,102 @@ const DashboardLayout = () => {
         }
     }, []);
 
-    // Scroll to top of the dashboard content container on route changes
+    // Scroll positions tracking and restoration across route transitions
+    const scrollPositionsRef = useRef({});
+    const prevLocationRef = useRef(location);
+    const isRestoringScrollRef = useRef(false);
+
+    const handleContentScroll = (e) => {
+        if (isRestoringScrollRef.current) return;
+        const top = e.currentTarget.scrollTop;
+        const fullKey = location.pathname + location.search;
+        scrollPositionsRef.current[fullKey] = top;
+        scrollPositionsRef.current[location.pathname] = top;
+        try {
+            sessionStorage.setItem(`lp_scroll_${fullKey}`, String(top));
+            sessionStorage.setItem(`lp_scroll_${location.pathname}`, String(top));
+        } catch (_) {}
+    };
+
+    // Listen for custom scroll-to-top requests (e.g. tapping active BottomNav tab)
     useEffect(() => {
-        if (contentRef.current) {
-            contentRef.current.scrollTop = 0;
+        const handleScrollToTop = () => {
+            if (contentRef.current) {
+                const fullKey = location.pathname + location.search;
+                scrollPositionsRef.current[fullKey] = 0;
+                scrollPositionsRef.current[location.pathname] = 0;
+                try {
+                    sessionStorage.removeItem(`lp_scroll_${fullKey}`);
+                    sessionStorage.removeItem(`lp_scroll_${location.pathname}`);
+                } catch (_) {}
+                contentRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        };
+        window.addEventListener('lp_scroll_to_top', handleScrollToTop);
+        return () => window.removeEventListener('lp_scroll_to_top', handleScrollToTop);
+    }, [location.pathname, location.search]);
+
+    // Handle scroll preservation & restoration when returning from subpages (e.g. /exam study tools)
+    useEffect(() => {
+        const prevLoc = prevLocationRef.current;
+        const currentLoc = location;
+
+        // Record scroll position of previous route before transitioning
+        if (contentRef.current && prevLoc) {
+            const prevFullKey = prevLoc.pathname + prevLoc.search;
+            const currentTop = contentRef.current.scrollTop;
+            if (!isRestoringScrollRef.current && currentTop > 0) {
+                scrollPositionsRef.current[prevFullKey] = currentTop;
+                scrollPositionsRef.current[prevLoc.pathname] = currentTop;
+                try {
+                    sessionStorage.setItem(`lp_scroll_${prevFullKey}`, String(currentTop));
+                    sessionStorage.setItem(`lp_scroll_${prevLoc.pathname}`, String(currentTop));
+                } catch (_) {}
+            }
         }
-    }, [location.pathname]);
+
+        prevLocationRef.current = currentLoc;
+
+        // Determine if we are returning to a previously scrolled parent or navigating via Back (POP)
+        const isReturningToExam = prevLoc && prevLoc.pathname.startsWith('/exam/') && currentLoc.pathname === '/exam';
+        const isPop = navType === 'POP';
+
+        const currentFullKey = currentLoc.pathname + currentLoc.search;
+        const savedPos = scrollPositionsRef.current[currentFullKey]
+            ?? scrollPositionsRef.current[currentLoc.pathname]
+            ?? Number(sessionStorage.getItem(`lp_scroll_${currentFullKey}`) || sessionStorage.getItem(`lp_scroll_${currentLoc.pathname}`) || 0);
+
+        const shouldRestore = (isReturningToExam || isPop) && savedPos > 0;
+
+        if (shouldRestore) {
+            isRestoringScrollRef.current = true;
+
+            const applySavedScroll = () => {
+                if (contentRef.current) {
+                    contentRef.current.scrollTop = savedPos;
+                }
+            };
+
+            applySavedScroll();
+            const rafId = requestAnimationFrame(applySavedScroll);
+            const t1 = setTimeout(applySavedScroll, 60);
+            const t2 = setTimeout(() => {
+                applySavedScroll();
+                isRestoringScrollRef.current = false;
+            }, 180);
+
+            return () => {
+                cancelAnimationFrame(rafId);
+                clearTimeout(t1);
+                clearTimeout(t2);
+                isRestoringScrollRef.current = false;
+            };
+        } else {
+            if (contentRef.current) {
+                contentRef.current.scrollTop = 0;
+            }
+        }
+    }, [location.pathname, location.search, navType]);
 
     // Touch gesture swipe handling for mobile subsection switching
     const touchStartRef = useRef({ x: 0, y: 0, time: 0, target: null });
@@ -720,6 +811,7 @@ const DashboardLayout = () => {
                 {/* Dashboard Content */}
                 <div 
                     ref={contentRef}
+                    onScroll={handleContentScroll}
                     onTouchStart={handleTouchStart}
                     onTouchEnd={handleTouchEnd}
                     className={`flex-1 min-h-0 ${

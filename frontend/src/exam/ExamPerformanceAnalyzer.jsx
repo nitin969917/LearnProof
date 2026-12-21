@@ -119,6 +119,18 @@ export default function ExamPerformanceAnalyzer() {
 
     return (
         <div className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-24 sm:pb-16 space-y-4 sm:space-y-5 select-none">
+            {/* Top Navigation Row matching Mistakes & Bookmarks */}
+            <div className="flex items-center justify-between gap-3">
+                <button
+                    type="button"
+                    onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/exam'))}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 text-xs sm:text-[13px] font-bold text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/60 shadow-xs cursor-pointer transition-all active:scale-95"
+                >
+                    <ArrowLeft size={14} />
+                    <span>Back to Exams</span>
+                </button>
+            </div>
+
             {/* Header Card */}
             <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-4 sm:p-5 shadow-xs space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
