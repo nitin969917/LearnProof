@@ -120,7 +120,7 @@ export default function ExamPerformanceAnalyzer() {
     return (
         <div className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-24 sm:pb-16 space-y-4 sm:space-y-5 select-none">
             {/* Top Navigation Row matching Mistakes & Bookmarks */}
-            <div className="flex items-center justify-between gap-3">
+            <div className="hidden sm:flex items-center justify-between gap-3">
                 <button
                     type="button"
                     onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/exam'))}
@@ -132,31 +132,31 @@ export default function ExamPerformanceAnalyzer() {
             </div>
 
             {/* Header Card */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-4 sm:p-5 shadow-xs space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 text-orange-600 flex items-center justify-center shrink-0">
-                            <BarChart3 size={20} className="text-orange-500" />
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-3.5 sm:p-5 shadow-xs space-y-2.5 sm:space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 text-orange-600 flex items-center justify-center shrink-0">
+                            <BarChart3 size={18} className="text-orange-500 sm:w-5 sm:h-5" />
                         </div>
                         <div>
-                            <h1 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white tracking-tight">
+                            <h1 className="text-base sm:text-xl font-black text-gray-900 dark:text-white tracking-tight">
                                 Performance Analyzer
                             </h1>
-                            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                            <p className="hidden sm:block text-xs text-gray-500 dark:text-gray-400 font-medium">
                                 Test accuracy, speed breakdown, and chapter strengths.
                             </p>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2 flex-wrap">
+                    <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
                         {/* Time Range Pills */}
-                        <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-700/60 p-1 rounded-xl shrink-0">
+                        <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-700/60 p-1 rounded-xl">
                             {TIME_RANGES.map((t) => (
                                 <button
                                     key={t.id}
                                     type="button"
                                     onClick={() => setSelectedTimeRange(t.id)}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                                         selectedTimeRange === t.id
                                             ? 'bg-orange-500 text-white shadow-xs'
                                             : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
@@ -170,7 +170,7 @@ export default function ExamPerformanceAnalyzer() {
                         <button
                             type="button"
                             onClick={() => navigate('/exam/custom-test')}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-xs transition-all cursor-pointer active:scale-95"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-black bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-xs transition-all cursor-pointer active:scale-95 shrink-0"
                         >
                             <Zap size={13} className="fill-white" />
                             <span>Custom Test</span>
@@ -179,7 +179,7 @@ export default function ExamPerformanceAnalyzer() {
                 </div>
 
                 {/* Exam Board Filter Pills */}
-                <div className="pt-2.5 border-t border-gray-100 dark:border-gray-700/60 flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
+                <div className="pt-2 sm:pt-2.5 border-t border-gray-100 dark:border-gray-700/60 flex items-center gap-1.5 overflow-x-auto pb-0.5 scrollbar-none">
                     {BOARD_TABS.map((b) => (
                         <button
                             key={b.id}
@@ -212,75 +212,75 @@ export default function ExamPerformanceAnalyzer() {
             ) : data ? (
                 <div className="space-y-5">
                     {/* Overall Performance Metrics */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-4 shadow-xs">
-                            <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-3">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl border border-gray-200/80 dark:border-gray-700 p-3 sm:p-4 shadow-xs">
+                            <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                                 Total Attempted
                             </span>
-                            <div className="text-2xl font-black text-gray-900 dark:text-white tabular-nums mt-1">
+                            <div className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tabular-nums mt-0.5 sm:mt-1">
                                 {data.overall.totalAttempted}
                             </div>
-                            <span className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+                            <span className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 font-medium">
                                 {data.overall.totalTests} tests taken
                             </span>
                         </div>
 
-                        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-4 shadow-xs">
-                            <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl border border-gray-200/80 dark:border-gray-700 p-3 sm:p-4 shadow-xs">
+                            <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                                 Overall Accuracy
                             </span>
-                            <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums mt-1">
+                            <div className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5 sm:mt-1">
                                 {data.overall.overallAccuracy ?? data.overall.accuracy ?? 0}%
                             </div>
-                            <span className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+                            <span className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 font-medium truncate block">
                                 {data.overall.correctAnswers ?? data.overall.totalCorrect ?? 0} correct / {data.overall.incorrectAnswers ?? data.overall.totalWrong ?? 0} wrong
                             </span>
                         </div>
 
-                        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-4 shadow-xs">
-                            <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl border border-gray-200/80 dark:border-gray-700 p-3 sm:p-4 shadow-xs">
+                            <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                                 Average Score
                             </span>
-                            <div className="text-2xl font-black text-gray-900 dark:text-white tabular-nums mt-1">
+                            <div className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white tabular-nums mt-0.5 sm:mt-1">
                                 {data.overall.averageScore ?? data.overall.avgScore ?? 0}
                             </div>
-                            <span className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+                            <span className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 font-medium">
                                 High: {data.overall.highestScore ?? 0}
                             </span>
                         </div>
 
-                        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-4 shadow-xs">
-                            <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl border border-gray-200/80 dark:border-gray-700 p-3 sm:p-4 shadow-xs">
+                            <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                                 Skipped Qs
                             </span>
-                            <div className="text-2xl font-black text-amber-600 dark:text-amber-400 tabular-nums mt-1">
+                            <div className="text-xl sm:text-2xl font-black text-amber-600 dark:text-amber-400 tabular-nums mt-0.5 sm:mt-1">
                                 {data.overall.skippedQuestions ?? data.overall.totalSkipped ?? 0}
                             </div>
-                            <span className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+                            <span className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 font-medium">
                                 Unanswered
                             </span>
                         </div>
 
-                        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-4 shadow-xs">
-                            <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl border border-gray-200/80 dark:border-gray-700 p-3 sm:p-4 shadow-xs">
+                            <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                                 Avg Time / Q
                             </span>
-                            <div className="text-2xl font-black text-blue-600 dark:text-blue-400 tabular-nums mt-1">
+                            <div className="text-xl sm:text-2xl font-black text-blue-600 dark:text-blue-400 tabular-nums mt-0.5 sm:mt-1">
                                 {data.overall.avgTimePerQuestion ?? data.overall.avgTimePerQuestionSec ?? 0}s
                             </div>
-                            <span className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+                            <span className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 font-medium">
                                 {(data.overall.avgTimePerQuestion ?? data.overall.avgTimePerQuestionSec ?? 0) > 90 ? 'Needs Speed Up' : 'Good Pace'}
                             </span>
                         </div>
 
-                        <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-4 shadow-xs">
-                            <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
+                        <div className="bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl border border-gray-200/80 dark:border-gray-700 p-3 sm:p-4 shadow-xs">
+                            <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
                                 Practice Time
                             </span>
-                            <div className="text-2xl font-black text-purple-600 dark:text-purple-400 tabular-nums mt-1">
+                            <div className="text-xl sm:text-2xl font-black text-purple-600 dark:text-purple-400 tabular-nums mt-0.5 sm:mt-1">
                                 {formatDuration(data.overall.totalPracticeTime ?? (data.overall.totalPracticeTimeMinutes ? data.overall.totalPracticeTimeMinutes * 60 : 0))}
                             </div>
-                            <span className="text-[11px] text-gray-500 dark:text-gray-400 font-medium">
+                            <span className="text-[10px] sm:text-[11px] text-gray-500 dark:text-gray-400 font-medium">
                                 Focused study
                             </span>
                         </div>
@@ -309,7 +309,7 @@ export default function ExamPerformanceAnalyzer() {
                                 return (
                                     <div
                                         key={sub.subjectCode || sub.name}
-                                        className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-4.5 shadow-xs flex flex-col justify-between space-y-3 hover:border-orange-300 transition-colors"
+                                        className="bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl border border-gray-200/80 dark:border-gray-700 p-3.5 sm:p-4.5 shadow-xs flex flex-col justify-between space-y-2.5 sm:space-y-3 hover:border-orange-300 transition-colors"
                                     >
                                         <div>
                                             <div className="flex items-center justify-between gap-2 mb-2">
@@ -362,7 +362,7 @@ export default function ExamPerformanceAnalyzer() {
 
                     {/* Chapter-wise Accuracy & Status */}
                     <div className="space-y-3 pt-2">
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                             <div className="flex items-center gap-2">
                                 <BookOpen size={16} className="text-orange-500" />
                                 <h2 className="text-base font-black text-gray-900 dark:text-white">
@@ -371,14 +371,14 @@ export default function ExamPerformanceAnalyzer() {
                             </div>
 
                             {/* Filters & Search */}
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-700/60 p-1 rounded-xl">
+                            <div className="flex items-center justify-between gap-2 w-full sm:w-auto flex-wrap sm:flex-nowrap">
+                                <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-700/60 p-1 rounded-xl overflow-x-auto scrollbar-none">
                                     {['ALL', 'Weak', 'Average', 'Strong'].map((st) => (
                                         <button
                                             key={st}
                                             type="button"
                                             onClick={() => setStatusFilter(st)}
-                                            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
                                                 statusFilter === st
                                                     ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-white shadow-xs'
                                                     : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
@@ -389,14 +389,14 @@ export default function ExamPerformanceAnalyzer() {
                                     ))}
                                 </div>
 
-                                <div className="relative">
+                                <div className="relative flex-1 sm:flex-initial">
                                     <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
                                     <input
                                         type="text"
                                         placeholder="Filter chapters..."
                                         value={chapterSearch}
                                         onChange={(e) => setChapterSearch(e.target.value)}
-                                        className="pl-8 pr-3 py-1.5 text-xs rounded-xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:border-orange-500 outline-none w-40 sm:w-48 shadow-xs"
+                                        className="w-full sm:w-48 pl-8 pr-3 py-1.5 text-xs rounded-xl bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700 text-gray-900 dark:text-white placeholder-gray-400 focus:border-orange-500 outline-none shadow-xs"
                                     />
                                 </div>
                             </div>
@@ -421,7 +421,7 @@ export default function ExamPerformanceAnalyzer() {
                                     return (
                                         <div
                                             key={ch.chapterId || ch.name}
-                                            className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-4 shadow-xs flex flex-col justify-between space-y-3 hover:border-orange-300 transition-colors"
+                                            className="bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl border border-gray-200/80 dark:border-gray-700 p-3.5 sm:p-4 shadow-xs flex flex-col justify-between space-y-2.5 sm:space-y-3 hover:border-orange-300 transition-colors"
                                         >
                                             <div>
                                                 <div className="flex items-start justify-between gap-2">

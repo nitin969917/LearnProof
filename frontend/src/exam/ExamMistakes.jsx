@@ -188,7 +188,7 @@ export default function ExamMistakes() {
     return (
         <div className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-24 sm:pb-16 space-y-4 sm:space-y-5 select-none">
             {/* Top Navigation Row matching Bookmarks & Custom Test */}
-            <div className="flex items-center justify-between gap-3">
+            <div className="hidden sm:flex items-center justify-between gap-3">
                 <button
                     type="button"
                     onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/exam'))}
@@ -206,46 +206,48 @@ export default function ExamMistakes() {
             </div>
 
             {/* Header Card matching Bookmarks format */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-4 sm:p-5 shadow-xs space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 text-orange-600 flex items-center justify-center shrink-0">
-                            <RotateCcw size={20} className="text-orange-500" />
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-3.5 sm:p-5 shadow-xs space-y-2.5 sm:space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 text-orange-600 flex items-center justify-center shrink-0">
+                            <RotateCcw size={18} className="text-orange-500 sm:w-5 sm:h-5" />
                         </div>
                         <div>
-                            <div className="flex items-center gap-2">
-                                <h1 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white tracking-tight">
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <h1 className="text-base sm:text-xl font-black text-gray-900 dark:text-white tracking-tight">
                                     Mistake Vault
                                 </h1>
-                                <span className="text-[10px] sm:text-[11px] font-black uppercase px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
-                                    REVISION VAULT
-                                </span>
+                                {rows !== null && (
+                                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60">
+                                        {rows.length} Mistakes
+                                    </span>
+                                )}
                             </div>
-                            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                            <p className="hidden sm:block text-xs text-gray-500 dark:text-gray-400 font-medium">
                                 Review your saved missed questions across tests. Tap options to re-solve or ask AI doubts.
                             </p>
                         </div>
                     </div>
 
                     {/* Quick Action Buttons */}
-                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
                         <button
                             type="button"
                             onClick={retest}
                             disabled={retesting || (rows !== null && rows.length === 0)}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-50 transition-all active:scale-95"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-50 transition-all active:scale-95 text-center"
                         >
                             {retesting ? <Loader2 size={13} className="animate-spin" /> : <RotateCcw size={13} />}
-                            <span>{retesting ? 'Starting...' : 'Retest Mistakes'}</span>
+                            <span className="truncate">{retesting ? 'Starting...' : 'Retest Mistakes'}</span>
                         </button>
                         <button
                             type="button"
                             onClick={handleBuildCustomTest}
                             disabled={rows === null || rows.length === 0}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-bold border border-gray-200/80 dark:border-gray-700 cursor-pointer shadow-xs transition-all active:scale-95 disabled:opacity-50"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-xl bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-bold border border-gray-200/80 dark:border-gray-700 cursor-pointer shadow-xs transition-all active:scale-95 disabled:opacity-50 text-center"
                         >
                             <SlidersHorizontal size={13} />
-                            <span>Build Custom Test</span>
+                            <span className="truncate">Build Custom Test</span>
                         </button>
                     </div>
                 </div>
@@ -410,7 +412,7 @@ export default function ExamMistakes() {
                         return (
                             <div
                                 key={row.questionId}
-                                className={`bg-white dark:bg-gray-800 rounded-2xl border transition-all p-4.5 sm:p-5 shadow-xs space-y-3 ${
+                                className={`bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl border transition-all p-3.5 sm:p-5 shadow-xs space-y-2.5 sm:space-y-3 ${
                                     isSelected
                                         ? 'border-orange-500 ring-2 ring-orange-500/20'
                                         : 'border-gray-200/80 dark:border-gray-700 hover:border-orange-300'

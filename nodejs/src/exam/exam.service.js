@@ -17,7 +17,27 @@ class ExamError extends Error {
 
 const attemptInclude = {
     board: true,
-    items: { orderBy: { sortOrder: 'asc' } },
+    items: {
+        orderBy: { sortOrder: 'asc' },
+        include: {
+            question: {
+                select: {
+                    id: true,
+                    year: true,
+                    paperItems: {
+                        select: {
+                            paper: {
+                                select: {
+                                    title: true,
+                                },
+                            },
+                        },
+                        take: 1,
+                    },
+                },
+            },
+        },
+    },
     responses: true,
 };
 
@@ -179,6 +199,8 @@ function publicQuestion(item, locales, attempt, reviewKey, responseRow) {
     const state = groupState(attempt, item);
     const locMap = locales.get(item.questionId) || {};
     const qType = locMap.en?.questionType || Object.values(locMap)[0]?.questionType || 'mcq';
+    const year = item.question?.year || null;
+    const paperTitle = item.question?.paperItems?.[0]?.paper?.title || null;
     const base = {
         id: item.questionId,
         questionId: item.questionId,
@@ -191,6 +213,8 @@ function publicQuestion(item, locales, attempt, reviewKey, responseRow) {
         negativePerWrong: item.negativePerWrong,
         groupState: state,
         questionType: qType,
+        year,
+        paperTitle,
     };
     if (state === 'future' || state === 'closed') {
         return { ...base, hidden: true };
@@ -250,6 +274,24 @@ async function presentAttempt(attempt, { review = false } = {}) {
             firstMeta = { subjectId: firstRow.subjectId, chapterId: firstRow.chapterId };
         }
     }
+    const missingQuestionItems = (attempt.items || []).filter((item) => !item.question);
+    let fallbackMap = null;
+    if (missingQuestionItems.length > 0) {
+        const fallbackRows = await prisma.examQuestion.findMany({
+            where: { id: { in: missingQuestionItems.map((item) => item.questionId) } },
+            select: {
+                id: true,
+                year: true,
+                paperItems: {
+                    select: {
+                        paper: { select: { title: true } },
+                    },
+                    take: 1,
+                },
+            },
+        });
+        fallbackMap = new Map(fallbackRows.map((row) => [row.id, row]));
+    }
     const responses = responseMap(attempt.responses);
     return {
         id: attempt.id,
@@ -286,6 +328,9 @@ async function presentAttempt(attempt, { review = false } = {}) {
         },
         counts: countsFor(attempt.items, attempt.responses, attempt),
         questions: attempt.items.map((item) => {
+            if (!item.question && fallbackMap?.has(item.questionId)) {
+                item.question = fallbackMap.get(item.questionId);
+            }
             const response = responses.get(item.questionId);
             const question = publicQuestion(item, locales, review ? { ...attempt, sectionLock: 'NONE' } : attempt, keys, response);
             return {

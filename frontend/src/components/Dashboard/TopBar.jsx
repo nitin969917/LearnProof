@@ -1,5 +1,5 @@
 import React from 'react';
-import { Menu, Bell, GraduationCap, Compass, BrainCircuit, FileText, Home, Users2, MessageCircle, Library, Video, Sparkles } from 'lucide-react';
+import { Menu, Bell, GraduationCap, Compass, BrainCircuit, FileText, Home, Users2, MessageCircle, Library, Video, Sparkles, FileCheck2, Bookmark, RotateCcw, BarChart3 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useSocialMessageStore } from '../../store/socialMessageStore';
@@ -25,6 +25,20 @@ const TopBar = ({ onMenuClick }) => {
     const isSocialHub = location.pathname.startsWith('/dashboard/social');
     const isLiveRoomsPage = location.pathname.startsWith('/dashboard/live-rooms');
     const isExamPortal = location.pathname.startsWith('/exam');
+
+    const examSubTabs = [
+        { id: 'exams', name: 'Exams', icon: FileCheck2, path: '/exam' },
+        { id: 'bookmarks', name: 'Bookmarks', icon: Bookmark, path: '/exam/bookmarks' },
+        { id: 'mistakes', name: 'Mistakes', icon: RotateCcw, path: '/exam/mistakes' },
+        { id: 'performance', name: 'Performance', icon: BarChart3, path: '/exam/performance' },
+    ];
+
+    const checkExamSubActive = (tab) => {
+        if (tab.id === 'exams') {
+            return location.pathname === '/exam' || location.pathname.startsWith('/exam/board') || location.pathname.startsWith('/exam/subject');
+        }
+        return location.pathname.startsWith(tab.path);
+    };
 
     const learnSubTabs = [
         { id: 'playlists', name: 'Playlists', icon: Library, path: '/dashboard/library?tab=playlists' },
@@ -145,7 +159,7 @@ const TopBar = ({ onMenuClick }) => {
                         <div className="flex lg:hidden items-center gap-3 px-2 sm:px-4 min-w-0">
                             <div className="border-l border-gray-200 dark:border-gray-700 h-8"></div>
                             <div className="min-w-0">
-                                <h1 className="text-sm sm:text-base font-black text-gray-900 dark:text-white leading-tight">Competitive Exams</h1>
+                                <h1 className="text-sm sm:text-base font-black text-gray-900 dark:text-white leading-tight">Exams</h1>
                                 <p className="text-[9px] text-gray-400 dark:text-gray-500 uppercase tracking-widest font-black">CET · JEE · NEET</p>
                             </div>
                         </div>
@@ -243,6 +257,38 @@ const TopBar = ({ onMenuClick }) => {
                                 {isActive && (
                                     <motion.div
                                         layoutId="socialActiveSubTabIndicator"
+                                        className="absolute bottom-0 left-0 right-0 h-0.5 bg-orange-500 rounded-full"
+                                        transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                                    />
+                                )}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+
+            {/* Exam Portal Subsections Bar (Mobile Only: lg:hidden) */}
+            {isExamPortal && (
+                <div className="border-t border-orange-100/60 dark:border-gray-700/60 bg-white/95 dark:bg-gray-800/95 backdrop-blur-md w-full flex items-center justify-between px-3 sm:px-6 h-11 sm:h-12 shrink-0 lg:hidden overflow-hidden select-none">
+                    {examSubTabs.map((tab) => {
+                        const isActive = checkExamSubActive(tab);
+                        const Icon = tab.icon;
+                        return (
+                            <button
+                                key={tab.name}
+                                type="button"
+                                onClick={() => navigate(tab.path)}
+                                className={`relative flex items-center justify-center gap-1 sm:gap-1.5 py-2.5 px-1 sm:px-2 text-xs font-bold transition-all whitespace-nowrap cursor-pointer touch-manipulation outline-none active:scale-95 ${
+                                    isActive
+                                        ? 'text-orange-600 dark:text-orange-400 font-extrabold'
+                                        : 'text-gray-500 dark:text-gray-400'
+                                }`}
+                            >
+                                <Icon size={15} strokeWidth={isActive ? 2.5 : 2} className={`shrink-0 ${isActive ? 'text-orange-500' : ''}`} />
+                                <span>{tab.name}</span>
+                                {isActive && (
+                                    <motion.div
+                                        layoutId="examActiveSubTabIndicator"
                                         className="absolute bottom-0 left-0 right-0 h-0.5 bg-orange-500 rounded-full"
                                         transition={{ type: "spring", stiffness: 400, damping: 30 }}
                                     />

@@ -204,7 +204,7 @@ export default function ExamBookmarks() {
     return (
         <div className="w-full max-w-[1360px] mx-auto px-3.5 sm:px-6 lg:px-8 pt-2 sm:pt-4 pb-24 sm:pb-16 space-y-4 sm:space-y-5 select-none">
             {/* Top Navigation Row matching Mistakes & Custom Test */}
-            <div className="flex items-center justify-between gap-3">
+            <div className="hidden sm:flex items-center justify-between gap-3">
                 <button
                     type="button"
                     onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/exam'))}
@@ -216,15 +216,15 @@ export default function ExamBookmarks() {
             </div>
 
             {/* Header Card */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-4 sm:p-5 shadow-xs space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 text-orange-600 flex items-center justify-center shrink-0">
-                            <Bookmark size={20} className="fill-current text-orange-500" />
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-3.5 sm:p-5 shadow-xs space-y-2.5 sm:space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-orange-500/10 border border-orange-200 dark:border-orange-500/20 text-orange-600 flex items-center justify-center shrink-0">
+                            <Bookmark size={18} className="fill-current text-orange-500 sm:w-5 sm:h-5" />
                         </div>
                         <div>
-                            <div className="flex items-center gap-2">
-                                <h1 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white tracking-tight">
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <h1 className="text-base sm:text-xl font-black text-gray-900 dark:text-white tracking-tight">
                                     My Bookmarks
                                 </h1>
                                 {summary && (
@@ -233,31 +233,31 @@ export default function ExamBookmarks() {
                                     </span>
                                 )}
                             </div>
-                            <p className="text-xs text-gray-500 dark:text-gray-400 font-medium">
+                            <p className="hidden sm:block text-xs text-gray-500 dark:text-gray-400 font-medium">
                                 Re-practice bookmarked questions or launch a custom test.
                             </p>
                         </div>
                     </div>
 
                     {/* Quick Action Buttons */}
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto shrink-0">
                         <button
                             type="button"
                             onClick={() => handleStartPractice(false)}
                             disabled={startingTest || filteredBookmarks.length === 0}
-                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-50 transition-all active:scale-95"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-50 transition-all active:scale-95 text-center"
                         >
                             {startingTest ? <Loader2 size={13} className="animate-spin" /> : <Play size={13} className="fill-white" />}
-                            <span>Practice All</span>
+                            <span className="truncate">Practice All</span>
                         </button>
                         <button
                             type="button"
                             onClick={handleCreateCustomTestFromBookmarks}
                             disabled={filteredBookmarks.length === 0}
-                            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-bold border border-gray-200/80 dark:border-gray-700 cursor-pointer shadow-xs transition-all active:scale-95"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2 rounded-xl bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 text-xs font-bold border border-gray-200/80 dark:border-gray-700 cursor-pointer shadow-xs transition-all active:scale-95 disabled:opacity-50 text-center"
                         >
                             <SlidersHorizontal size={13} />
-                            <span>Build Custom Test</span>
+                            <span className="truncate">Build Custom Test</span>
                         </button>
                     </div>
                 </div>
@@ -292,7 +292,7 @@ export default function ExamBookmarks() {
             )}
 
             {/* Filter Bar */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-3.5 sm:p-4 shadow-xs flex flex-wrap items-center gap-2.5">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200/80 dark:border-gray-700 p-2.5 sm:p-4 shadow-xs flex flex-wrap items-center gap-2 sm:gap-2.5">
                 <div className="relative flex-1 min-w-[200px]">
                     <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                     <input
@@ -415,7 +415,7 @@ export default function ExamBookmarks() {
                         return (
                             <div
                                 key={bm.questionId}
-                                className={`bg-white dark:bg-gray-800 rounded-2xl border transition-all p-4.5 sm:p-5 shadow-xs space-y-3 ${
+                                className={`bg-white dark:bg-gray-800 rounded-xl sm:rounded-2xl border transition-all p-3.5 sm:p-5 shadow-xs space-y-2.5 sm:space-y-3 ${
                                     isSelected
                                         ? 'border-orange-500 ring-2 ring-orange-500/20'
                                         : 'border-gray-200/80 dark:border-gray-700 hover:border-orange-300'

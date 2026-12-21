@@ -15,6 +15,7 @@ import {
     RotateCcw,
     Sparkles,
     Lock,
+    Calendar,
 } from 'lucide-react';
 import QuizMathText from '../components/Common/QuizMathText';
 import ExamConfirmModal from './ExamConfirmModal';
@@ -278,6 +279,26 @@ export default function ExamRunner() {
     const previewList = previewTab === 'marked' ? markedQuestions : unattemptedQuestions;
     const isUnder15Min = remaining > 0 && remaining < 15 * 60 * 1000;
 
+    const pyqBadge = (() => {
+        if (current?.paperTitle && !/sample/i.test(current.paperTitle)) {
+            return current.paperTitle;
+        }
+        if (current?.year) {
+            const boardName = state?.board?.name || '';
+            const prefix = boardName.includes('CET')
+                ? 'MHT-CET'
+                : boardName.includes('JEE Advanced')
+                ? 'JEE Adv'
+                : boardName.includes('JEE')
+                ? 'JEE Main'
+                : boardName.includes('NEET')
+                ? 'NEET'
+                : boardName || 'PYQ';
+            return `${prefix} ${current.year} PYQ`;
+        }
+        return null;
+    })();
+
     const getStatusStyle = (status) => {
         switch (status) {
             case 'answered':
@@ -487,7 +508,7 @@ export default function ExamRunner() {
                         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xs p-4 sm:p-7 space-y-4 sm:space-y-6">
                             {/* Question Meta Header */}
                             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
-                                <div className="flex items-center gap-1.5 min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
                                     <span className="text-xs sm:text-sm font-black text-orange-600 dark:text-orange-400 shrink-0">
                                         Question {current.sortOrder}
                                     </span>
@@ -497,6 +518,15 @@ export default function ExamRunner() {
                                     {current.sectionName && (
                                         <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 truncate">
                                             · {current.sectionName}
+                                        </span>
+                                    )}
+                                    {pyqBadge && (
+                                        <span
+                                            className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/80 shrink-0"
+                                            title={`Previous Year Question: ${pyqBadge}`}
+                                        >
+                                            <Calendar size={11} className="text-amber-600 dark:text-amber-400 shrink-0" />
+                                            <span className="truncate max-w-[180px] sm:max-w-[260px]">{pyqBadge}</span>
                                         </span>
                                     )}
                                 </div>

@@ -762,6 +762,39 @@ const DashboardLayout = () => {
             }
             return;
         }
+
+        // 3. Exam Portal Tabs Swiping
+        const isExamPage = location.pathname.startsWith('/exam');
+        if (isExamPage) {
+            // Ignore if active in an attempt runner or custom test builder modal/screen
+            if (location.pathname.includes('/attempt/') || location.pathname.includes('/custom-test')) {
+                return;
+            }
+            // If on specific board overview or subject or paper, don't swipe away by mistake if user is browsing chapters
+            if (location.search.includes('board=') || location.pathname.includes('/subject/')) {
+                return;
+            }
+
+            const examTabs = [
+                '/exam',
+                '/exam/bookmarks',
+                '/exam/mistakes',
+                '/exam/performance'
+            ];
+
+            let currentIndex = 0;
+            if (location.pathname.startsWith('/exam/bookmarks')) currentIndex = 1;
+            else if (location.pathname.startsWith('/exam/mistakes')) currentIndex = 2;
+            else if (location.pathname.startsWith('/exam/performance')) currentIndex = 3;
+            else currentIndex = 0;
+
+            if (isSwipeLeft && currentIndex < examTabs.length - 1) {
+                navigate(examTabs[currentIndex + 1]);
+            } else if (isSwipeRight && currentIndex > 0) {
+                navigate(examTabs[currentIndex - 1]);
+            }
+            return;
+        }
     };
 
     const layoutContent = (
