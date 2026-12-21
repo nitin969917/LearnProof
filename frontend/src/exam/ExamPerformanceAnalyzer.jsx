@@ -35,9 +35,9 @@ const BOARD_TABS = [
 ];
 
 const TIME_RANGES = [
-    { id: '7d', label: 'Last 7 Days' },
-    { id: '30d', label: 'Last 30 Days' },
-    { id: 'all', label: 'All Time' },
+    { id: '7d', label: 'Last 7 Days', shortLabel: '7 Days' },
+    { id: '30d', label: 'Last 30 Days', shortLabel: '30 Days' },
+    { id: 'all', label: 'All Time', shortLabel: 'All' },
 ];
 
 export default function ExamPerformanceAnalyzer() {
@@ -150,19 +150,20 @@ export default function ExamPerformanceAnalyzer() {
 
                     <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
                         {/* Time Range Pills */}
-                        <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-700/60 p-1 rounded-xl">
+                        <div className="flex items-center gap-0.5 sm:gap-1 bg-gray-100 dark:bg-gray-700/60 p-0.5 sm:p-1 rounded-xl shrink-0">
                             {TIME_RANGES.map((t) => (
                                 <button
                                     key={t.id}
                                     type="button"
                                     onClick={() => setSelectedTimeRange(t.id)}
-                                    className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                                    className={`px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
                                         selectedTimeRange === t.id
                                             ? 'bg-orange-500 text-white shadow-xs'
                                             : 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'
                                     }`}
                                 >
-                                    {t.label}
+                                    <span className="sm:hidden">{t.shortLabel}</span>
+                                    <span className="hidden sm:inline">{t.label}</span>
                                 </button>
                             ))}
                         </div>
@@ -170,9 +171,9 @@ export default function ExamPerformanceAnalyzer() {
                         <button
                             type="button"
                             onClick={() => navigate('/exam/custom-test')}
-                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 sm:px-3.5 sm:py-2 rounded-xl text-xs font-black bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-xs transition-all cursor-pointer active:scale-95 shrink-0"
+                            className="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-2.5 py-1 sm:px-3.5 sm:py-2 rounded-lg sm:rounded-xl text-xs font-black bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-xs transition-all cursor-pointer active:scale-95 shrink-0 whitespace-nowrap"
                         >
-                            <Zap size={13} className="fill-white" />
+                            <Zap size={12} className="fill-white" />
                             <span>Custom Test</span>
                         </button>
                     </div>

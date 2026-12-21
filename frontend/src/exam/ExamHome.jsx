@@ -1081,10 +1081,10 @@ export default function ExamHome() {
                                     <button
                                         type="button"
                                         onClick={() => setInviteOpen(true)}
-                                        className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/90 dark:bg-gray-800/90 border border-orange-200/80 dark:border-orange-800 text-orange-700 dark:text-orange-300 text-xs font-bold cursor-pointer hover:bg-orange-50 transition-colors shadow-2xs"
+                                        className="hidden sm:inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/90 dark:bg-gray-800/90 border border-orange-200/80 dark:border-orange-800 text-orange-700 dark:text-orange-300 text-xs font-bold cursor-pointer hover:bg-orange-50 transition-colors shadow-2xs"
                                     >
                                         <Share2 size={12} />
-                                        <span className="hidden sm:inline">Invite</span>
+                                        <span>Invite</span>
                                     </button>
                                     {billingStatus?.showPremiumUI !== false && !billingStatus?.freeMode && !billingStatus?.unlockedBoards?.includes(board?.code) ? (
                                         <button
@@ -1199,9 +1199,44 @@ export default function ExamHome() {
 
                     {/* ───────────── VIEW 1: CHAPTER-WISE PRACTICE (SUBJECT CARDS) ───────────── */}
                     {view === 'chapters' ? (
-                        <div className="space-y-3.5 sm:space-y-4">
-                            {/* Subject Cards Grid */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+                        <div className="space-y-3 sm:space-y-4">
+                            {/* Mobile View: Single clean grouped card (matches Study Tools & iOS list style) */}
+                            <div className="sm:hidden rounded-2xl border border-gray-200/80 dark:border-gray-700/80 bg-white dark:bg-gray-800 shadow-xs overflow-hidden divide-y divide-gray-100 dark:divide-gray-700/80">
+                                {(board?.subjects || []).map((item) => {
+                                    const totalQ = item.chapters.reduce((sum, ch) => sum + (ch.questionCount || 0), 0);
+                                    const style = SUBJECT_STYLES[item.code] || SUBJECT_STYLES.PHY;
+                                    const IconComponent = SUBJECT_ICON[item.code] || BookOpen;
+
+                                    return (
+                                        <div
+                                            key={item.id}
+                                            role="button"
+                                            tabIndex={0}
+                                            onClick={() => navigate(`/exam/subject/${item.id}`, { state: { boardCode } })}
+                                            className="group flex items-center justify-between gap-3 p-3.5 hover:bg-gray-50/80 dark:hover:bg-gray-750 transition-colors cursor-pointer select-none active:scale-[0.99]"
+                                        >
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${style.iconBox}`}>
+                                                    <IconComponent size={20} />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors truncate">
+                                                        {item.name}
+                                                    </p>
+                                                    <p className="text-xs text-gray-400 dark:text-gray-500 font-medium truncate mt-0.5">
+                                                        {item.chapters.length} Chapters • {totalQ.toLocaleString()} Practice PYQs
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <ChevronRight size={16} className="text-gray-400 group-hover:text-gray-600 dark:group-hover:text-gray-300 group-hover:translate-x-0.5 transition-all shrink-0" />
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Desktop View: Balanced Grid of Subject Cards */}
+                            <div className="hidden sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
                                 {(board?.subjects || []).map((item) => {
                                     const totalQ = item.chapters.reduce((sum, ch) => sum + (ch.questionCount || 0), 0);
                                     const style = SUBJECT_STYLES[item.code] || SUBJECT_STYLES.PHY;
@@ -1219,61 +1254,32 @@ export default function ExamHome() {
                                                     navigate(`/exam/subject/${item.id}`, { state: { boardCode } });
                                                 }
                                             }}
-                                            className="group relative bg-white dark:bg-gray-800 rounded-2xl sm:rounded-3xl border border-gray-200/80 dark:border-gray-700/80 hover:border-orange-300 dark:hover:border-orange-500/50 p-3 sm:p-4.5 shadow-xs hover:shadow-md transition-all cursor-pointer select-none active:scale-[0.99] outline-none"
+                                            className="group relative bg-white dark:bg-gray-800 rounded-2xl sm:rounded-3xl border border-gray-200/80 dark:border-gray-700/80 hover:border-orange-300 dark:hover:border-orange-500/50 p-4 sm:p-4.5 shadow-xs hover:shadow-md transition-all cursor-pointer select-none active:scale-[0.99] outline-none flex flex-col justify-between h-full"
                                         >
-                                            {/* Mobile View: Compact, zero-wasted-space horizontal subject row */}
-                                            <div className="flex sm:hidden items-center justify-between gap-3">
-                                                <div className="flex items-center gap-2.5 min-w-0">
+                                            <div>
+                                                <div className="flex items-center justify-between gap-3 mb-2.5">
                                                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${style.iconBox}`}>
                                                         <IconComponent size={20} />
                                                     </div>
-                                                    <div className="min-w-0">
-                                                        <div className="flex items-center gap-2">
-                                                            <h3 className="text-sm font-black text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors truncate">
-                                                                {item.name}
-                                                            </h3>
-                                                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${style.badge}`}>
-                                                                {item.chapters.length} Chapters
-                                                            </span>
-                                                        </div>
-                                                        <p className="text-[11px] text-gray-500 dark:text-gray-400 font-medium mt-0.5">
-                                                            {totalQ.toLocaleString()} Practice Questions
-                                                        </p>
-                                                    </div>
+                                                    <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${style.badge}`}>
+                                                        {item.chapters.length} Chapters
+                                                    </span>
                                                 </div>
 
-                                                <div className="w-7 h-7 rounded-full bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 flex items-center justify-center group-hover:bg-orange-500 group-hover:text-white transition-all shadow-2xs shrink-0">
-                                                    <ArrowRight size={13} />
-                                                </div>
+                                                <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
+                                                    {item.name}
+                                                </h3>
+                                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium">
+                                                    {totalQ.toLocaleString()} Practice Questions
+                                                </p>
                                             </div>
 
-                                            {/* Desktop View: Balanced Card */}
-                                            <div className="hidden sm:flex sm:flex-col sm:justify-between h-full">
-                                                <div>
-                                                    <div className="flex items-center justify-between gap-3 mb-2.5">
-                                                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 shadow-xs ${style.iconBox}`}>
-                                                            <IconComponent size={20} />
-                                                        </div>
-                                                        <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${style.badge}`}>
-                                                            {item.chapters.length} Chapters
-                                                        </span>
-                                                    </div>
-
-                                                    <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
-                                                        {item.name}
-                                                    </h3>
-                                                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 font-medium">
-                                                        {totalQ.toLocaleString()} Practice Questions
-                                                    </p>
-                                                </div>
-
-                                                <div className="mt-3.5 pt-2.5 border-t border-gray-100 dark:border-gray-700/60 flex items-center justify-between">
-                                                    <span className="text-xs font-bold text-orange-600 dark:text-orange-400 group-hover:translate-x-0.5 transition-transform">
-                                                        View Chapters
-                                                    </span>
-                                                    <div className="w-7 h-7 rounded-full bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 flex items-center justify-center group-hover:bg-orange-500 group-hover:text-white transition-all shadow-2xs">
-                                                        <ArrowRight size={14} />
-                                                    </div>
+                                            <div className="mt-3.5 pt-2.5 border-t border-gray-100 dark:border-gray-700/60 flex items-center justify-between">
+                                                <span className="text-xs font-bold text-orange-600 dark:text-orange-400 group-hover:translate-x-0.5 transition-transform">
+                                                    View Chapters
+                                                </span>
+                                                <div className="w-7 h-7 rounded-full bg-orange-50 dark:bg-orange-950/50 text-orange-600 dark:text-orange-400 flex items-center justify-center group-hover:bg-orange-500 group-hover:text-white transition-all shadow-2xs">
+                                                    <ArrowRight size={14} />
                                                 </div>
                                             </div>
                                         </div>
@@ -1282,12 +1288,12 @@ export default function ExamHome() {
                             </div>
 
                             {/* Quick Full Mock CTA + Exam Pattern Card */}
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 sm:gap-4 pt-1">
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5 sm:gap-4 pt-1">
                                 <div
                                     role="button"
                                     tabIndex={0}
                                     onClick={() => setView('papers')}
-                                    className="group bg-gradient-to-br from-orange-50 via-amber-50/60 to-white dark:from-orange-950/30 dark:via-gray-800 dark:to-gray-800 border border-orange-200/80 dark:border-orange-900/50 rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex items-center justify-between gap-4 cursor-pointer hover:border-orange-300 dark:hover:border-orange-700 hover:shadow-sm transition-all active:scale-[0.99] outline-none"
+                                    className="group bg-gradient-to-br from-orange-50 via-amber-50/60 to-white dark:from-orange-950/30 dark:via-gray-800 dark:to-gray-800 border border-orange-200/80 dark:border-orange-900/50 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 flex items-center justify-between gap-3 sm:gap-4 cursor-pointer hover:border-orange-300 dark:hover:border-orange-700 hover:shadow-sm transition-all active:scale-[0.99] outline-none"
                                 >
                                     <div className="min-w-0">
                                         <div className="flex items-center gap-2 mb-1">
@@ -1301,32 +1307,32 @@ export default function ExamHome() {
                                         <h3 className="text-sm sm:text-base font-black text-gray-900 dark:text-white group-hover:text-orange-600 dark:group-hover:text-orange-400 transition-colors">
                                             {`Sit a Complete ${board?.name || examBadge} Paper`}
                                         </h3>
-                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-relaxed">
+                                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-2 sm:line-clamp-none leading-relaxed">
                                             {activeMeta.note || 'Official examination paper with real timer, strict marking and detailed scorecard.'}
                                         </p>
                                     </div>
-                                    <div className="w-9 h-9 rounded-full bg-orange-500 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 group-hover:bg-orange-600 transition-all">
-                                        <ArrowRight size={16} />
+                                    <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-orange-500 text-white flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 group-hover:bg-orange-600 transition-all">
+                                        <ArrowRight size={15} />
                                     </div>
                                 </div>
 
-                                <div className="bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col justify-center shadow-xs">
-                                    <div className="flex items-center justify-between gap-2 mb-2.5">
-                                        <p className="text-xs font-black uppercase tracking-wider text-gray-400 dark:text-gray-500">
-                                            {board?.name || examBadge} Exam Pattern
+                                <div className="bg-white dark:bg-gray-800 border border-gray-200/80 dark:border-gray-700/80 rounded-2xl sm:rounded-3xl p-3.5 sm:p-5 flex flex-col justify-center shadow-xs">
+                                    <div className="flex items-center justify-between gap-2 mb-2 sm:mb-2.5">
+                                        <p className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                                            {board?.name || examBadge} Pattern
                                         </p>
-                                        <span className="text-[11px] font-bold text-gray-400 dark:text-gray-500">Official Format</span>
+                                        <span className="text-[10px] sm:text-[11px] font-bold text-gray-400 dark:text-gray-500">Official Format</span>
                                     </div>
                                     <div className="grid grid-cols-3 gap-2 text-center">
-                                        <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60">
+                                        <div className="p-2 sm:p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60">
                                             <div className="text-xs sm:text-sm font-black text-gray-900 dark:text-white">{activeMeta.durationTitle}</div>
                                             <div className="text-[10px] font-semibold text-gray-400 mt-0.5">{activeMeta.durationSub}</div>
                                         </div>
-                                        <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60">
+                                        <div className="p-2 sm:p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/60 border border-gray-100 dark:border-gray-700/60">
                                             <div className="text-xs sm:text-sm font-black text-gray-900 dark:text-white">{activeMeta.marksTitle}</div>
                                             <div className="text-[10px] font-semibold text-gray-400 mt-0.5">{activeMeta.marksSub}</div>
                                         </div>
-                                        <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50">
+                                        <div className="p-2 sm:p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-900/50">
                                             <div className="text-xs sm:text-sm font-black text-emerald-700 dark:text-emerald-400">{activeMeta.negTitle}</div>
                                             <div className="text-[10px] font-semibold text-emerald-600/80 dark:text-emerald-400/70 mt-0.5">{activeMeta.negSub}</div>
                                         </div>
